@@ -23,13 +23,14 @@ class SecurityConfigTests {
 	void homeIsPublic() throws Exception {
 		mockMvc.perform(get("/"))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("Google로 로그인")));
+				.andExpect(content().string(containsString("Google로 로그인")))
+				.andExpect(content().string(containsString("카카오로 로그인")));
 	}
 
 	@Test
-	void meRedirectsToGoogleLoginWhenAnonymous() throws Exception {
+	void meRedirectsToLoginWhenAnonymous() throws Exception {
 		mockMvc.perform(get("/me"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(header().string("Location", containsString("/oauth2/authorization/google")));
+				.andExpect(header().string("Location", containsString("/login")));
 	}
 }

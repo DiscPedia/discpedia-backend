@@ -1,14 +1,22 @@
 package com.discpedia.controller;
 
+import com.discpedia.entity.UserEntity;
+import com.discpedia.repository.UserRepository;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class HomeController {
+
+	private final UserRepository userRepository;
+
+	public HomeController(UserRepository userRepository) {
+		this.userRepository = userRepository;
+	}
 
 	@GetMapping("/")
 	public String home(Authentication authentication, Model model) {
@@ -18,10 +26,15 @@ public class HomeController {
 
 	@GetMapping("/me")
 	public String me(Authentication authentication, Model model) {
-		OAuth2User principal = (OAuth2User) authentication.getPrincipal();
-		model.addAttribute("name", principal.getAttribute("name"));
-		model.addAttribute("email", principal.getAttribute("email"));
-		model.addAttribute("pictureUrl", principal.getAttribute("picture"));
+		OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken) authentication;
+		String registrationId = oauth.getAuthorizedClientRegistrationId();
+		String providerId = oauth.getPrincipal().getName();
+		UserEntity user = userRepository.findByProviderAndProviderId(registrationId, providerId)
+				.orElseThrow(() -> new IllegalStateException(
+						"Authenticated user not found: " + registrationId + ":" + providerId));
+		model.addAttribute("name", user.getName());
+		model.addAttribute("email", user.getEmail());
+		model.addAttribute("pictureUrl", user.getPictureUrl());
 		return "me";
 	}
 

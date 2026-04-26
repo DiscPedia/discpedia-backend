@@ -18,13 +18,27 @@ class UserRepositoryTests {
 
 	@Test
 	void findsUserByProviderAndProviderId() {
-		UserEntity saved = userRepository.save(UserEntity.google(
+		UserEntity saved = userRepository.save(UserEntity.oauth(
+				"google",
 				"google-sub-1",
 				"user@example.com",
 				"Test User",
 				"https://example.com/picture.png"));
 
 		assertThat(userRepository.findByProviderAndProviderId("google", "google-sub-1"))
+				.contains(saved);
+	}
+
+	@Test
+	void findsKakaoUserByProviderAndProviderId() {
+		UserEntity saved = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"12345",
+				"user@example.com",
+				"Test User",
+				"https://example.com/picture.png"));
+
+		assertThat(userRepository.findByProviderAndProviderId("kakao", "12345"))
 				.contains(saved);
 	}
 }

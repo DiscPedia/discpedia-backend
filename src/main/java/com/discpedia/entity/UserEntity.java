@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.util.Objects;
 
 @Entity
 @Table(
@@ -56,11 +57,16 @@ public class UserEntity {
 		this.updatedAt = now;
 	}
 
-	public static UserEntity google(String providerId, String email, String name, String pictureUrl) {
-		return new UserEntity("google", providerId, email, name, pictureUrl);
+	public static UserEntity oauth(String provider, String providerId, String email, String name, String pictureUrl) {
+		return new UserEntity(provider, providerId, email, name, pictureUrl);
 	}
 
 	public void updateProfile(String email, String name, String pictureUrl) {
+		if (Objects.equals(this.email, email)
+				&& Objects.equals(this.name, name)
+				&& Objects.equals(this.pictureUrl, pictureUrl)) {
+			return;
+		}
 		this.email = email;
 		this.name = name;
 		this.pictureUrl = pictureUrl;

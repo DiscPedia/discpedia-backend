@@ -8,9 +8,10 @@
 <body>
 <main>
     <h1>Discpedia</h1>
-    <p th:if="${!authenticated}">
+    <nav th:if="${!authenticated}" aria-label="로그인">
         <a href="/oauth2/authorization/google">Google로 로그인</a>
-    </p>
+        <a href="/oauth2/authorization/kakao">카카오로 로그인</a>
+    </nav>
     <p th:if="${authenticated}">
         <a href="/me">내 정보 보기</a>
     </p>

@@ -1,6 +1,6 @@
 package com.discpedia.config;
 
-import com.discpedia.service.GoogleUserService;
+import com.discpedia.service.OAuthUserProfileService;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,24 +33,18 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService(GoogleUserService googleUserService) {
+	OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService(OAuthUserProfileService profileService) {
 		DefaultOAuth2UserService delegate = new DefaultOAuth2UserService();
 		return request -> {
 			OAuth2User oauth2User = delegate.loadUser(request);
 			String registrationId = request.getClientRegistration().getRegistrationId();
-			if ("google".equals(registrationId)) {
-				saveGoogleUser(googleUserService, oauth2User);
+			try {
+				profileService.saveOrUpdate(registrationId, oauth2User);
+			}
+			catch (IllegalArgumentException ex) {
+				throw new OAuth2AuthenticationException("Invalid " + registrationId + " user profile");
 			}
 			return oauth2User;
 		};
-	}
-
-	private static void saveGoogleUser(GoogleUserService googleUserService, OAuth2User oauth2User) {
-		try {
-			googleUserService.saveOrUpdate(oauth2User);
-		}
-		catch (IllegalArgumentException ex) {
-			throw new OAuth2AuthenticationException("Invalid Google user profile");
-		}
 	}
 }
