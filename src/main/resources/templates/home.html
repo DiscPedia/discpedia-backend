@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="https://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Discpedia</title>
+</head>
+<body>
+<main>
+    <h1>Discpedia</h1>
+    <p th:if="${!authenticated}">
+        <a href="/oauth2/authorization/google">Google로 로그인</a>
+    </p>
+    <p th:if="${authenticated}">
+        <a href="/me">내 정보 보기</a>
+    </p>
+</main>
+</body>
+</html>

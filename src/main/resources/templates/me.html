@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="https://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>내 정보 - Discpedia</title>
+</head>
+<body>
+<main>
+    <h1>내 정보</h1>
+    <img th:if="${pictureUrl}" th:src="${pictureUrl}" alt="" width="96" height="96">
+    <dl>
+        <dt>이름</dt>
+        <dd th:text="${name}">name</dd>
+        <dt>이메일</dt>
+        <dd th:text="${email}">email</dd>
+    </dl>
+    <form th:action="@{/logout}" method="post">
+        <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden">
+        <button type="submit">로그아웃</button>
+    </form>
+</main>
+</body>
+</html>
