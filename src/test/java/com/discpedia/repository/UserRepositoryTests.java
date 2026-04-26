@@ -1,7 +1,8 @@
-package com.discpedia.user;
+package com.discpedia.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.discpedia.entity.UserEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;

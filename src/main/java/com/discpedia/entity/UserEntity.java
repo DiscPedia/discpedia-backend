@@ -1,4 +1,4 @@
-package com.discpedia.user;
+package com.discpedia.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

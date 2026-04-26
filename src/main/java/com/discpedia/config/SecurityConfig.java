@@ -1,6 +1,6 @@
 package com.discpedia.config;
 
-import com.discpedia.user.GoogleUserService;
+import com.discpedia.service.GoogleUserService;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
