@@ -1,46 +1,32 @@
 package com.discpedia.controller;
 
-import com.discpedia.entity.UserEntity;
-import com.discpedia.repository.UserRepository;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Map;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
+@RestController
+@Tag(name = "Home", description = "API 상태와 내 프로필 API")
 public class HomeController {
 
-	private final UserRepository userRepository;
-
-	public HomeController(UserRepository userRepository) {
-		this.userRepository = userRepository;
-	}
-
 	@GetMapping("/")
-	public String home(Authentication authentication, Model model) {
-		model.addAttribute("authenticated", isAuthenticated(authentication));
-		return "home";
+	@Operation(summary = "API 상태", description = "서버 상태와 OAuth 로그인 시작 경로를 반환합니다.")
+	public Map<String, String> home() {
+		return Map.of(
+				"name", "discpedia",
+				"status", "ok",
+				"googleLoginUrl", "/oauth2/authorization/google",
+				"kakaoLoginUrl", "/oauth2/authorization/kakao");
 	}
 
 	@GetMapping("/me")
-	public String me(Authentication authentication, Model model) {
-		OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken) authentication;
-		String registrationId = oauth.getAuthorizedClientRegistrationId();
-		String providerId = oauth.getPrincipal().getName();
-		UserEntity user = userRepository.findByProviderAndProviderId(registrationId, providerId)
-				.orElseThrow(() -> new IllegalStateException(
-						"Authenticated user not found: " + registrationId + ":" + providerId));
-		model.addAttribute("name", user.getName());
-		model.addAttribute("email", user.getEmail());
-		model.addAttribute("pictureUrl", user.getPictureUrl());
-		return "me";
-	}
-
-	private static boolean isAuthenticated(Authentication authentication) {
-		return authentication != null
-				&& authentication.isAuthenticated()
-				&& !(authentication instanceof AnonymousAuthenticationToken);
+	@Operation(summary = "내 프로필 조회", description = "Bearer JWT에 담긴 사용자 프로필 정보를 반환합니다.")
+	@SecurityRequirement(name = "bearerAuth")
+	public UserProfileResponse me(@AuthenticationPrincipal Jwt jwt) {
+		return UserProfileResponse.from(jwt);
 	}
 }

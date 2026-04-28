@@ -3,18 +3,16 @@ package com.discpedia.service;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@RequiredArgsConstructor
 @Service
 public class OAuthUserProfileService {
 
 	private final UserRepository userRepository;
-
-	public OAuthUserProfileService(UserRepository userRepository) {
-		this.userRepository = userRepository;
-	}
 
 	@Transactional
 	public UserEntity saveOrUpdate(String registrationId, OAuth2User oauth2User) {

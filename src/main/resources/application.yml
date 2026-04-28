@@ -40,3 +40,16 @@ spring:
             token-uri: https://kauth.kakao.com/oauth/token
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
+
+aladin:
+  ttb-key: ${ALADIN_TTB_KEY:}
+  music-new-releases:
+    cron: "${ALADIN_MUSIC_NEW_RELEASES_CRON:0 0 3 * * *}"
+    max-results: ${ALADIN_MUSIC_NEW_RELEASES_MAX_RESULTS:50}
+    max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}
+    timeout: ${ALADIN_MUSIC_NEW_RELEASES_TIMEOUT:5s}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:1h}

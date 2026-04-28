@@ -1,0 +1,31 @@
+package com.discpedia.config;
+
+import java.time.Duration;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Getter
+@Setter
+@Component
+@ConfigurationProperties(prefix = "aladin")
+public class AladinProperties {
+
+	private String ttbKey;
+
+	private MusicNewReleases musicNewReleases = new MusicNewReleases();
+
+	@Getter
+	@Setter
+	public static class MusicNewReleases {
+
+		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
+
+		private int maxResults = 50;
+
+		private int maxItems = 1000;
+
+		private Duration timeout = Duration.ofSeconds(5);
+	}
+}

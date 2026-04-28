@@ -34,3 +34,13 @@ spring:
             token-uri: https://kauth.kakao.com/oauth/token
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
+
+aladin:
+  ttb-key: test-ttb-key
+  music-new-releases:
+    cron: "0 0 3 * * *"
+
+app:
+  jwt:
+    secret: test-jwt-secret-key-for-discpedia-1234567890
+    access-token-ttl: 1h

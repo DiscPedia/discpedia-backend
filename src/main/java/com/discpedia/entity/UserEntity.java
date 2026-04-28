@@ -9,7 +9,12 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(
 		name = "users",
@@ -43,9 +48,6 @@ public class UserEntity {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	protected UserEntity() {
-	}
-
 	private UserEntity(String provider, String providerId, String email, String name, String pictureUrl) {
 		this.provider = provider;
 		this.providerId = providerId;
@@ -71,37 +73,5 @@ public class UserEntity {
 		this.name = name;
 		this.pictureUrl = pictureUrl;
 		this.updatedAt = Instant.now();
-	}
-
-	public Long getId() {
-		return id;
-	}
-
-	public String getProvider() {
-		return provider;
-	}
-
-	public String getProviderId() {
-		return providerId;
-	}
-
-	public String getEmail() {
-		return email;
-	}
-
-	public String getName() {
-		return name;
-	}
-
-	public String getPictureUrl() {
-		return pictureUrl;
-	}
-
-	public Instant getCreatedAt() {
-		return createdAt;
-	}
-
-	public Instant getUpdatedAt() {
-		return updatedAt;
 	}
 }
