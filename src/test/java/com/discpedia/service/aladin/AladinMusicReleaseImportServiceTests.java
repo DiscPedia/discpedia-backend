@@ -10,6 +10,7 @@ import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
 import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.entity.AladinMusicReleaseEntity;
+import com.discpedia.entity.AladinMusicReleaseType;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,6 +140,27 @@ class AladinMusicReleaseImportServiceTests {
 		assertThat(result.fetchedCount()).isEqualTo(2);
 		assertThat(savedEntities()).extracting(AladinMusicReleaseEntity::getIsbn13)
 				.containsExactly(null, null);
+	}
+
+	@Test
+	void classifiesReleaseTypeFromTitleWhenSaving() {
+		AladinMusicReleaseImportService service = service(4, 1000);
+		when(repository.findFirstByLatestItemTrue()).thenReturn(Optional.empty());
+		when(client.fetchMusicNewReleases(1, 4)).thenReturn(response(
+				item("Some Album LP", "isbn-1", 1L),
+				item("Some Album", "isbn-2", 2L),
+				item(null, "isbn-3", 3L),
+				item("", "isbn-4", 4L)));
+		when(client.fetchMusicNewReleases(2, 4)).thenReturn(response());
+
+		service.importNewReleases();
+
+		assertThat(savedEntities()).extracting(AladinMusicReleaseEntity::getType)
+				.containsExactly(
+						AladinMusicReleaseType.LP,
+						AladinMusicReleaseType.CD,
+						AladinMusicReleaseType.CD,
+						AladinMusicReleaseType.CD);
 	}
 
 	@Test

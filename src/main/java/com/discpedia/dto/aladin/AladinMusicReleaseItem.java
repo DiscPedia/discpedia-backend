@@ -1,6 +1,7 @@
 package com.discpedia.dto.aladin;
 
 import com.discpedia.entity.AladinMusicReleaseEntity;
+import com.discpedia.entity.AladinMusicReleaseType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
@@ -46,6 +47,7 @@ public record AladinMusicReleaseItem(
 	public AladinMusicReleaseEntity toEntity(String subInfo, boolean latestItem) {
 		return AladinMusicReleaseEntity.builder()
 				.title(this.title())
+				.type(AladinMusicReleaseType.fromTitle(this.title()))
 				.link(this.link())
 				.author(this.author())
 				.pubDate(this.pubDate())

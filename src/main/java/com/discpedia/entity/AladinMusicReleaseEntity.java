@@ -2,6 +2,8 @@ package com.discpedia.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -33,6 +35,10 @@ public class AladinMusicReleaseEntity {
 
 	@Column(length = 500)
 	private String title;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private AladinMusicReleaseType type;
 
 	@Column(length = 1000)
 	private String link;
