@@ -6,8 +6,6 @@ import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.discpedia.repository.AladinMusicReleaseRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,6 +13,8 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @RequiredArgsConstructor
 @Service
@@ -92,7 +92,7 @@ public class AladinMusicReleaseImportService {
 		try {
 			return objectMapper.writeValueAsString(item.subInfo());
 		}
-		catch (JsonProcessingException ex) {
+		catch (JacksonException ex) {
 			throw new IllegalArgumentException("Failed to serialize Aladin subInfo", ex);
 		}
 	}

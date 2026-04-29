@@ -11,7 +11,6 @@ import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.discpedia.repository.AladinMusicReleaseRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
 class AladinMusicReleaseImportServiceTests {
@@ -125,6 +126,22 @@ class AladinMusicReleaseImportServiceTests {
 	}
 
 	@Test
+	void savesBlankIsbn13AsNull() {
+		AladinMusicReleaseImportService service = service(2, 1000);
+		when(repository.findFirstByLatestItemTrue()).thenReturn(Optional.empty());
+		when(client.fetchMusicNewReleases(1, 2)).thenReturn(response(
+				item("Album 1", "", 10L),
+				item("Album 2", "   ", 20L)));
+		when(client.fetchMusicNewReleases(2, 2)).thenReturn(response());
+
+		AladinMusicReleaseImportResult result = service.importNewReleases();
+
+		assertThat(result.fetchedCount()).isEqualTo(2);
+		assertThat(savedEntities()).extracting(AladinMusicReleaseEntity::getIsbn13)
+				.containsExactly(null, null);
+	}
+
+	@Test
 	void doesNotSaveWhenNoNewItemsAreFound() {
 		AladinMusicReleaseImportService service = service(2, 1000);
 		when(repository.findFirstByLatestItemTrue()).thenReturn(Optional.of(entity("Previous", "isbn-1", 1L, true)));
@@ -135,6 +152,30 @@ class AladinMusicReleaseImportServiceTests {
 		assertThat(result.savedCount()).isZero();
 		verify(repository, never()).clearLatestItem();
 		verify(repository, never()).saveAll(org.mockito.ArgumentMatchers.any());
+	}
+
+	@Test
+	void readsSubInfoObjectFromAladinResponse() throws JacksonException {
+		String json = """
+				{
+					"item": [
+						{
+							"title": "Album 1",
+							"isbn13": "isbn-1",
+							"itemId": 1,
+							"subInfo": {
+								"itemPage": 12,
+								"barcode": "8800000000000"
+							}
+						}
+					]
+				}
+				""";
+
+		AladinMusicReleaseResponse response = new ObjectMapper().readValue(json, AladinMusicReleaseResponse.class);
+
+		assertThat(response.items()).hasSize(1);
+		assertThat(response.items().get(0).subInfo().get("barcode").asText()).isEqualTo("8800000000000");
 	}
 
 	private AladinMusicReleaseImportService service(int maxResults, int maxItems) {

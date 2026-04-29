@@ -3,8 +3,8 @@ package com.discpedia.dto.aladin;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
+import tools.jackson.databind.JsonNode;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AladinMusicReleaseItem(
@@ -50,8 +50,8 @@ public record AladinMusicReleaseItem(
 				.author(this.author())
 				.pubDate(this.pubDate())
 				.description(this.description())
-				.isbn(this.isbn())
-				.isbn13(this.isbn13())
+				.isbn(blankToNull(this.isbn()))
+				.isbn13(blankToNull(this.isbn13()))
 				.itemId(this.itemId())
 				.priceSales(this.priceSales())
 				.priceStandard(this.priceStandard())
@@ -72,5 +72,12 @@ public record AladinMusicReleaseItem(
 				.latestItem(latestItem)
 				.createdAt(Instant.now())
 				.build();
+	}
+
+	private static String blankToNull(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		return value;
 	}
 }
