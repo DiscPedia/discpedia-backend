@@ -14,9 +14,16 @@
         <dd th:text="${name}">name</dd>
         <dt>이메일</dt>
         <dd th:text="${email}">email</dd>
+        <dt>토큰 타입</dt>
+        <dd th:text="${tokenType}">Bearer</dd>
+        <dt>만료까지 남은 초</dt>
+        <dd th:text="${expiresIn}">3600</dd>
     </dl>
+    <section aria-labelledby="access-token-heading">
+        <h2 id="access-token-heading">JWT access token</h2>
+        <textarea readonly rows="8" cols="100" th:text="${accessToken}">access-token</textarea>
+    </section>
     <form th:action="@{/logout}" method="post">
-        <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden">
         <button type="submit">로그아웃</button>
     </form>
 </main>

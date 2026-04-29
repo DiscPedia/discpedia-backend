@@ -2,9 +2,13 @@
 
 OAuth 로그인이 성공하면 서버는 access token과 refresh token을 발급합니다.
 
-- access token: JWT Bearer token이며 응답 body의 `accessToken`에 포함됩니다.
+- access token: JWT Bearer token입니다. 브라우저에서 소셜 로그인을 진행하면 `/me` 화면에 표시되고, JSON 요청에서는 응답 body의 `accessToken`에 포함됩니다.
 - refresh token: opaque random token이며 `refresh_token` HttpOnly cookie로만 전달됩니다.
 - refresh token 원문은 DB에 저장하지 않고 SHA-256 해시만 `refresh_tokens.token_hash`에 저장합니다.
+
+## 브라우저 소셜 로그인 테스트
+
+로컬 애플리케이션 실행 후 `/`에 접속하면 Google/Kakao 로그인 링크가 표시됩니다. 소셜 로그인이 성공하면 서버는 refresh token cookie를 설정하고 `/me`로 이동합니다. `/me`에서는 로그인 사용자 정보와 함께 Bearer 인증에 사용할 JWT access token을 확인할 수 있습니다.
 
 ## API
 

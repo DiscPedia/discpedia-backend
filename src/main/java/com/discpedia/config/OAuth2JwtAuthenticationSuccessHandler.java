@@ -20,6 +20,8 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class OAuth2JwtAuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
+	public static final String AUTH_RESPONSE_SESSION_ATTRIBUTE = "authTokenResponse";
+
 	private final OAuthLoginService oauthLoginService;
 	private final RefreshTokenCookieFactory refreshTokenCookieFactory;
 	private final ObjectMapper objectMapper;
@@ -41,13 +43,22 @@ public class OAuth2JwtAuthenticationSuccessHandler implements AuthenticationSucc
 			return;
 		}
 
-		response.setStatus(HttpServletResponse.SC_OK);
-		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.addHeader(
 				HttpHeaders.SET_COOKIE,
 				refreshTokenCookieFactory.create(result.tokenPair().refreshToken()).toString());
-		objectMapper.writeValue(
-				response.getOutputStream(),
-				AuthTokenResponse.of(result.tokenPair().accessToken(), result.user()));
+		AuthTokenResponse authTokenResponse = AuthTokenResponse.of(result.tokenPair().accessToken(), result.user());
+		if (acceptsHtml(request)) {
+			request.getSession(true).setAttribute(AUTH_RESPONSE_SESSION_ATTRIBUTE, authTokenResponse);
+			response.sendRedirect("/me");
+			return;
+		}
+		response.setStatus(HttpServletResponse.SC_OK);
+		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		objectMapper.writeValue(response.getOutputStream(), authTokenResponse);
+	}
+
+	private static boolean acceptsHtml(HttpServletRequest request) {
+		String accept = request.getHeader(HttpHeaders.ACCEPT);
+		return accept != null && accept.contains(MediaType.TEXT_HTML_VALUE);
 	}
 }

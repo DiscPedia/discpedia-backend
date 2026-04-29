@@ -4,17 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
+import com.discpedia.dto.auth.AccessToken;
+import com.discpedia.dto.auth.AuthTokenResponse;
+import com.discpedia.entity.UserEntity;
 import com.discpedia.service.aladin.AladinMusicReleaseImportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -39,7 +45,16 @@ class SecurityConfigTests {
 
 	@Test
 	void homeIsPublic() throws Exception {
-		mockMvc.perform(get("/"))
+		mockMvc.perform(get("/").accept(MediaType.TEXT_HTML))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("Discpedia")))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("/oauth2/authorization/google")))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("/oauth2/authorization/kakao")));
+	}
+
+	@Test
+	void homeApiIsPublic() throws Exception {
+		mockMvc.perform(get("/").accept(MediaType.APPLICATION_JSON))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("discpedia"))
 				.andExpect(jsonPath("$.status").value("ok"))
@@ -55,7 +70,7 @@ class SecurityConfigTests {
 
 	@Test
 	void meAllowsJwtBearerToken() throws Exception {
-		mockMvc.perform(get("/me").with(jwt().jwt(jwt -> jwt
+		mockMvc.perform(get("/me").accept(MediaType.APPLICATION_JSON).with(jwt().jwt(jwt -> jwt
 						.subject("1")
 						.claim("provider", "google")
 						.claim("providerId", "google-sub-1")
@@ -67,6 +82,27 @@ class SecurityConfigTests {
 				.andExpect(jsonPath("$.providerId").value("google-sub-1"))
 				.andExpect(jsonPath("$.email").value("user@example.com"))
 				.andExpect(jsonPath("$.name").value("Google User"));
+	}
+
+	@Test
+	void mePageShowsOAuthLoginTokenFromSession() throws Exception {
+		UserEntity user = UserEntity.oauth(
+				"google",
+				"google-sub-1",
+				"user@example.com",
+				"Google User",
+				"https://example.com/google.png");
+
+		mockMvc.perform(get("/me")
+						.accept(MediaType.TEXT_HTML)
+						.with(oauth2Login())
+						.sessionAttr(
+								OAuth2JwtAuthenticationSuccessHandler.AUTH_RESPONSE_SESSION_ATTRIBUTE,
+								AuthTokenResponse.of(new AccessToken("jwt-access-token", "Bearer", 1800), user)))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("Google User")))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("user@example.com")))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("jwt-access-token")));
 	}
 
 	@Test
