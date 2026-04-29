@@ -1,8 +1,6 @@
 package com.discpedia.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -13,24 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.discpedia.service.AladinMusicReleaseImportResult;
 import com.discpedia.service.AladinMusicReleaseImportService;
-import com.discpedia.service.OAuthUserProfileService;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
-import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
-import org.springframework.security.oauth2.core.AuthorizationGrantType;
-import org.springframework.security.oauth2.core.OAuth2AccessToken;
-import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,6 +30,12 @@ class SecurityConfigTests {
 
 	@MockitoBean
 	private AladinMusicReleaseImportService importService;
+
+	@Autowired
+	private OAuth2UserService<?, ?> oauth2UserService;
+
+	@Autowired
+	private OidcUserService oidcUserService;
 
 	@Test
 	void homeIsPublic() throws Exception {
@@ -83,6 +76,12 @@ class SecurityConfigTests {
 	}
 
 	@Test
+	void authLogoutIsPublicForRefreshCookieCleanup() throws Exception {
+		mockMvc.perform(post("/auth/logout"))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
 	void openApiDocsArePublic() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
@@ -104,65 +103,8 @@ class SecurityConfigTests {
 	}
 
 	@Test
-	void oidcUserServiceSavesGoogleUserProfile() {
-		OAuthUserProfileService profileService = mock(OAuthUserProfileService.class);
-		OAuth2UserService<OidcUserRequest, OidcUser> delegate = mockOidcUserService();
-		OAuth2UserService<OidcUserRequest, OidcUser> service =
-				SecurityConfig.oidcUserService(profileService, delegate);
-		OidcUser oidcUser = oidcUser();
-		OidcUserRequest request = oidcUserRequest();
-		when(delegate.loadUser(request)).thenReturn(oidcUser);
-
-		OidcUser loaded = service.loadUser(request);
-
-		assertThat(loaded).isSameAs(oidcUser);
-		verify(profileService).saveOrUpdate("google", oidcUser);
-	}
-
-	@SuppressWarnings("unchecked")
-	private static OAuth2UserService<OidcUserRequest, OidcUser> mockOidcUserService() {
-		return mock(OAuth2UserService.class);
-	}
-
-	private static OidcUser oidcUser() {
-		OidcIdToken idToken = idToken();
-		return new DefaultOidcUser(
-				List.of(new SimpleGrantedAuthority("ROLE_USER")),
-				idToken,
-				IdTokenClaimNames.SUB);
-	}
-
-	private static OidcUserRequest oidcUserRequest() {
-		ClientRegistration registration = ClientRegistration.withRegistrationId("google")
-				.clientId("client-id")
-				.clientSecret("client-secret")
-				.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-				.redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
-				.authorizationUri("https://accounts.google.com/o/oauth2/v2/auth")
-				.tokenUri("https://oauth2.googleapis.com/token")
-				.jwkSetUri("https://www.googleapis.com/oauth2/v3/certs")
-				.issuerUri("https://accounts.google.com")
-				.userNameAttributeName(IdTokenClaimNames.SUB)
-				.scope("openid", "profile", "email")
-				.build();
-		OAuth2AccessToken accessToken = new OAuth2AccessToken(
-				OAuth2AccessToken.TokenType.BEARER,
-				"access-token",
-				Instant.now(),
-				Instant.now().plusSeconds(60));
-		return new OidcUserRequest(registration, accessToken, idToken());
-	}
-
-	private static OidcIdToken idToken() {
-		Instant issuedAt = Instant.now();
-		return new OidcIdToken(
-				"id-token",
-				issuedAt,
-				issuedAt.plusSeconds(60),
-				Map.of(
-						IdTokenClaimNames.SUB, "google-sub-1",
-						"email", "user@example.com",
-						"name", "Google User",
-						"picture", "https://example.com/google.png"));
+	void securityConfigUsesProviderUserServicesWithoutProfilePersistence() {
+		assertThat(oauth2UserService).isInstanceOf(DefaultOAuth2UserService.class);
+		assertThat(oidcUserService).isInstanceOf(OidcUserService.class);
 	}
 }

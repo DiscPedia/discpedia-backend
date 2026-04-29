@@ -1,7 +1,6 @@
 package com.discpedia.config;
 
-import com.discpedia.service.JwtTokenService;
-import com.discpedia.service.OAuthUserProfileService;
+import com.discpedia.service.TokenService;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
@@ -20,7 +19,6 @@ import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -50,6 +48,8 @@ public class SecurityConfig {
 								"/login",
 								"/oauth2/**",
 								"/login/oauth2/**",
+								"/auth/refresh",
+								"/auth/logout",
 								"/swagger-ui.html",
 								"/swagger-ui/**",
 								"/v3/api-docs/**").permitAll()
@@ -69,45 +69,18 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	JwtDecoder jwtDecoder(JwtTokenService tokenService) {
+	JwtDecoder jwtDecoder(TokenService tokenService) {
 		return tokenService.jwtDecoder();
 	}
 
 	@Bean
-	OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService(OAuthUserProfileService profileService) {
-		DefaultOAuth2UserService delegate = new DefaultOAuth2UserService();
-		return request -> {
-			OAuth2User oauth2User = delegate.loadUser(request);
-			String registrationId = request.getClientRegistration().getRegistrationId();
-			try {
-				profileService.saveOrUpdate(registrationId, oauth2User);
-			}
-			catch (IllegalArgumentException ex) {
-				throw new OAuth2AuthenticationException("Invalid " + registrationId + " user profile");
-			}
-			return oauth2User;
-		};
+	OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService() {
+		return new DefaultOAuth2UserService();
 	}
 
 	@Bean
-	OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(OAuthUserProfileService profileService) {
-		return oidcUserService(profileService, new OidcUserService());
-	}
-
-	static OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(
-			OAuthUserProfileService profileService,
-			OAuth2UserService<OidcUserRequest, OidcUser> delegate) {
-		return request -> {
-			OidcUser oidcUser = delegate.loadUser(request);
-			String registrationId = request.getClientRegistration().getRegistrationId();
-			try {
-				profileService.saveOrUpdate(registrationId, oidcUser);
-			}
-			catch (IllegalArgumentException ex) {
-				throw new OAuth2AuthenticationException("Invalid " + registrationId + " user profile");
-			}
-			return oidcUser;
-		};
+	OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService() {
+		return new OidcUserService();
 	}
 
 	private static Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {

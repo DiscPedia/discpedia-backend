@@ -15,4 +15,14 @@ public class JwtProperties {
 	private String secret;
 
 	private Duration accessTokenTtl = Duration.ofHours(1);
+
+	private Duration refreshTokenTtl = Duration.ofDays(7);
+
+	private String refreshCookieName = "refresh_token";
+
+	private String refreshCookiePath = "/auth";
+
+	private boolean refreshCookieSecure = false;
+
+	private String refreshCookieSameSite = "Strict";
 }

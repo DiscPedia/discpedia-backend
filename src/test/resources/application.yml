@@ -44,3 +44,8 @@ app:
   jwt:
     secret: test-jwt-secret-key-for-discpedia-1234567890
     access-token-ttl: 1h
+    refresh-token-ttl: 7d
+    refresh-cookie-name: refresh_token
+    refresh-cookie-path: /auth
+    refresh-cookie-secure: false
+    refresh-cookie-same-site: Strict

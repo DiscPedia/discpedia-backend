@@ -1,0 +1,35 @@
+# JWT + RTR 인증 구조
+
+OAuth 로그인이 성공하면 서버는 access token과 refresh token을 발급합니다.
+
+- access token: JWT Bearer token이며 응답 body의 `accessToken`에 포함됩니다.
+- refresh token: opaque random token이며 `refresh_token` HttpOnly cookie로만 전달됩니다.
+- refresh token 원문은 DB에 저장하지 않고 SHA-256 해시만 `refresh_tokens.token_hash`에 저장합니다.
+
+## API
+
+### POST /auth/refresh
+
+`refresh_token` cookie를 검증하고 refresh token rotation을 수행합니다.
+
+- 성공: 기존 refresh token에 `rotated_at`을 기록하고 새 access token과 새 refresh cookie를 발급합니다.
+- 실패: cookie가 없거나, 만료되었거나, 폐기되었거나, 이미 회전된 token이면 `401 Unauthorized`를 반환하고 cookie를 삭제합니다.
+- 재사용 감지 시 token family 전체를 폐기하지 않고 해당 요청만 거부합니다.
+
+### POST /auth/logout
+
+현재 `refresh_token` cookie가 있으면 해당 token을 폐기하고 cookie를 삭제합니다.
+
+## 설정
+
+```text
+JWT_SECRET=change-this-to-at-least-32-bytes-secret
+JWT_ACCESS_TOKEN_TTL=1h
+JWT_REFRESH_TOKEN_TTL=7d
+JWT_REFRESH_COOKIE_NAME=refresh_token
+JWT_REFRESH_COOKIE_PATH=/auth
+JWT_REFRESH_COOKIE_SECURE=false
+JWT_REFRESH_COOKIE_SAME_SITE=Strict
+```
+
+운영 환경에서는 HTTPS를 전제로 `JWT_REFRESH_COOKIE_SECURE=true`를 사용합니다.
