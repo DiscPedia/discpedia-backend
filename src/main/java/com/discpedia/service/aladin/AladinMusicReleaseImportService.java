@@ -1,6 +1,9 @@
-package com.discpedia.service;
+package com.discpedia.service.aladin;
 
 import com.discpedia.config.AladinProperties;
+import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
+import com.discpedia.dto.aladin.AladinMusicReleaseItem;
+import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -69,7 +72,7 @@ public class AladinMusicReleaseImportService {
 		List<AladinMusicReleaseEntity> releases = new ArrayList<>(fetchedItems.size());
 		for (int i = 0; i < fetchedItems.size(); i++) {
 			AladinMusicReleaseItem item = fetchedItems.get(i);
-			releases.add(AladinMusicReleaseEntity.from(item, subInfo(item), i == 0));
+			releases.add(item.toEntity(subInfo(item), i == 0));
 		}
 		repository.saveAll(releases);
 		return new AladinMusicReleaseImportResult(fetchedItems.size(), fetchedItems.size(), stoppedByExistingItem);

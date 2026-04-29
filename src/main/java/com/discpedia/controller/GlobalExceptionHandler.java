@@ -1,7 +1,7 @@
 package com.discpedia.controller;
 
 import com.discpedia.config.RefreshTokenCookieFactory;
-import com.discpedia.service.InvalidRefreshTokenException;
+import com.discpedia.exception.InvalidRefreshTokenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;

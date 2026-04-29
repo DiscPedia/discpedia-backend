@@ -2,8 +2,8 @@ package com.discpedia.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.entity.AladinMusicReleaseEntity;
-import com.discpedia.service.AladinMusicReleaseItem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -19,16 +19,16 @@ class AladinMusicReleaseRepositoryTests {
 
 	@Test
 	void findsLatestMarkedItem() {
-		repository.save(AladinMusicReleaseEntity.from(item("Older", "isbn-1", 1L), null, false));
+		repository.save(item("Older", "isbn-1", 1L).toEntity(null, false));
 		AladinMusicReleaseEntity latest =
-				repository.save(AladinMusicReleaseEntity.from(item("Latest", "isbn-2", 2L), null, true));
+				repository.save(item("Latest", "isbn-2", 2L).toEntity(null, true));
 
 		assertThat(repository.findFirstByLatestItemTrue()).contains(latest);
 	}
 
 	@Test
 	void clearsLatestMarkedItem() {
-		repository.save(AladinMusicReleaseEntity.from(item("Latest", "isbn-1", 1L), null, true));
+		repository.save(item("Latest", "isbn-1", 1L).toEntity(null, true));
 
 		repository.clearLatestItem();
 

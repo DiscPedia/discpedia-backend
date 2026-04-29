@@ -1,4 +1,4 @@
-package com.discpedia.controller;
+package com.discpedia.dto.auth;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,7 +16,7 @@ public record UserProfileResponse(
 		@Schema(description = "사용자 이름", example = "Disc User")
 		String name) {
 
-	static UserProfileResponse from(Jwt jwt) {
+	public static UserProfileResponse from(Jwt jwt) {
 		return new UserProfileResponse(
 				jwt.getSubject(),
 				jwt.getClaimAsString("provider"),

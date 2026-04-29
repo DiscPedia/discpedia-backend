@@ -1,5 +1,6 @@
-package com.discpedia.service;
+package com.discpedia.service.auth;
 
+import com.discpedia.dto.auth.OAuthUserProfile;
 import java.util.Map;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;

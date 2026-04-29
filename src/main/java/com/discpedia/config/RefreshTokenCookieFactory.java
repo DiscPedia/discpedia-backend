@@ -1,6 +1,6 @@
 package com.discpedia.config;
 
-import com.discpedia.service.RefreshToken;
+import com.discpedia.dto.auth.RefreshToken;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseCookie;

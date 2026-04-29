@@ -1,8 +1,8 @@
-package com.discpedia.service;
+package com.discpedia.dto.auth;
 
 import com.discpedia.entity.UserEntity;
 
-public record TokenRefreshResult(
+public record OAuthLoginResult(
 		TokenPair tokenPair,
 		UserEntity user) {
 }

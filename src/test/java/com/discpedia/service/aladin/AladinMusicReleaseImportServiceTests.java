@@ -1,4 +1,4 @@
-package com.discpedia.service;
+package com.discpedia.service.aladin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
@@ -6,6 +6,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.discpedia.config.AladinProperties;
+import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
+import com.discpedia.dto.aladin.AladinMusicReleaseItem;
+import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -155,7 +158,7 @@ class AladinMusicReleaseImportServiceTests {
 	}
 
 	private static AladinMusicReleaseEntity entity(String title, String isbn13, Long itemId, boolean latestItem) {
-		return AladinMusicReleaseEntity.from(item(title, isbn13, itemId), null, latestItem);
+		return item(title, isbn13, itemId).toEntity(null, latestItem);
 	}
 
 	private static AladinMusicReleaseItem item(String title, String isbn13, Long itemId) {

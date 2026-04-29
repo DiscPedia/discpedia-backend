@@ -1,8 +1,8 @@
 package com.discpedia.config;
 
-import com.discpedia.controller.AuthTokenResponse;
-import com.discpedia.service.OAuthLoginResult;
-import com.discpedia.service.OAuthLoginService;
+import com.discpedia.dto.auth.AuthTokenResponse;
+import com.discpedia.dto.auth.OAuthLoginResult;
+import com.discpedia.service.auth.OAuthLoginService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

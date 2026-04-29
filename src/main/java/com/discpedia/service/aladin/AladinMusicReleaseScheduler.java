@@ -1,5 +1,6 @@
-package com.discpedia.service;
+package com.discpedia.service.aladin;
 
+import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

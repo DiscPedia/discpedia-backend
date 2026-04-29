@@ -1,8 +1,9 @@
-package com.discpedia.service;
+package com.discpedia.service.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.discpedia.dto.auth.OAuthUserProfile;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

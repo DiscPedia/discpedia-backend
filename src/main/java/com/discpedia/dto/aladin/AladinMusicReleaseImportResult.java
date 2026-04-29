@@ -1,4 +1,4 @@
-package com.discpedia.service;
+package com.discpedia.dto.aladin;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

@@ -1,6 +1,6 @@
 package com.discpedia.config;
 
-import com.discpedia.service.TokenService;
+import com.discpedia.service.auth.TokenService;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;

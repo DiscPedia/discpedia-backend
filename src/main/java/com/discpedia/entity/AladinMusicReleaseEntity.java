@@ -1,6 +1,5 @@
 package com.discpedia.entity;
 
-import com.discpedia.service.AladinMusicReleaseItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -10,11 +9,15 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder
 @Entity
 @Table(
 		name = "aladin_music_releases",
@@ -103,42 +106,6 @@ public class AladinMusicReleaseEntity {
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
-
-	private AladinMusicReleaseEntity(AladinMusicReleaseItem item, String subInfo, boolean latestItem) {
-		this.title = item.title();
-		this.link = item.link();
-		this.author = item.author();
-		this.pubDate = item.pubDate();
-		this.description = item.description();
-		this.isbn = item.isbn();
-		this.isbn13 = item.isbn13();
-		this.itemId = item.itemId();
-		this.priceSales = item.priceSales();
-		this.priceStandard = item.priceStandard();
-		this.mallType = item.mallType();
-		this.stockStatus = item.stockStatus();
-		this.mileage = item.mileage();
-		this.cover = item.cover();
-		this.categoryId = item.categoryId();
-		this.categoryName = item.categoryName();
-		this.publisher = item.publisher();
-		this.salesPoint = item.salesPoint();
-		this.adult = item.adult();
-		this.fixedPrice = item.fixedPrice();
-		this.customerReviewRank = item.customerReviewRank();
-		this.bestDuration = item.bestDuration();
-		this.bestRank = item.bestRank();
-		this.subInfo = subInfo;
-		this.latestItem = latestItem;
-		this.createdAt = Instant.now();
-	}
-
-	public static AladinMusicReleaseEntity from(
-			AladinMusicReleaseItem item,
-			String subInfo,
-			boolean latestItem) {
-		return new AladinMusicReleaseEntity(item, subInfo, latestItem);
-	}
 
 	public String identityValue() {
 		if (isbn13 != null && !isbn13.isBlank()) {

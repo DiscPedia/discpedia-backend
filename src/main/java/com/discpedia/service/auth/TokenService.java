@@ -1,8 +1,13 @@
-package com.discpedia.service;
+package com.discpedia.service.auth;
 
 import com.discpedia.config.JwtProperties;
+import com.discpedia.dto.auth.AccessToken;
+import com.discpedia.dto.auth.RefreshToken;
+import com.discpedia.dto.auth.TokenPair;
+import com.discpedia.dto.auth.TokenRefreshResult;
 import com.discpedia.entity.RefreshTokenEntity;
 import com.discpedia.entity.UserEntity;
+import com.discpedia.exception.InvalidRefreshTokenException;
 import com.discpedia.repository.RefreshTokenRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;

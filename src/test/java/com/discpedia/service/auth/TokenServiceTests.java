@@ -1,4 +1,4 @@
-package com.discpedia.service;
+package com.discpedia.service.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -6,8 +6,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.discpedia.config.JwtProperties;
+import com.discpedia.dto.auth.AccessToken;
+import com.discpedia.dto.auth.RefreshToken;
+import com.discpedia.dto.auth.TokenPair;
+import com.discpedia.dto.auth.TokenRefreshResult;
 import com.discpedia.entity.RefreshTokenEntity;
 import com.discpedia.entity.UserEntity;
+import com.discpedia.exception.InvalidRefreshTokenException;
 import com.discpedia.repository.RefreshTokenRepository;
 import java.time.Duration;
 import java.time.Instant;

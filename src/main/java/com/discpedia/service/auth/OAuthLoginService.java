@@ -1,5 +1,7 @@
-package com.discpedia.service;
+package com.discpedia.service.auth;
 
+import com.discpedia.dto.auth.OAuthLoginResult;
+import com.discpedia.dto.auth.OAuthUserProfile;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import lombok.RequiredArgsConstructor;

@@ -1,6 +1,7 @@
-package com.discpedia.service;
+package com.discpedia.service.aladin;
 
 import com.discpedia.config.AladinProperties;
+import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

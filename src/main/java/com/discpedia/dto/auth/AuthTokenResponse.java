@@ -1,7 +1,6 @@
-package com.discpedia.controller;
+package com.discpedia.dto.auth;
 
 import com.discpedia.entity.UserEntity;
-import com.discpedia.service.AccessToken;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "OAuth 로그인 성공 후 발급되는 JWT 응답")

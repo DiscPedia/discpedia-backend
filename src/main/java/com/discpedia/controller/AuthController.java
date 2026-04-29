@@ -1,9 +1,10 @@
 package com.discpedia.controller;
 
 import com.discpedia.config.RefreshTokenCookieFactory;
-import com.discpedia.service.InvalidRefreshTokenException;
-import com.discpedia.service.TokenRefreshResult;
-import com.discpedia.service.TokenService;
+import com.discpedia.dto.auth.AuthTokenResponse;
+import com.discpedia.dto.auth.TokenRefreshResult;
+import com.discpedia.exception.InvalidRefreshTokenException;
+import com.discpedia.service.auth.TokenService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;

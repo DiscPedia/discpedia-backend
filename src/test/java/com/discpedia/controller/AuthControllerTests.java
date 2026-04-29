@@ -9,13 +9,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.discpedia.dto.auth.AccessToken;
+import com.discpedia.dto.auth.RefreshToken;
+import com.discpedia.dto.auth.TokenPair;
+import com.discpedia.dto.auth.TokenRefreshResult;
 import com.discpedia.entity.UserEntity;
-import com.discpedia.service.AccessToken;
-import com.discpedia.service.InvalidRefreshTokenException;
-import com.discpedia.service.RefreshToken;
-import com.discpedia.service.TokenPair;
-import com.discpedia.service.TokenRefreshResult;
-import com.discpedia.service.TokenService;
+import com.discpedia.exception.InvalidRefreshTokenException;
+import com.discpedia.service.auth.TokenService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

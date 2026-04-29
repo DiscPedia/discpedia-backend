@@ -1,4 +1,4 @@
-package com.discpedia.service;
+package com.discpedia.dto.aladin;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;

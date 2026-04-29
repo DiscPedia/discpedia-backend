@@ -1,7 +1,7 @@
 package com.discpedia.controller;
 
-import com.discpedia.service.AladinMusicReleaseImportResult;
-import com.discpedia.service.AladinMusicReleaseImportService;
+import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
+import com.discpedia.service.aladin.AladinMusicReleaseImportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;

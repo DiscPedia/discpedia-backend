@@ -1,4 +1,6 @@
-package com.discpedia.service;
+package com.discpedia.service.aladin;
+
+import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 
 public interface AladinMusicReleaseClient {
 
