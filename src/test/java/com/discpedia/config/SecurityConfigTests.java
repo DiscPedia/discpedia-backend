@@ -14,8 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
 import com.discpedia.dto.auth.AccessToken;
 import com.discpedia.dto.auth.AuthTokenResponse;
+import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.service.aladin.AladinMusicReleaseImportService;
+import com.discpedia.service.spotify.SpotifyAlbumService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +39,9 @@ class SecurityConfigTests {
 
 	@MockitoBean
 	private AladinMusicReleaseImportService importService;
+
+	@MockitoBean
+	private SpotifyAlbumService albumService;
 
 	@Autowired
 	private OAuth2UserService<?, ?> oauth2UserService;
@@ -112,6 +118,12 @@ class SecurityConfigTests {
 	}
 
 	@Test
+	void albumsRedirectsToLoginWhenAnonymous() throws Exception {
+		mockMvc.perform(get("/albums").param("q", "iu"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void authLogoutIsPublicForRefreshCookieCleanup() throws Exception {
 		mockMvc.perform(post("/auth/logout"))
 				.andExpect(status().isNoContent());
@@ -136,6 +148,19 @@ class SecurityConfigTests {
 				.andExpect(jsonPath("$.fetchedCount").value(2))
 				.andExpect(jsonPath("$.savedCount").value(2))
 				.andExpect(jsonPath("$.stoppedByExistingItem").value(true));
+	}
+
+	@Test
+	void albumsAllowsAuthenticatedUser() throws Exception {
+		when(albumService.searchAlbums("iu", null, 20, 0))
+				.thenReturn(new SpotifyAlbumSearchResponse(20, 0, 0, null, null, List.of()));
+
+		mockMvc.perform(get("/albums")
+						.param("q", "iu")
+						.with(jwt().jwt(jwt -> jwt.subject("1"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.items").isArray());
 	}
 
 	@Test

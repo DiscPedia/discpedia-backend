@@ -40,6 +40,12 @@ aladin:
   music-new-releases:
     cron: "0 0 3 * * *"
 
+spotify:
+  client-id: test-spotify-client-id
+  client-secret: test-spotify-client-secret
+  default-market: KR
+  timeout: 5s
+
 app:
   jwt:
     secret: test-jwt-secret-key-for-discpedia-1234567890

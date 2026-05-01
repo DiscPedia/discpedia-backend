@@ -3,11 +3,10 @@ package com.discpedia.service.aladin;
 import com.discpedia.config.AladinProperties;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-@RequiredArgsConstructor
 @Component
 public class RestClientAladinMusicReleaseClient implements AladinMusicReleaseClient {
 
@@ -18,6 +17,13 @@ public class RestClientAladinMusicReleaseClient implements AladinMusicReleaseCli
 
 	private final RestClient restClient;
 	private final AladinProperties properties;
+
+	RestClientAladinMusicReleaseClient(
+			@Qualifier("aladinRestClient") RestClient restClient,
+			AladinProperties properties) {
+		this.restClient = restClient;
+		this.properties = properties;
+	}
 
 	@PostConstruct
 	void validateConfig() {

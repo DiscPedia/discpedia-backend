@@ -49,6 +49,12 @@ aladin:
     max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}
     timeout: ${ALADIN_MUSIC_NEW_RELEASES_TIMEOUT:5s}
 
+spotify:
+  client-id: ${SPOTIFY_CLIENT_ID:}
+  client-secret: ${SPOTIFY_CLIENT_SECRET:}
+  default-market: ${SPOTIFY_DEFAULT_MARKET:KR}
+  timeout: ${SPOTIFY_TIMEOUT:5s}
+
 app:
   jwt:
     secret: ${JWT_SECRET}

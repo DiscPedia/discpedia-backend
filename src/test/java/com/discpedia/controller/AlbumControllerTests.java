@@ -1,0 +1,88 @@
+package com.discpedia.controller;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.discpedia.dto.spotify.SpotifyAlbumResponse;
+import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
+import com.discpedia.config.JwtProperties;
+import com.discpedia.config.RefreshTokenCookieFactory;
+import com.discpedia.service.spotify.SpotifyAlbumService;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(AlbumController.class)
+@AutoConfigureMockMvc(addFilters = false)
+@Import({JwtProperties.class, RefreshTokenCookieFactory.class})
+class AlbumControllerTests {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private SpotifyAlbumService albumService;
+
+	@Test
+	void searchAlbumsReturnsSpotifyAlbums() throws Exception {
+		when(albumService.searchAlbums("radiohead", null, 20, 0))
+				.thenReturn(new SpotifyAlbumSearchResponse(
+						20,
+						0,
+						1,
+						null,
+						null,
+						List.of(new SpotifyAlbumResponse(
+								"album-1",
+								"OK Computer",
+								"album",
+								12,
+								"1997-05-28",
+								"day",
+								"https://open.spotify.com/album/album-1",
+								"spotify:album:album-1",
+								List.of(),
+								List.of()))));
+
+		mockMvc.perform(get("/albums").param("q", "radiohead"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.offset").value(0))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].id").value("album-1"))
+				.andExpect(jsonPath("$.items[0].name").value("OK Computer"))
+				.andExpect(jsonPath("$.items[0].spotifyUrl").value("https://open.spotify.com/album/album-1"));
+	}
+
+	@Test
+	void searchAlbumsRejectsMissingQuery() throws Exception {
+		mockMvc.perform(get("/albums"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+	}
+
+	@Test
+	void searchAlbumsRejectsBlankQuery() throws Exception {
+		mockMvc.perform(get("/albums").param("q", " "))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+	}
+
+	@Test
+	void searchAlbumsRejectsInvalidLimitOffsetAndMarket() throws Exception {
+		mockMvc.perform(get("/albums")
+						.param("q", "radiohead")
+						.param("market", "korea")
+						.param("limit", "51")
+						.param("offset", "1001"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+	}
+}
