@@ -31,7 +31,7 @@ public class AlbumController {
 	public SpotifyAlbumSearchResponse searchAlbums(
 			@RequestParam @NotBlank String q,
 			@RequestParam(required = false) @Pattern(regexp = "^[A-Z]{2}$") String market,
-			@RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+			@RequestParam(defaultValue = "5") @Min(1) @Max(10) int limit,
 			@RequestParam(defaultValue = "0") @Min(0) @Max(1000) int offset) {
 		return albumService.searchAlbums(q, market, limit, offset);
 	}

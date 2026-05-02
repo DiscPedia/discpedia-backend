@@ -30,7 +30,7 @@ class RestClientSpotifyAlbumClientTests {
 		when(tokenService.accessToken()).thenReturn("access-token");
 		RestClientSpotifyAlbumClient client = new RestClientSpotifyAlbumClient(builder.build(), tokenService);
 
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andExpect(method(HttpMethod.GET))
 				.andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer access-token"))
 				.andExpect(queryParam("q", "iu"))
@@ -38,9 +38,9 @@ class RestClientSpotifyAlbumClientTests {
 				.andExpect(queryParam("market", "KR"))
 				.andRespond(withSuccess(albumSearchJson(), MediaType.APPLICATION_JSON));
 
-		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 20, 0);
+		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 5, 0);
 
-		assertThat(response.limit()).isEqualTo(20);
+		assertThat(response.limit()).isEqualTo(5);
 		assertThat(response.offset()).isZero();
 		assertThat(response.total()).isEqualTo(1);
 		assertThat(response.items()).hasSize(1);
@@ -60,13 +60,13 @@ class RestClientSpotifyAlbumClientTests {
 		when(tokenService.accessToken()).thenReturn("expired-token", "new-token");
 		RestClientSpotifyAlbumClient client = new RestClientSpotifyAlbumClient(builder.build(), tokenService);
 
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andRespond(withStatus(HttpStatus.UNAUTHORIZED));
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer new-token"))
 				.andRespond(withSuccess(albumSearchJson(), MediaType.APPLICATION_JSON));
 
-		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 20, 0);
+		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 5, 0);
 
 		assertThat(response.total()).isEqualTo(1);
 		verify(tokenService).clear();
@@ -81,12 +81,12 @@ class RestClientSpotifyAlbumClientTests {
 		when(tokenService.accessToken()).thenReturn("access-token");
 		RestClientSpotifyAlbumClient client = new RestClientSpotifyAlbumClient(builder.build(), tokenService);
 
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "0"));
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andRespond(withSuccess(albumSearchJson(), MediaType.APPLICATION_JSON));
 
-		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 20, 0);
+		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 5, 0);
 
 		assertThat(response.total()).isEqualTo(1);
 		server.verify();
@@ -100,12 +100,12 @@ class RestClientSpotifyAlbumClientTests {
 		when(tokenService.accessToken()).thenReturn("access-token");
 		RestClientSpotifyAlbumClient client = new RestClientSpotifyAlbumClient(builder.build(), tokenService);
 
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
-		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=20&offset=0"))
+		server.expect(requestTo("https://api.spotify.com/v1/search?q=iu&type=album&market=KR&limit=5&offset=0"))
 				.andRespond(withSuccess(albumSearchJson(), MediaType.APPLICATION_JSON));
 
-		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 20, 0);
+		SpotifyAlbumSearchResponse response = client.searchAlbums("iu", "KR", 5, 0);
 
 		assertThat(response.total()).isEqualTo(1);
 		server.verify();
@@ -115,8 +115,8 @@ class RestClientSpotifyAlbumClientTests {
 		return """
 				{
 					"albums": {
-						"href": "https://api.spotify.com/v1/search?query=iu&type=album&offset=0&limit=20",
-						"limit": 20,
+						"href": "https://api.spotify.com/v1/search?query=iu&type=album&offset=0&limit=5",
+						"limit": 5,
 						"next": null,
 						"offset": 0,
 						"previous": null,

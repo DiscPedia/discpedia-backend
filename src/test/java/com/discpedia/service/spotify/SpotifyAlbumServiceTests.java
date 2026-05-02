@@ -1,5 +1,6 @@
 package com.discpedia.service.spotify;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 
 import com.discpedia.config.SpotifyProperties;
@@ -15,9 +16,9 @@ class SpotifyAlbumServiceTests {
 		properties.setDefaultMarket("KR");
 		SpotifyAlbumService service = new SpotifyAlbumService(client, properties);
 
-		service.searchAlbums("iu", null, 20, 0);
+		service.searchAlbums("iu", null, 5, 0);
 
-		verify(client).searchAlbums("iu", "KR", 20, 0);
+		verify(client).searchAlbums("iu", "KR", 5, 0);
 	}
 
 	@Test
@@ -30,5 +31,25 @@ class SpotifyAlbumServiceTests {
 		service.searchAlbums("iu", "US", 10, 5);
 
 		verify(client).searchAlbums("iu", "US", 10, 5);
+	}
+
+	@Test
+	void rejectsInvalidLimitBeforeCallingSpotify() {
+		SpotifyAlbumClient client = Mockito.mock(SpotifyAlbumClient.class);
+		SpotifyAlbumService service = new SpotifyAlbumService(client, new SpotifyProperties());
+
+		assertThatThrownBy(() -> service.searchAlbums("iu", null, 11, 0))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("limit must be between 1 and 10");
+	}
+
+	@Test
+	void rejectsInvalidOffsetBeforeCallingSpotify() {
+		SpotifyAlbumClient client = Mockito.mock(SpotifyAlbumClient.class);
+		SpotifyAlbumService service = new SpotifyAlbumService(client, new SpotifyProperties());
+
+		assertThatThrownBy(() -> service.searchAlbums("iu", null, 5, 1001))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("offset must be between 0 and 1000");
 	}
 }

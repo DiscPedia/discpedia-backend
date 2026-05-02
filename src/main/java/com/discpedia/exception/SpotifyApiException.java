@@ -11,6 +11,11 @@ public class SpotifyApiException extends RuntimeException {
 		this.statusCode = statusCode;
 	}
 
+	public SpotifyApiException(HttpStatusCode statusCode, String message, Throwable cause) {
+		super(message, cause);
+		this.statusCode = statusCode;
+	}
+
 	public HttpStatusCode getStatusCode() {
 		return statusCode;
 	}

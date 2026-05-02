@@ -32,9 +32,9 @@ class AlbumControllerTests {
 
 	@Test
 	void searchAlbumsReturnsSpotifyAlbums() throws Exception {
-		when(albumService.searchAlbums("radiohead", null, 20, 0))
+		when(albumService.searchAlbums("radiohead", null, 5, 0))
 				.thenReturn(new SpotifyAlbumSearchResponse(
-						20,
+						5,
 						0,
 						1,
 						null,
@@ -53,7 +53,7 @@ class AlbumControllerTests {
 
 		mockMvc.perform(get("/albums").param("q", "radiohead"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.limit").value(5))
 				.andExpect(jsonPath("$.offset").value(0))
 				.andExpect(jsonPath("$.total").value(1))
 				.andExpect(jsonPath("$.items[0].id").value("album-1"))
@@ -80,7 +80,7 @@ class AlbumControllerTests {
 		mockMvc.perform(get("/albums")
 						.param("q", "radiohead")
 						.param("market", "korea")
-						.param("limit", "51")
+						.param("limit", "11")
 						.param("offset", "1001"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));

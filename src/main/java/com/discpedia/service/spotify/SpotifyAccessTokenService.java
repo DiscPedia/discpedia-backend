@@ -10,6 +10,8 @@ import java.time.Instant;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -19,6 +21,7 @@ import org.springframework.web.client.RestClientResponseException;
 @Service
 public class SpotifyAccessTokenService {
 
+	private static final Logger log = LoggerFactory.getLogger(SpotifyAccessTokenService.class);
 	private static final long EXPIRY_SKEW_SECONDS = 60;
 
 	private final RestClient restClient;
@@ -51,6 +54,7 @@ public class SpotifyAccessTokenService {
 
 		SpotifyTokenResponse response = fetchToken();
 		if (response == null) {
+			log.warn("spotify_token_response_empty endpoint={}", properties.getTokenUrl());
 			throw new SpotifyApiException(HttpStatus.BAD_GATEWAY, "Spotify access token response is empty");
 		}
 		Instant expiresAt = clock.instant().plusSeconds(Math.max(0, response.expiresIn() - EXPIRY_SKEW_SECONDS));
@@ -75,7 +79,12 @@ public class SpotifyAccessTokenService {
 					.retrieve()
 					.body(SpotifyTokenResponse.class);
 		} catch (RestClientResponseException ex) {
-			throw new SpotifyApiException(ex.getStatusCode(), "Spotify access token request failed");
+			log.warn(
+					"spotify_token_request_failed status={} endpoint={}",
+					ex.getStatusCode().value(),
+					properties.getTokenUrl(),
+					ex);
+			throw new SpotifyApiException(ex.getStatusCode(), "Spotify access token request failed", ex);
 		}
 	}
 
@@ -98,6 +107,7 @@ public class SpotifyAccessTokenService {
 
 		public SpotifyTokenResponse {
 			if (accessToken == null || accessToken.isBlank()) {
+				log.warn("spotify_token_response_missing_access_token");
 				throw new SpotifyApiException(HttpStatus.BAD_GATEWAY, "Spotify access token response is missing access_token");
 			}
 		}

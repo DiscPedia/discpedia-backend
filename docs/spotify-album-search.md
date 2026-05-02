@@ -17,7 +17,7 @@ SPOTIFY_DEFAULT_MARKET=KR
 ## API
 
 ```http
-GET /albums?q=iu&limit=20&offset=0
+GET /albums?q=iu&limit=5&offset=0
 Authorization: Bearer {access_token}
 ```
 
@@ -25,7 +25,7 @@ Query parameter:
 
 - `q`: 검색어, 필수
 - `market`: 선택, 예: `KR`, `US`
-- `limit`: 선택, 기본 `20`, 범위 `1..50`
+- `limit`: 선택, 기본 `5`, 범위 `1..10`
 - `offset`: 선택, 기본 `0`, 범위 `0..1000`
 
 응답은 paging metadata와 Spotify album item 목록을 반환합니다. 검색 결과는 DB에 저장하지 않습니다.

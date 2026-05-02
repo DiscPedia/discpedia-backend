@@ -152,14 +152,14 @@ class SecurityConfigTests {
 
 	@Test
 	void albumsAllowsAuthenticatedUser() throws Exception {
-		when(albumService.searchAlbums("iu", null, 20, 0))
-				.thenReturn(new SpotifyAlbumSearchResponse(20, 0, 0, null, null, List.of()));
+		when(albumService.searchAlbums("iu", null, 5, 0))
+				.thenReturn(new SpotifyAlbumSearchResponse(5, 0, 0, null, null, List.of()));
 
 		mockMvc.perform(get("/albums")
 						.param("q", "iu")
 						.with(jwt().jwt(jwt -> jwt.subject("1"))))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.limit").value(5))
 				.andExpect(jsonPath("$.items").isArray());
 	}
 

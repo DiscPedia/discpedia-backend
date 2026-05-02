@@ -13,6 +13,8 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -20,6 +22,7 @@ import org.springframework.web.client.RestClientResponseException;
 @Component
 public class RestClientSpotifyAlbumClient implements SpotifyAlbumClient {
 
+	private static final Logger log = LoggerFactory.getLogger(RestClientSpotifyAlbumClient.class);
 	private static final String ALBUM_TYPE = "album";
 	private static final int MAX_ATTEMPTS = 3;
 
@@ -54,19 +57,61 @@ public class RestClientSpotifyAlbumClient implements SpotifyAlbumClient {
 					.retrieve()
 					.body(SpotifySearchApiResponse.class);
 			if (response == null) {
+				log.warn(
+						"spotify_album_search_response_empty queryLength={} market={} limit={} offset={} attempt={}",
+						query.length(),
+						market,
+						limit,
+						offset,
+						attempt);
 				throw new SpotifyApiException(HttpStatus.BAD_GATEWAY, "Spotify album search response is empty");
 			}
 			return response.toAlbumSearchResponse();
 		} catch (RestClientResponseException ex) {
 			if (ex.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value() && attempt == 1) {
+				log.warn(
+						"spotify_album_search_unauthorized_retrying status={} queryLength={} market={} limit={} offset={} attempt={} responseBody={}",
+						ex.getStatusCode().value(),
+						query.length(),
+						market,
+						limit,
+						offset,
+						attempt,
+						sanitizedResponseBody(ex),
+						ex);
 				tokenService.clear();
 				return searchAlbums(query, market, limit, offset, attempt + 1);
 			}
 			if (shouldRetry(ex.getStatusCode()) && attempt < MAX_ATTEMPTS) {
-				sleep(retryDelay(ex, attempt));
+				Duration delay = retryDelay(ex, attempt);
+				log.warn(
+						"spotify_album_search_retrying status={} delayMs={} queryLength={} market={} limit={} offset={} attempt={} responseBody={}",
+						ex.getStatusCode().value(),
+						delay.toMillis(),
+						query.length(),
+						market,
+						limit,
+						offset,
+						attempt,
+						sanitizedResponseBody(ex),
+						ex);
+				sleep(delay);
 				return searchAlbums(query, market, limit, offset, attempt + 1);
 			}
-			throw new SpotifyApiException(ex.getStatusCode(), "Spotify album search request failed");
+			log.warn(
+					"spotify_album_search_failed status={} queryLength={} market={} limit={} offset={} attempt={} responseBody={}",
+					ex.getStatusCode().value(),
+					query.length(),
+					market,
+					limit,
+					offset,
+					attempt,
+					sanitizedResponseBody(ex),
+					ex);
+			throw new SpotifyApiException(
+					ex.getStatusCode(),
+					"Spotify album search request failed: " + sanitizedResponseBody(ex),
+					ex);
 		}
 	}
 
@@ -90,8 +135,17 @@ public class RestClientSpotifyAlbumClient implements SpotifyAlbumClient {
 			Thread.sleep(duration.toMillis());
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
-			throw new SpotifyApiException(HttpStatus.SERVICE_UNAVAILABLE, "Spotify album search retry interrupted");
+			log.warn("spotify_album_search_retry_interrupted", ex);
+			throw new SpotifyApiException(HttpStatus.SERVICE_UNAVAILABLE, "Spotify album search retry interrupted", ex);
 		}
+	}
+
+	private static String sanitizedResponseBody(RestClientResponseException ex) {
+		String responseBody = ex.getResponseBodyAsString();
+		if (responseBody == null || responseBody.isBlank()) {
+			return "";
+		}
+		return responseBody.replaceAll("\\s+", " ").trim();
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
