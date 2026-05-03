@@ -1,0 +1,1100 @@
+# DiscPedia 클라이언트 API Endpoint 명세
+
+## 문서 목적
+
+이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
+
+## 공통 규칙
+
+### Base URL
+
+```text
+/api/v1
+```
+
+### 인증 방식
+
+- 현재 백엔드 구조를 고려하면 HTTP Session 기반 인증을 우선 사용한다.
+- 클라이언트는 로그인 성공 후 발급되는 `JSESSIONID` 쿠키를 포함해 인증 API를 호출한다.
+- 모바일 앱에서 쿠키 기반 세션 유지가 어렵다면 추후 JWT 또는 OAuth access token 방식으로 전환할 수 있다.
+
+### 공통 응답 포맷
+
+기존 `ApiResponse<T>` 포맷을 유지한다.
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {},
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+실패 응답 예시:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "data": {
+    "status": 400,
+    "error": "Bad Request",
+    "errorCode": "VALIDATION_ERROR",
+    "path": "/api/v1/collections",
+    "fieldErrors": {
+      "purchasePrice": "purchasePrice must be positive"
+    }
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### Pagination
+
+목록 API는 기본적으로 `page`, `size`, `sort` query parameter를 지원한다.
+
+```text
+?page=0&size=20&sort=createdAt,desc
+```
+
+페이지 응답은 다음 구조를 사용한다.
+
+```json
+{
+  "items": [],
+  "page": 0,
+  "size": 20,
+  "totalItems": 120,
+  "totalPages": 6,
+  "hasNext": true
+}
+```
+
+### Enum
+
+```text
+MediaType: LP, CD, ETC
+AlbumStatus: NEW, PRE_ORDER, NORMAL
+CollectionStatus: OWNED, WISHLIST
+Condition: NEW, SEALED, USED
+ReviewSort: LATEST, RATING_DESC, RATING_ASC
+HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_NEWS
+```
+
+## Endpoint 요약
+
+| 영역 | Method | Endpoint | 설명 | 인증 |
+| --- | --- | --- | --- | --- |
+| Auth | POST | `/auth/signup` | 자체 회원가입 | N |
+| Auth | POST | `/auth/login` | 자체 로그인 | N |
+| Auth | POST | `/auth/logout` | 로그아웃 | Y |
+| Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
+| Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
+| User | GET | `/me` | 내 프로필 조회 | Y |
+| User | PATCH | `/me` | 내 프로필 수정 | Y |
+| Home | GET | `/home` | 홈 피드 통합 조회 | Y |
+| Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
+| Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
+| Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
+| Albums | GET | `/albums` | 음반 검색/목록 | Y |
+| Albums | GET | `/albums/{albumId}` | 음반 상세 조회 | Y |
+| Reviews | GET | `/albums/{albumId}/reviews` | 음반 리뷰 목록 | Y |
+| Reviews | POST | `/albums/{albumId}/reviews` | 리뷰 작성 | Y |
+| Reviews | PATCH | `/reviews/{reviewId}` | 리뷰 수정 | Y |
+| Reviews | DELETE | `/reviews/{reviewId}` | 리뷰 삭제 | Y |
+| Reviews | GET | `/me/reviews` | 내 리뷰 모아보기 | Y |
+| Collections | GET | `/collections` | 내 컬렉션 목록 | Y |
+| Collections | POST | `/collections` | 컬렉션 등록 | Y |
+| Collections | GET | `/collections/{collectionItemId}` | 컬렉션 상세 | Y |
+| Collections | PATCH | `/collections/{collectionItemId}` | 컬렉션 수정 | Y |
+| Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
+| Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
+| Portfolio | GET | `/portfolio/report` | 포트폴리오 리포트 | Y |
+| Market | GET | `/market/albums` | 중고 거래 음반 목록 | Y |
+| Notifications | GET | `/notifications` | 알림 목록 | Y |
+| Notifications | PATCH | `/notifications/{notificationId}/read` | 알림 읽음 처리 | Y |
+
+## 인증 API
+
+### POST `/auth/signup`
+
+자체 회원가입을 수행한다. 기존 구현과 호환 가능한 endpoint다.
+
+Request:
+
+```json
+{
+  "userId": "alice",
+  "password": "password1234",
+  "nickname": "레코드콜렉터"
+}
+```
+
+Response `201`:
+
+```json
+{
+  "success": true,
+  "message": "Signup completed successfully",
+  "data": {
+    "userId": "alice",
+    "nickname": "레코드콜렉터",
+    "createdAt": "2026-05-03T12:00:00"
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### POST `/auth/login`
+
+자체 로그인을 수행하고 HTTP Session을 생성한다.
+
+Request:
+
+```json
+{
+  "userId": "alice",
+  "password": "password1234"
+}
+```
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Login completed successfully",
+  "data": {
+    "userId": "alice",
+    "nickname": "레코드콜렉터",
+    "onboardingCompleted": true
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### POST `/auth/logout`
+
+현재 세션을 종료한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Logout completed successfully",
+  "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/auth/oauth/{provider}/authorize`
+
+카카오/구글 OAuth 인가 URL을 발급한다.
+
+Path parameters:
+
+- `provider`: `kakao`, `google`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "OAuth authorization URL created",
+  "data": {
+    "provider": "kakao",
+    "authorizationUrl": "https://kauth.kakao.com/oauth/authorize?...",
+    "state": "opaque-state"
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### POST `/auth/oauth/{provider}/login`
+
+OAuth 인가 코드를 받아 로그인 또는 회원가입을 완료한다.
+
+Request:
+
+```json
+{
+  "code": "authorization-code",
+  "state": "opaque-state"
+}
+```
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "OAuth login completed successfully",
+  "data": {
+    "userId": "kakao_123456",
+    "nickname": "준서초이",
+    "provider": "KAKAO",
+    "onboardingCompleted": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 사용자 API
+
+### GET `/me`
+
+마이 페이지 진입 시 내 프로필과 화면 통계를 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "My profile retrieved",
+  "data": {
+    "userId": "alice",
+    "nickname": "준서초이",
+    "bio": "내 프로필을 확인하세요",
+    "profileImageUrl": null,
+    "provider": "KAKAO",
+    "onboardingCompleted": true,
+    "stats": {
+      "collectionCount": 25,
+      "wishlistCount": 5,
+      "reviewCount": 12
+    }
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PATCH `/me`
+
+내 프로필을 수정한다.
+
+Request:
+
+```json
+{
+  "nickname": "레코드콜렉터",
+  "bio": "인디 록 매니아",
+  "profileImageUrl": "https://cdn.example.com/profile/alice.png"
+}
+```
+
+Response `200`: `GET /me`와 동일한 `UserProfile` 반환
+
+## 홈 API
+
+### GET `/home`
+
+홈 화면에 필요한 데이터를 한 번에 조회한다.
+
+Query parameters:
+
+- `newReleaseLimit`: 기본 `10`
+- `marketLimit`: 기본 `10`
+- `commentLimit`: 기본 `10`
+- `artistNewsLimit`: 기본 `10`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Home feed retrieved",
+  "data": {
+    "headline": {
+      "type": "PRE_ORDER",
+      "title": "한로로 -이상비행 LP 리프레스",
+      "subtitle": "예약판매 오늘 14:00 시작!",
+      "albumId": 101
+    },
+    "newReleases": [
+      {
+        "albumId": 201,
+        "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
+        "artistName": "리스트",
+        "releaseDate": "2026-03-31",
+        "mediaType": "CD",
+        "status": "NEW",
+        "coverImageUrl": "https://cdn.example.com/albums/201.jpg"
+      }
+    ],
+    "usedMarketAlbums": [
+      {
+        "albumId": 301,
+        "title": "EP 3집 자몽살구클럽",
+        "artistName": "한로로",
+        "mediaType": "CD",
+        "coverImageUrl": "https://cdn.example.com/albums/301.jpg",
+        "lowestPrice": 19000,
+        "listingCount": 6
+      }
+    ],
+    "trendingComments": [
+      {
+        "reviewId": 401,
+        "albumId": 302,
+        "albumTitle": "정규 4집 개화",
+        "artistName": "악뮤",
+        "writerNickname": "이리땅",
+        "rating": 5,
+        "content": "좋음, 좋음, 좋음!",
+        "likeCount": 1993,
+        "commentCount": 20,
+        "createdAt": "2026-04-05T12:00:00"
+      }
+    ],
+    "favoriteArtistNews": [
+      {
+        "newsId": 501,
+        "artistId": 1,
+        "artistName": "한로로",
+        "title": "한로로-자몽살구 클럽",
+        "description": "정규 1집 발매 예정",
+        "mediaType": "LP",
+        "tag": "관심 아티스트",
+        "albumId": 101
+      }
+    ]
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 아티스트 API
+
+### GET `/artists`
+
+온보딩/관심 아티스트 관리 화면에서 아티스트를 검색한다.
+
+Query parameters:
+
+- `q`: 검색어
+- `page`: 기본 `0`
+- `size`: 기본 `30`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Artists retrieved",
+  "data": {
+    "items": [
+      {
+        "artistId": 1,
+        "name": "잔나비",
+        "displayName": "잔나비",
+        "initial": "Z",
+        "selected": true
+      },
+      {
+        "artistId": 2,
+        "name": "백예린",
+        "displayName": "백예린",
+        "initial": "B",
+        "selected": false
+      }
+    ],
+    "page": 0,
+    "size": 30,
+    "totalItems": 12,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/me/favorite-artists`
+
+내 관심 아티스트 목록을 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Favorite artists retrieved",
+  "data": [
+    {
+      "artistId": 1,
+      "name": "잔나비",
+      "initial": "Z"
+    },
+    {
+      "artistId": 4,
+      "name": "한로로",
+      "initial": "H"
+    }
+  ],
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PUT `/me/favorite-artists`
+
+관심 아티스트 선택 결과를 저장한다. 온보딩 완료 처리에도 사용한다.
+
+Request:
+
+```json
+{
+  "artistIds": [1, 4],
+  "completeOnboarding": true
+}
+```
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Favorite artists updated",
+  "data": {
+    "favoriteArtists": [
+      {
+        "artistId": 1,
+        "name": "잔나비",
+        "initial": "Z"
+      },
+      {
+        "artistId": 4,
+        "name": "한로로",
+        "initial": "H"
+      }
+    ],
+    "onboardingCompleted": true
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 음반 API
+
+### GET `/albums`
+
+탐색/검색 화면과 새로 나온 음반, 인기 음반, 추천 음반 목록에 사용한다.
+
+Query parameters:
+
+- `q`: 앨범명/아티스트/장르 검색어
+- `mediaType`: `LP`, `CD`, `ETC`
+- `genre`: `INDIE_ROCK`, `K_POP`, `JAZZ`, `CLASSIC`, `CITY_POP`, `HIPHOP`
+- `status`: `NEW`, `PRE_ORDER`, `NORMAL`
+- `section`: `NEW_RELEASES`, `POPULAR`, `RECOMMENDED`
+- `page`, `size`, `sort`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Albums retrieved",
+  "data": {
+    "items": [
+      {
+        "albumId": 201,
+        "title": "정규 4집 개화",
+        "artistName": "악뮤",
+        "releaseDate": "2026-04-07",
+        "mediaType": "CD",
+        "genre": "K_POP",
+        "status": "PRE_ORDER",
+        "coverImageUrl": "https://cdn.example.com/albums/201.jpg",
+        "listPrice": 24900,
+        "salePrice": 20800,
+        "averageRating": 4.5,
+        "reviewCount": 3
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 1,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/albums/{albumId}`
+
+음반 상세 화면을 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Album detail retrieved",
+  "data": {
+    "albumId": 201,
+    "title": "정규 4집 개화",
+    "artist": {
+      "artistId": 10,
+      "name": "악뮤"
+    },
+    "releaseDate": "2026-04-07",
+    "mediaType": "CD",
+    "genre": "K_POP",
+    "categoryPath": "음반>가요>발라드/R&B",
+    "status": "PRE_ORDER",
+    "coverImageUrl": "https://cdn.example.com/albums/201.jpg",
+    "listPrice": 24900,
+    "salePrice": 20800,
+    "specifications": [
+      "1 CD (스탠다드 블랙 / 컬러 바이닐 랜덤 발송)",
+      "포스터, 가사지, 포토카드 포함 (초회 한정판 기준)",
+      "악뮤 (AKMU) - 정규 4집 개화 - 하드커버 북+CD+가사북"
+    ],
+    "reviewSummary": {
+      "averageRating": 4.5,
+      "ratingCount": 3,
+      "ratingDistribution": {
+        "5": 1,
+        "4": 1,
+        "3": 1,
+        "2": 0,
+        "1": 0
+      }
+    },
+    "marketSummary": {
+      "lowestPrice": 20800,
+      "listingCount": 2
+    },
+    "collectionState": {
+      "inCollection": false,
+      "collectionItemId": null,
+      "inWishlist": false
+    }
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 리뷰 API
+
+### GET `/albums/{albumId}/reviews`
+
+음반 상세의 리뷰 목록을 조회한다.
+
+Query parameters:
+
+- `sort`: `LATEST`, `RATING_DESC`, `RATING_ASC`
+- `page`, `size`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Reviews retrieved",
+  "data": {
+    "items": [
+      {
+        "reviewId": 1,
+        "writer": {
+          "userId": "user-1",
+          "nickname": "음악매니아",
+          "profileInitial": "음"
+        },
+        "rating": 5.0,
+        "content": "음질이 너무 좋네요. 역시 명반입니다. 꼭 들어보세요!",
+        "likeCount": 1993,
+        "commentCount": 0,
+        "createdAt": "2026-04-05T12:00:00"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 3,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### POST `/albums/{albumId}/reviews`
+
+리뷰를 작성한다.
+
+Request:
+
+```json
+{
+  "rating": 4.5,
+  "content": "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다."
+}
+```
+
+Response `201`:
+
+```json
+{
+  "success": true,
+  "message": "Review created",
+  "data": {
+    "reviewId": 10,
+    "albumId": 201,
+    "rating": 4.5,
+    "content": "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.",
+    "createdAt": "2026-05-03T12:00:00"
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PATCH `/reviews/{reviewId}`
+
+내가 작성한 리뷰를 수정한다.
+
+Request:
+
+```json
+{
+  "rating": 5.0,
+  "content": "수정된 리뷰 내용"
+}
+```
+
+Response `200`: 수정된 `Review` 반환
+
+### DELETE `/reviews/{reviewId}`
+
+내가 작성한 리뷰를 삭제한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Review deleted",
+  "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/me/reviews`
+
+마이 페이지의 `내 리뷰 모아보기` 화면에 사용한다.
+
+Query parameters:
+
+- `page`, `size`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "My reviews retrieved",
+  "data": {
+    "items": [
+      {
+        "reviewId": 1,
+        "album": {
+          "albumId": 201,
+          "title": "정규 4집 개화",
+          "artistName": "악뮤",
+          "coverImageUrl": "https://cdn.example.com/albums/201.jpg"
+        },
+        "rating": 5.0,
+        "content": "좋음, 좋음, 좋음!",
+        "createdAt": "2026-04-05T12:00:00"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 12,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 컬렉션 API
+
+### GET `/collections/summary`
+
+컬렉션 탭 상단의 총 가치와 보유 통계를 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Collection summary retrieved",
+  "data": {
+    "totalValue": 1274000,
+    "counts": {
+      "total": 25,
+      "lp": 18,
+      "cd": 7,
+      "wishlist": 5,
+      "etc": 18
+    }
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/collections`
+
+내 컬렉션 목록을 조회한다.
+
+Query parameters:
+
+- `mediaType`: `LP`, `CD`, `ETC`
+- `status`: `OWNED`, `WISHLIST`
+- `q`: 앨범명/아티스트 검색
+- `page`, `size`, `sort`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Collection items retrieved",
+  "data": {
+    "items": [
+      {
+        "collectionItemId": 1001,
+        "album": {
+          "albumId": 201,
+          "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
+          "artistName": "리스트",
+          "releaseDate": "2026-03-31",
+          "mediaType": "CD",
+          "coverImageUrl": "https://cdn.example.com/albums/201.jpg"
+        },
+        "status": "OWNED",
+        "condition": "SEALED",
+        "purchasePrice": 45000,
+        "currentEstimatedPrice": 55000,
+        "priceChangeRate": 22.0,
+        "priceChangeAmount": 10000
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 25,
+    "totalPages": 2,
+    "hasNext": true
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### POST `/collections`
+
+음반을 내 컬렉션에 등록한다.
+
+Request:
+
+```json
+{
+  "albumId": 201,
+  "status": "OWNED",
+  "condition": "SEALED",
+  "purchasePrice": 45000,
+  "purchaseDate": "2026-04-05",
+  "purchasePlace": "알라딘",
+  "memo": "너무너무 좋았다"
+}
+```
+
+Response `201`:
+
+```json
+{
+  "success": true,
+  "message": "Collection item created",
+  "data": {
+    "collectionItemId": 1001
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/collections/{collectionItemId}`
+
+컬렉션 상세 화면을 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Collection item detail retrieved",
+  "data": {
+    "collectionItemId": 1001,
+    "album": {
+      "albumId": 201,
+      "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
+      "artistName": "리스트",
+      "releaseDate": "2026-03-31",
+      "mediaType": "CD",
+      "categoryPath": "음반>클래식>협주곡",
+      "coverImageUrl": "https://cdn.example.com/albums/201.jpg",
+      "listPrice": 25600
+    },
+    "status": "OWNED",
+    "condition": "SEALED",
+    "purchasePrice": 45000,
+    "purchaseDate": "2026-04-05",
+    "purchasePlace": "알라딘",
+    "memo": "너무너무 좋았다",
+    "marketValue": {
+      "currentEstimatedPrice": 55000,
+      "priceChangeRate": 22.0,
+      "priceChangeAmount": 10000
+    }
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PATCH `/collections/{collectionItemId}`
+
+컬렉션 항목의 구매 정보, 컨디션, 메모, 위시리스트 상태를 수정한다.
+
+Request:
+
+```json
+{
+  "status": "OWNED",
+  "condition": "USED",
+  "purchasePrice": 42000,
+  "purchaseDate": "2026-04-06",
+  "purchasePlace": "바이닐샵",
+  "memo": "상태 양호"
+}
+```
+
+Response `200`: `GET /collections/{collectionItemId}`와 동일한 상세 데이터 반환
+
+### DELETE `/collections/{collectionItemId}`
+
+컬렉션 항목을 삭제한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Collection item deleted",
+  "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 포트폴리오 API
+
+### GET `/portfolio/report`
+
+포트폴리오 변동 내역 화면을 조회한다.
+
+Query parameters:
+
+- `months`: 기본 `7`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Portfolio report retrieved",
+  "data": {
+    "totalValue": 1274000,
+    "monthlyChangeAmount": 24000,
+    "monthlyChangeRate": 15.2,
+    "albumCount": 25,
+    "valueHistory": [
+      {
+        "month": "2025-10",
+        "label": "10월",
+        "value": 320000
+      },
+      {
+        "month": "2026-04",
+        "label": "4월",
+        "value": 1274000
+      }
+    ],
+    "genreDistribution": [
+      {
+        "genre": "ROCK",
+        "label": "록",
+        "count": 8,
+        "ratio": 32.0
+      },
+      {
+        "genre": "CLASSIC",
+        "label": "클래식",
+        "count": 6,
+        "ratio": 24.0
+      }
+    ]
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 중고 거래 API
+
+### GET `/market/albums`
+
+홈 화면의 `중고 거래 음반` 목록 또는 중고 거래 탐색 화면에 사용한다.
+
+Query parameters:
+
+- `q`: 검색어
+- `mediaType`: `LP`, `CD`, `ETC`
+- `genre`: 장르
+- `page`, `size`, `sort`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Market albums retrieved",
+  "data": {
+    "items": [
+      {
+        "albumId": 301,
+        "title": "EP 3집 자몽살구클럽",
+        "artistName": "한로로",
+        "mediaType": "CD",
+        "coverImageUrl": "https://cdn.example.com/albums/301.jpg",
+        "lowestPrice": 19000,
+        "listingCount": 6
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 10,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/market/albums/{albumId}/summary`
+
+특정 음반의 중고 거래 요약 정보를 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Market summary retrieved",
+  "data": {
+    "albumId": 301,
+    "lowestPrice": 19000,
+    "listingCount": 6,
+    "recentAveragePrice": 23000,
+    "updatedAt": "2026-05-03T12:00:00"
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 알림 API
+
+### GET `/notifications`
+
+관심 아티스트 신보, 예약판매, 시스템 알림 목록을 조회한다.
+
+Query parameters:
+
+- `unreadOnly`: 기본 `false`
+- `page`, `size`
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Notifications retrieved",
+  "data": {
+    "items": [
+      {
+        "notificationId": 1,
+        "type": "FAVORITE_ARTIST_RELEASE",
+        "title": "한로로 신보 발매 예정",
+        "body": "자몽살구 클럽 정규 1집 발매 예정",
+        "targetType": "ALBUM",
+        "targetId": 101,
+        "read": false,
+        "createdAt": "2026-05-03T12:00:00"
+      }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalItems": 1,
+    "totalPages": 1,
+    "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PATCH `/notifications/{notificationId}/read`
+
+알림을 읽음 처리한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Notification marked as read",
+  "data": {
+    "notificationId": 1,
+    "read": true
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+## 클라이언트 화면별 필요 API 매핑
+
+| 화면 | 필요한 API |
+| --- | --- |
+| 로그인 | `POST /auth/login`, `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login` |
+| 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
+| 홈 | `GET /home` |
+| 탐색/검색 | `GET /albums` |
+| 음반 상세 | `GET /albums/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
+| 컬렉션 | `GET /collections/summary`, `GET /collections` |
+| 컬렉션 등록 | `GET /albums/{albumId}`, `POST /collections` |
+| 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
+| 마이 페이지 | `GET /me`, `POST /auth/logout` |
+| 내 리뷰 모아보기 | `GET /me/reviews` |
+| 포트폴리오 변동 내역 | `GET /portfolio/report` |
+| 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
+| 알림 | `GET /notifications`, `PATCH /notifications/{notificationId}/read` |
+
+## 우선 구현 범위
+
+MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결에 가장 효율적이다.
+
+1. `POST /auth/login`, `POST /auth/logout`, `GET /me`
+2. `GET /artists`, `PUT /me/favorite-artists`
+3. `GET /home`
+4. `GET /albums`, `GET /albums/{albumId}`
+5. `GET /collections/summary`, `GET /collections`, `POST /collections`, `GET /collections/{collectionItemId}`
+6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
+7. `GET /portfolio/report`
+8. `GET /market/albums`, `GET /notifications`
+

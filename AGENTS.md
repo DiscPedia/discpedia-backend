@@ -111,6 +111,7 @@
 
 - 프로젝트 문서는 `docs/`에 둡니다.
 - 기능의 실행 방법, 외부 API 연동 방법, 환경 변수 요구사항이 바뀌면 문서와 `.env.example`을 함께 갱신합니다.
+- `docs/discpedia-client-api-spec.md` 기반 API 구현 작업을 완료한 경우 `docs/discpedia-client-api-implementation-plan.md`의 진행 상태, 구현 근거, 남은 작업, 변경 이력, 검증 결과를 함께 업데이트합니다.
 - 문서는 한국어로 작성해도 되며, 코드 식별자와 명령어는 원문을 유지합니다.
 
 ## 작업 시 주의사항
@@ -140,6 +141,7 @@
 
 작업 완료 전:
 
+- `docs/discpedia-client-api-implementation-plan.md`에 연결된 API 구현 작업이면 해당 계획 문서의 진행 여부를 최신 상태로 갱신합니다.
 - 가능한 경우 `./gradlew test`를 실행합니다.
 - 실행하지 못한 검증이 있으면 이유를 명확히 기록합니다.
 - 변경한 파일과 검증 결과를 간결하게 보고합니다.
