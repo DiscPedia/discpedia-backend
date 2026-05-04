@@ -130,6 +130,58 @@ class SecurityConfigTests {
 	}
 
 	@Test
+	void v1LoginIsPublicAndUsesApiResponseValidationError() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.data.status").value(400))
+				.andExpect(jsonPath("$.data.error").value("Bad Request"))
+				.andExpect(jsonPath("$.data.errorCode").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.data.path").value("/api/v1/auth/login"))
+				.andExpect(jsonPath("$.data.fieldErrors.userId").exists())
+				.andExpect(jsonPath("$.data.fieldErrors.password").exists());
+	}
+
+	@Test
+	void v1OAuthAuthorizeIsPublic() throws Exception {
+		mockMvc.perform(get("/api/v1/auth/oauth/kakao/authorize"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.provider").value("kakao"));
+	}
+
+	@Test
+	void v1ProtectedApiReturnsApiResponseAuthenticationErrorWhenAnonymous() throws Exception {
+		mockMvc.perform(get("/api/v1/me"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.message").value("Authentication required"))
+				.andExpect(jsonPath("$.data.status").value(401))
+				.andExpect(jsonPath("$.data.error").value("Unauthorized"))
+				.andExpect(jsonPath("$.data.errorCode").value("UNAUTHORIZED"))
+				.andExpect(jsonPath("$.data.path").value("/api/v1/me"));
+	}
+
+	@Test
+	void v1LogoutRequiresAuthentication() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/logout"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void v1MeAllowsJwtBearerToken() throws Exception {
+		mockMvc.perform(get("/api/v1/me").with(jwt().jwt(jwt -> jwt.subject("1"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.userId").value("alice"));
+	}
+
+	@Test
 	void openApiDocsArePublic() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())

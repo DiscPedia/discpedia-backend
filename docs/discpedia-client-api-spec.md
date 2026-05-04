@@ -14,9 +14,9 @@
 
 ### 인증 방식
 
-- 현재 백엔드 구조를 고려하면 HTTP Session 기반 인증을 우선 사용한다.
-- 클라이언트는 로그인 성공 후 발급되는 `JSESSIONID` 쿠키를 포함해 인증 API를 호출한다.
-- 모바일 앱에서 쿠키 기반 세션 유지가 어렵다면 추후 JWT 또는 OAuth access token 방식으로 전환할 수 있다.
+- 현재 백엔드 구조와 모바일 클라이언트 연동 가능성을 고려해 JWT Bearer 인증을 우선 사용한다.
+- 클라이언트는 로그인 성공 후 발급되는 access token을 `Authorization: Bearer {accessToken}` 헤더로 포함해 인증 API를 호출한다.
+- refresh token은 기존 구현처럼 HttpOnly cookie 기반 rotation으로 관리하며, access token 재발급 API는 `/auth/refresh`를 사용한다.
 
 ### 공통 응답 포맷
 
@@ -1097,4 +1097,3 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
 7. `GET /portfolio/report`
 8. `GET /market/albums`, `GET /notifications`
-

@@ -21,4 +21,8 @@ public record ApiResponse<T>(
 	public static <T> ApiResponse<T> ok(String message, T data) {
 		return new ApiResponse<>(true, message, data, OffsetDateTime.now(ZoneOffset.UTC));
 	}
+
+	public static <T> ApiResponse<T> error(String message, T data) {
+		return new ApiResponse<>(false, message, data, OffsetDateTime.now(ZoneOffset.UTC));
+	}
 }

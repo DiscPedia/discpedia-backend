@@ -25,7 +25,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 @Configuration
 public class SecurityConfig {
@@ -50,6 +49,10 @@ public class SecurityConfig {
 								"/login/oauth2/**",
 								"/auth/refresh",
 								"/auth/logout",
+								"/api/v1/auth/signup",
+								"/api/v1/auth/login",
+								"/api/v1/auth/oauth/*/authorize",
+								"/api/v1/auth/oauth/*/login",
 								"/swagger-ui.html",
 								"/swagger-ui/**",
 								"/v3/api-docs/**").permitAll()
@@ -62,7 +65,7 @@ public class SecurityConfig {
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
 				.exceptionHandling(exception -> exception
-						.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+						.authenticationEntryPoint(new V1ApiAuthenticationEntryPoint()))
 				.logout(logout -> logout.logoutSuccessUrl("/"));
 
 		return http.build();

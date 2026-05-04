@@ -12,7 +12,7 @@
 
 ## 현재 구현 범위 판단
 
-현재 저장소는 OAuth 로그인, JWT access token/refresh token, Spotify 앨범 검색, Aladin 신보 수집을 중심으로 구현되어 있다. 반면 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, 세션 기반 인증, DiscPedia 도메인 모델(아티스트, 음반, 리뷰, 컬렉션, 포트폴리오, 마켓, 알림)을 전제로 한다.
+현재 저장소는 OAuth 로그인, JWT access token/refresh token, Spotify 앨범 검색, Aladin 신보 수집을 중심으로 구현되어 있다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, 음반, 리뷰, 컬렉션, 포트폴리오, 마켓, 알림)을 전제로 하며, 2026-05-04 Phase 0 착수 결과 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
 
 따라서 현재 구현은 클라이언트 API 명세 기준으로는 초기 인프라 일부와 외부 음반 데이터 수집 기반만 준비된 상태이며, 대부분의 사용자-facing API는 신규 구현이 필요하다.
 
@@ -29,8 +29,8 @@
 
 | 영역 | Endpoint | 상태 | 현재 근거 | 남은 작업 |
 | --- | --- | --- | --- | --- |
-| 공통 | `/api/v1` base URL | 미구현 | 현재 컨트롤러는 `/auth`, `/albums`, `/me`, `/` 등 root 기반 경로 사용 | API 컨트롤러 base path 설계 및 SecurityConfig matcher 갱신 |
-| 공통 | `ApiResponse<T>` | 미구현 | 현재 성공 응답은 DTO 직접 반환, 오류는 `ApiErrorResponse` 또는 `Void` 반환 | 공통 응답/오류 DTO와 전역 응답 정책 도입 |
+| 공통 | `/api/v1` base URL | 부분 | `controller/v1` 하위 샘플 컨트롤러와 `/api/v1` 보안 경로 정책 존재 | 샘플 응답을 실제 서비스/엔티티 기반 구현으로 교체 |
+| 공통 | `ApiResponse<T>` | 부분 | `dto/v1/ApiResponse`, `PageResponse`, `ApiErrorResponse`와 v1 오류 envelope 적용 | 각 도메인 API 구현 시 실제 응답 DTO 계약 검증 확대 |
 | Auth | `POST /auth/signup` | 미구현 | 자체 회원가입 엔티티/서비스/컨트롤러 없음 | 로컬 계정 모델, password encoder, 가입 API 구현 여부 제품 결정 |
 | Auth | `POST /auth/login` | 미구현 | form login 비활성화, 자체 로그인 API 없음 | 세션 기반 또는 JWT 기반 로그인 방식 확정 후 구현 |
 | Auth | `POST /auth/logout` | 부분 | `AuthController#logout`가 `/auth/logout`에 있으나 `204 No Content`, refresh token cookie 기반 | 명세의 `200 ApiResponse(null)` 및 `/api/v1` 경로에 맞춤 |
@@ -66,7 +66,7 @@
 
 - 명세의 신규 API는 `/api/v1` 하위에 구현한다. 기존 HTML 화면과 실험성 API는 필요한 경우 유지하되, 클라이언트 앱 계약과 혼동되지 않도록 패키지와 경로를 분리한다.
 - 응답 포맷은 `ApiResponse<T>`로 통일하고, 오류 응답은 명세의 `errorCode`, `fieldErrors`, `path`를 포함하도록 전역 예외 처리에서 관리한다.
-- 인증 방식은 현재 JWT refresh token 구조와 명세의 HTTP Session 방식이 다르므로, MVP 착수 전에 하나로 확정한다. 모바일 클라이언트까지 고려하면 현재 JWT 구조를 유지하되 명세를 JWT 기준으로 갱신하는 방안도 검토한다.
+- 인증 방식은 현재 JWT access token과 refresh token rotation 구조를 유지한다. 클라이언트 명세도 JWT Bearer 기준으로 보정했으며, 자체 회원가입/로그인과 OAuth 인가 코드 로그인의 실제 token 발급 계약은 Phase 1에서 구현한다.
 - DB 스키마 변경은 Flyway migration으로만 반영하고, 엔티티와 migration의 컬럼명/제약조건을 함께 검증한다.
 - 테스트는 도메인 서비스 단위 테스트와 `MockMvc` 기반 컨트롤러 테스트를 함께 작성한다.
 
@@ -76,10 +76,10 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 미구현 | 클라이언트 API 전용 패키지와 `/api/v1` 경로 정책 확정 | `src/main/java/com/discpedia/controller` | SecurityConfigTests |
-| 미구현 | `ApiResponse<T>`, `PageResponse<T>`, `ApiErrorResponse` 공통 DTO 추가 | `src/main/java/com/discpedia/dto` | GlobalExceptionHandler 단위/MockMvc 테스트 |
-| 미구현 | validation 오류, 인증 오류, 리소스 없음 오류 포맷 통일 | `GlobalExceptionHandler` | 오류 응답 JSON 테스트 |
-| 미구현 | 인증 방식을 세션/JWT 중 하나로 확정하고 명세 또는 구현 보정 | `SecurityConfig`, `AuthController`, `docs/discpedia-client-api-spec.md` | 인증 API 통합 테스트 |
+| 완료 | 클라이언트 API 전용 패키지와 `/api/v1` 경로 정책 확정 | `src/main/java/com/discpedia/controller/v1`, `SecurityConfig` | `SecurityConfigTests` |
+| 완료 | `ApiResponse<T>`, `PageResponse<T>`, `ApiErrorResponse` 공통 DTO 추가 | `src/main/java/com/discpedia/dto/v1` | `SecurityConfigTests`, `V1ControllerSkeletonTests` |
+| 완료 | validation 오류, 인증 오류, 리소스 없음 오류 포맷 통일 | `GlobalExceptionHandler`, `V1ApiAuthenticationEntryPoint` | v1 validation/auth 오류 응답 JSON 테스트 |
+| 완료 | 인증 방식을 세션/JWT 중 하나로 확정하고 명세 또는 구현 보정 | `SecurityConfig`, `docs/discpedia-client-api-spec.md` | v1 공개/보호 경로 통합 테스트 |
 
 ### Phase 1: 사용자와 인증
 
@@ -147,7 +147,7 @@
 
 ## 주요 결정 필요 사항
 
-- 명세는 HTTP Session 기반 인증을 우선한다고 되어 있지만, 현재 구현은 JWT access token과 refresh token rotation을 사용한다. 모바일 클라이언트 대상이면 JWT를 유지하고 명세를 수정하는 편이 자연스럽다.
+- 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 클라이언트용 회원가입/로그인/OAuth 로그인 응답에 실제 token 발급 계약을 반영해야 한다.
 - 자체 회원가입/로그인 API를 실제로 제공할지, 소셜 OAuth 로그인만 MVP에 포함할지 결정이 필요하다.
 - Album의 canonical 데이터 소스를 Aladin으로 둘지, Spotify 검색 결과와 결합할지 결정이 필요하다.
 - 중고 거래와 현재 추정 시세를 실제 매물 데이터로 산출할지, MVP에서는 컬렉션 구매가/알라딘 가격 기반 mock-like 계산으로 시작할지 결정이 필요하다.
@@ -167,3 +167,4 @@
 | --- | --- | --- | --- |
 | 2026-05-03 | 클라이언트 API 명세 기준 최초 구현 계획 작성 | 현재 구현 범위 분석 및 endpoint별 상태 표기 | 문서 변경만 수행, 테스트 미실행 |
 | 2026-05-03 | `/api/v1` Swagger 전달용 컨트롤러/DTO 껍데기 추가 | 서비스/엔티티 없이 샘플 `ApiResponse<T>`를 반환하는 `V1*Controller`와 DTO 추가 | `./gradlew test` 통과 |
+| 2026-05-04 | Phase 0 API 기반 정렬 착수 및 완료 | `/api/v1` 공개/보호 경로 정책, v1 오류 envelope, JWT Bearer 인증 명세 보정 완료 | `./gradlew test` 통과 |
