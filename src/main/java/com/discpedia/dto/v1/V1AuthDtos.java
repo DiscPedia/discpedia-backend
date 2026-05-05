@@ -1,5 +1,6 @@
 package com.discpedia.dto.v1;
 
+import com.discpedia.dto.auth.AccessToken;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -45,6 +46,7 @@ public final class V1AuthDtos {
 	}
 
 	public record OAuthLoginResponse(
+			AccessToken accessToken,
 			@Schema(example = "kakao_123456") String userId,
 			@Schema(example = "준서초이") String nickname,
 			@Schema(example = "KAKAO") String provider,

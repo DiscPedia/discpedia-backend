@@ -69,6 +69,7 @@ class OAuthLoginServiceTests {
 				"before@example.com",
 				"Before",
 				"https://example.com/before.png");
+		existing.updateClientProfile("내 닉네임", "내 소개", "https://example.com/client.png");
 		TokenPair tokenPair = tokenPair();
 		when(userRepository.findByProviderAndProviderId("kakao", "12345")).thenReturn(Optional.of(existing));
 		when(tokenService.issue(existing)).thenReturn(tokenPair);
@@ -82,6 +83,11 @@ class OAuthLoginServiceTests {
 		verify(userRepository, never()).save(any(UserEntity.class));
 		assertThat(result.user()).isSameAs(existing);
 		assertThat(result.user().getEmail()).isEqualTo("after@example.com");
+		assertThat(result.user().getName()).isEqualTo("After");
+		assertThat(result.user().getPictureUrl()).isEqualTo("https://example.com/after.png");
+		assertThat(result.user().getNickname()).isEqualTo("내 닉네임");
+		assertThat(result.user().getBio()).isEqualTo("내 소개");
+		assertThat(result.user().getProfileImageUrl()).isEqualTo("https://example.com/client.png");
 		assertThat(result.tokenPair()).isSameAs(tokenPair);
 	}
 

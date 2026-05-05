@@ -20,7 +20,7 @@ public class JwtProperties {
 
 	private String refreshCookieName = "refresh_token";
 
-	private String refreshCookiePath = "/auth";
+	private String refreshCookiePath = "/";
 
 	private boolean refreshCookieSecure = false;
 

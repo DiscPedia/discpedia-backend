@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +17,7 @@ import com.discpedia.dto.auth.AccessToken;
 import com.discpedia.dto.auth.AuthTokenResponse;
 import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
 import com.discpedia.entity.UserEntity;
+import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinMusicReleaseImportService;
 import com.discpedia.service.spotify.SpotifyAlbumService;
 import java.util.List;
@@ -42,6 +44,9 @@ class SecurityConfigTests {
 
 	@MockitoBean
 	private SpotifyAlbumService albumService;
+
+	@Autowired
+	private UserRepository userRepository;
 
 	@Autowired
 	private OAuth2UserService<?, ?> oauth2UserService;
@@ -175,10 +180,47 @@ class SecurityConfigTests {
 
 	@Test
 	void v1MeAllowsJwtBearerToken() throws Exception {
-		mockMvc.perform(get("/api/v1/me").with(jwt().jwt(jwt -> jwt.subject("1"))))
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"v1-me-user",
+				"user@example.com",
+				"OAuth Name",
+				"https://example.com/oauth.png"));
+
+		mockMvc.perform(get("/api/v1/me").with(jwt().jwt(jwt -> jwt.subject(user.getId().toString()))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.success").value(true))
-				.andExpect(jsonPath("$.data.userId").value("alice"));
+				.andExpect(jsonPath("$.data.userId").value(user.getId().toString()))
+				.andExpect(jsonPath("$.data.nickname").value("OAuth Name"))
+				.andExpect(jsonPath("$.data.provider").value("KAKAO"))
+				.andExpect(jsonPath("$.data.stats.collectionCount").value(0))
+				.andExpect(jsonPath("$.data.stats.wishlistCount").value(0))
+				.andExpect(jsonPath("$.data.stats.reviewCount").value(0));
+	}
+
+	@Test
+	void v1MePatchUpdatesAuthenticatedUserProfile() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"google",
+				"v1-me-patch-user",
+				"user@example.com",
+				"OAuth Name",
+				"https://example.com/oauth.png"));
+
+		mockMvc.perform(patch("/api/v1/me")
+						.with(jwt().jwt(jwt -> jwt.subject(user.getId().toString())))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "nickname": "레코드콜렉터",
+								  "bio": "인디 록 매니아"
+								}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.nickname").value("레코드콜렉터"))
+				.andExpect(jsonPath("$.data.bio").value("인디 록 매니아"))
+				.andExpect(jsonPath("$.data.profileImageUrl").value("https://example.com/oauth.png"));
 	}
 
 	@Test

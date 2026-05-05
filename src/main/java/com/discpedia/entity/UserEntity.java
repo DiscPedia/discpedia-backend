@@ -42,6 +42,18 @@ public class UserEntity {
 	@Column(name = "picture_url", length = 500)
 	private String pictureUrl;
 
+	@Column(nullable = false, length = 100)
+	private String nickname;
+
+	@Column(length = 500)
+	private String bio;
+
+	@Column(name = "profile_image_url", length = 500)
+	private String profileImageUrl;
+
+	@Column(name = "onboarding_completed", nullable = false)
+	private boolean onboardingCompleted;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -54,6 +66,9 @@ public class UserEntity {
 		this.email = email;
 		this.name = name;
 		this.pictureUrl = pictureUrl;
+		this.nickname = name == null || name.isBlank() ? provider + "_" + providerId : name;
+		this.profileImageUrl = pictureUrl;
+		this.onboardingCompleted = false;
 		Instant now = Instant.now();
 		this.createdAt = now;
 		this.updatedAt = now;
@@ -73,5 +88,24 @@ public class UserEntity {
 		this.name = name;
 		this.pictureUrl = pictureUrl;
 		this.updatedAt = Instant.now();
+	}
+
+	public void updateClientProfile(String nickname, String bio, String profileImageUrl) {
+		boolean changed = false;
+		if (nickname != null && !Objects.equals(this.nickname, nickname)) {
+			this.nickname = nickname;
+			changed = true;
+		}
+		if (bio != null && !Objects.equals(this.bio, bio)) {
+			this.bio = bio;
+			changed = true;
+		}
+		if (profileImageUrl != null && !Objects.equals(this.profileImageUrl, profileImageUrl)) {
+			this.profileImageUrl = profileImageUrl;
+			changed = true;
+		}
+		if (changed) {
+			this.updatedAt = Instant.now();
+		}
 	}
 }

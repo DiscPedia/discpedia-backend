@@ -9,13 +9,16 @@ import com.discpedia.dto.v1.V1ArtistDtos.UpdateFavoriteArtistsResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.MyReviewResponse;
 import com.discpedia.dto.v1.V1UserDtos.UpdateProfileRequest;
 import com.discpedia.dto.v1.V1UserDtos.UserProfileResponse;
-import com.discpedia.dto.v1.V1UserDtos.UserStatsResponse;
+import com.discpedia.service.auth.V1UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -25,22 +28,27 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/me")
 @Tag(name = "V1 User", description = "클라이언트 사용자 API 명세")
 public class V1UserController {
 
+	private final V1UserService userService;
+
 	@GetMapping
 	@Operation(summary = "내 프로필 조회")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<UserProfileResponse> me() {
-		return ApiResponse.ok("My profile retrieved", sampleProfile());
+	public ApiResponse<UserProfileResponse> me(@AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok("My profile retrieved", userService.getProfile(userId(jwt)));
 	}
 
 	@PatchMapping
 	@Operation(summary = "내 프로필 수정")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<UserProfileResponse> updateMe(@Valid @RequestBody UpdateProfileRequest request) {
-		return ApiResponse.ok("My profile retrieved", sampleProfile());
+	public ApiResponse<UserProfileResponse> updateMe(
+			@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody UpdateProfileRequest request) {
+		return ApiResponse.ok("My profile retrieved", userService.updateProfile(userId(jwt), request));
 	}
 
 	@GetMapping("/favorite-artists")
@@ -86,20 +94,13 @@ public class V1UserController {
 						false));
 	}
 
-	private static UserProfileResponse sampleProfile() {
-		return new UserProfileResponse(
-				"alice",
-				"준서초이",
-				"내 프로필을 확인하세요",
-				null,
-				"KAKAO",
-				true,
-				new UserStatsResponse(25, 5, 12));
-	}
-
 	private static List<FavoriteArtistResponse> sampleFavoriteArtists() {
 		return List.of(
 				new FavoriteArtistResponse(1, "잔나비", "Z"),
 				new FavoriteArtistResponse(4, "한로로", "H"));
+	}
+
+	private static Long userId(Jwt jwt) {
+		return Long.valueOf(jwt.getSubject());
 	}
 }

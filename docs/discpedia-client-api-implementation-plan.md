@@ -31,14 +31,14 @@
 | --- | --- | --- | --- | --- |
 | 공통 | `/api/v1` base URL | 부분 | `controller/v1` 하위 샘플 컨트롤러와 `/api/v1` 보안 경로 정책 존재 | 샘플 응답을 실제 서비스/엔티티 기반 구현으로 교체 |
 | 공통 | `ApiResponse<T>` | 부분 | `dto/v1/ApiResponse`, `PageResponse`, `ApiErrorResponse`와 v1 오류 envelope 적용 | 각 도메인 API 구현 시 실제 응답 DTO 계약 검증 확대 |
-| Auth | `POST /auth/signup` | 미구현 | 자체 회원가입 엔티티/서비스/컨트롤러 없음 | 로컬 계정 모델, password encoder, 가입 API 구현 여부 제품 결정 |
-| Auth | `POST /auth/login` | 미구현 | form login 비활성화, 자체 로그인 API 없음 | 세션 기반 또는 JWT 기반 로그인 방식 확정 후 구현 |
-| Auth | `POST /auth/logout` | 부분 | `AuthController#logout`가 `/auth/logout`에 있으나 `204 No Content`, refresh token cookie 기반 | 명세의 `200 ApiResponse(null)` 및 `/api/v1` 경로에 맞춤 |
-| Auth | `GET /auth/oauth/{provider}/authorize` | 부분 | Spring Security 기본 `/oauth2/authorization/{registrationId}` 사용 | 클라이언트용 인가 URL 발급 API와 state 관리 구현 |
-| Auth | `POST /auth/oauth/{provider}/login` | 부분 | OAuth success handler에서 JWT 발급 및 DB 저장 흐름 존재 | 모바일 클라이언트 인가 코드 교환 API 구현 |
+| Auth | `POST /auth/signup` | 보류 | Phase 1에서 OAuth + JWT만 MVP 범위로 확정, v1 API는 `501 NOT_IMPLEMENTED` 반환 | 로컬 계정이 제품 범위에 들어오면 password encoder와 별도 계정 정책 설계 |
+| Auth | `POST /auth/login` | 보류 | Phase 1에서 OAuth + JWT만 MVP 범위로 확정, v1 API는 `501 NOT_IMPLEMENTED` 반환 | 로컬 계정이 제품 범위에 들어오면 JWT 발급 계약으로 구현 |
+| Auth | `POST /auth/logout` | 완료 | `/api/v1/auth/logout`이 refresh token revoke, clear cookie, `200 ApiResponse(null)` 반환 | refresh cookie path를 `/`로 조정해 `/auth/refresh`와 `/api/v1/auth/logout` 모두에서 전송 |
+| Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
+| Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | Auth | `POST /auth/refresh` | 완료(명세 외) | JWT refresh token rotation 구현과 테스트 존재 | 클라이언트 명세에 포함할지 별도 결정 |
-| User | `GET /me` | 부분 | JWT principal 기반 `UserProfileResponse` 반환, HTML/JSON 모두 지원 | 명세의 stats, bio, onboarding, provider, `ApiResponse` 포함 응답 구현 |
-| User | `PATCH /me` | 미구현 | 프로필 수정 API 없음 | 사용자 프로필 필드 확장 및 수정 API 구현 |
+| User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 Phase 1 기본 stats 반환 | 컬렉션/리뷰 구현 시 stats 실제 계산으로 교체 |
+| User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
 | Home | `GET /home` | 미구현 | `/` 상태/HTML home만 존재 | 홈 피드 조회 서비스와 DTO 구현 |
 | Artists | `GET /artists` | 미구현 | Artist 도메인 없음 | Artist 엔티티/검색/seed 또는 외부 연동 구현 |
 | Artists | `GET /me/favorite-artists` | 미구현 | 관심 아티스트 도메인 없음 | favorite artist 관계 모델 및 조회 API 구현 |
@@ -85,10 +85,10 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 부분 | OAuth 로그인 결과를 클라이언트 API 계약에 맞게 정리 | `service/auth`, `controller/AuthController` | OAuthLoginServiceTests, AuthControllerTests |
-| 미구현 | 자체 회원가입/로그인 지원 여부 결정 및 구현 | `UserEntity`, `AuthController`, migration | 가입/로그인 MockMvc 테스트 |
-| 미구현 | 사용자 프로필 필드 확장: nickname, bio, onboardingCompleted | `UserEntity`, `V5__...sql` | UserRepositoryTests |
-| 미구현 | `GET /api/v1/me`, `PATCH /api/v1/me` 구현 | `UserController`, `UserService` | UserControllerTests |
+| 완료 | OAuth 로그인 결과를 클라이언트 API 계약에 맞게 정리 | `service/auth`, `controller/v1/V1AuthController` | `OAuthLoginServiceTests`, `V1AuthControllerTests`, `V1OAuthLoginApiServiceTests` |
+| 보류 | 자체 회원가입/로그인 지원 여부 결정 및 구현 | `controller/v1/V1AuthController` | `V1AuthControllerTests` |
+| 완료 | 사용자 프로필 필드 확장: nickname, bio, onboardingCompleted | `UserEntity`, `V5__add_client_profile_fields_to_users.sql` | `UserRepositoryTests` |
+| 완료 | `GET /api/v1/me`, `PATCH /api/v1/me` 구현 | `V1UserController`, `V1UserService` | `V1UserServiceTests`, `SecurityConfigTests` |
 
 ### Phase 2: 아티스트와 온보딩
 
@@ -147,8 +147,8 @@
 
 ## 주요 결정 필요 사항
 
-- 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 클라이언트용 회원가입/로그인/OAuth 로그인 응답에 실제 token 발급 계약을 반영해야 한다.
-- 자체 회원가입/로그인 API를 실제로 제공할지, 소셜 OAuth 로그인만 MVP에 포함할지 결정이 필요하다.
+- 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
+- 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, v1 API는 `501 NOT_IMPLEMENTED`로 보류 상태를 명확히 반환한다.
 - Album의 canonical 데이터 소스를 Aladin으로 둘지, Spotify 검색 결과와 결합할지 결정이 필요하다.
 - 중고 거래와 현재 추정 시세를 실제 매물 데이터로 산출할지, MVP에서는 컬렉션 구매가/알라딘 가격 기반 mock-like 계산으로 시작할지 결정이 필요하다.
 - 알림 생성 트리거를 관심 아티스트 신보 import 시점으로 둘지, 수동/배치 기반으로 둘지 결정이 필요하다.
@@ -168,3 +168,4 @@
 | 2026-05-03 | 클라이언트 API 명세 기준 최초 구현 계획 작성 | 현재 구현 범위 분석 및 endpoint별 상태 표기 | 문서 변경만 수행, 테스트 미실행 |
 | 2026-05-03 | `/api/v1` Swagger 전달용 컨트롤러/DTO 껍데기 추가 | 서비스/엔티티 없이 샘플 `ApiResponse<T>`를 반환하는 `V1*Controller`와 DTO 추가 | `./gradlew test` 통과 |
 | 2026-05-04 | Phase 0 API 기반 정렬 착수 및 완료 | `/api/v1` 공개/보호 경로 정책, v1 오류 envelope, JWT Bearer 인증 명세 보정 완료 | `./gradlew test` 통과 |
+| 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET/PATCH /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |

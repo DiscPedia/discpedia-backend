@@ -17,7 +17,6 @@ class V1ControllerSkeletonTests {
 	@BeforeEach
 	void setUp() {
 		mockMvc = MockMvcBuilders.standaloneSetup(
-				new V1AuthController(),
 				new V1HomeController(),
 				new V1AlbumController(),
 				new V1CollectionController())
@@ -31,22 +30,6 @@ class V1ControllerSkeletonTests {
 				.andExpect(jsonPath("$.success").value(true))
 				.andExpect(jsonPath("$.message").value("Home feed retrieved"))
 				.andExpect(jsonPath("$.data.headline.albumId").value(101));
-	}
-
-	@Test
-	void loginReturnsSampleUser() throws Exception {
-		mockMvc.perform(post("/api/v1/auth/login")
-						.contentType("application/json")
-						.content("""
-								{
-								  "userId": "alice",
-								  "password": "password1234"
-								}
-								"""))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.success").value(true))
-				.andExpect(jsonPath("$.message").value("Login completed successfully"))
-				.andExpect(jsonPath("$.data.userId").value("alice"));
 	}
 
 	@Test

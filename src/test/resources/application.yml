@@ -52,6 +52,6 @@ app:
     access-token-ttl: 1h
     refresh-token-ttl: 7d
     refresh-cookie-name: refresh_token
-    refresh-cookie-path: /auth
+    refresh-cookie-path: /
     refresh-cookie-secure: false
     refresh-cookie-same-site: Strict

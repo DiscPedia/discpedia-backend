@@ -4,6 +4,7 @@ import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.exception.InvalidRefreshTokenException;
 import com.discpedia.exception.SpotifyApiException;
+import com.discpedia.exception.V1ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,19 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.clear().toString())
 				.build();
+	}
+
+	@ExceptionHandler(V1ApiException.class)
+	ResponseEntity<?> v1ApiException(V1ApiException ex, HttpServletRequest request) {
+		if (isV1Api(request)) {
+			return v1Error(
+					ex.getStatus(),
+					ex.getErrorCode(),
+					ex.getMessage(),
+					request.getRequestURI(),
+					Map.of());
+		}
+		return ResponseEntity.status(ex.getStatus()).body(new ApiErrorResponse(ex.getErrorCode(), ex.getMessage()));
 	}
 
 	@ExceptionHandler({

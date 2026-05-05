@@ -86,8 +86,8 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 | 영역 | Method | Endpoint | 설명 | 인증 |
 | --- | --- | --- | --- | --- |
-| Auth | POST | `/auth/signup` | 자체 회원가입 | N |
-| Auth | POST | `/auth/login` | 자체 로그인 | N |
+| Auth | POST | `/auth/signup` | 자체 회원가입(Phase 1 보류) | N |
+| Auth | POST | `/auth/login` | 자체 로그인(Phase 1 보류) | N |
 | Auth | POST | `/auth/logout` | 로그아웃 | Y |
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
@@ -119,7 +119,7 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 ### POST `/auth/signup`
 
-자체 회원가입을 수행한다. 기존 구현과 호환 가능한 endpoint다.
+자체 회원가입은 Phase 1 MVP에서 제공하지 않는다. 클라이언트는 OAuth 로그인과 JWT Bearer 인증을 사용한다.
 
 Request:
 
@@ -131,16 +131,18 @@ Request:
 }
 ```
 
-Response `201`:
+Response `501`:
 
 ```json
 {
-  "success": true,
-  "message": "Signup completed successfully",
+  "success": false,
+  "message": "Local signup is not supported in Phase 1",
   "data": {
-    "userId": "alice",
-    "nickname": "레코드콜렉터",
-    "createdAt": "2026-05-03T12:00:00"
+    "status": 501,
+    "error": "Not Implemented",
+    "errorCode": "NOT_IMPLEMENTED",
+    "path": "/api/v1/auth/signup",
+    "fieldErrors": {}
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
@@ -148,7 +150,7 @@ Response `201`:
 
 ### POST `/auth/login`
 
-자체 로그인을 수행하고 HTTP Session을 생성한다.
+자체 로그인은 Phase 1 MVP에서 제공하지 않는다. 클라이언트는 OAuth 로그인 성공 후 응답의 access token을 사용한다.
 
 Request:
 
@@ -159,16 +161,18 @@ Request:
 }
 ```
 
-Response `200`:
+Response `501`:
 
 ```json
 {
-  "success": true,
-  "message": "Login completed successfully",
+  "success": false,
+  "message": "Local login is not supported in Phase 1",
   "data": {
-    "userId": "alice",
-    "nickname": "레코드콜렉터",
-    "onboardingCompleted": true
+    "status": 501,
+    "error": "Not Implemented",
+    "errorCode": "NOT_IMPLEMENTED",
+    "path": "/api/v1/auth/login",
+    "fieldErrors": {}
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
@@ -176,7 +180,7 @@ Response `200`:
 
 ### POST `/auth/logout`
 
-현재 세션을 종료한다.
+현재 refresh token을 revoke하고 refresh cookie를 삭제한다.
 
 Response `200`:
 
@@ -232,7 +236,12 @@ Response `200`:
   "success": true,
   "message": "OAuth login completed successfully",
   "data": {
-    "userId": "kakao_123456",
+    "accessToken": {
+      "token": "eyJhbGciOiJIUzI1NiJ9...",
+      "tokenType": "Bearer",
+      "expiresIn": 3600
+    },
+    "userId": "1",
     "nickname": "준서초이",
     "provider": "KAKAO",
     "onboardingCompleted": false
@@ -254,16 +263,16 @@ Response `200`:
   "success": true,
   "message": "My profile retrieved",
   "data": {
-    "userId": "alice",
+    "userId": "1",
     "nickname": "준서초이",
     "bio": "내 프로필을 확인하세요",
     "profileImageUrl": null,
     "provider": "KAKAO",
     "onboardingCompleted": true,
     "stats": {
-      "collectionCount": 25,
-      "wishlistCount": 5,
-      "reviewCount": 12
+      "collectionCount": 0,
+      "wishlistCount": 0,
+      "reviewCount": 0
     }
   },
   "timestamp": "2026-05-03T12:00:00Z"
