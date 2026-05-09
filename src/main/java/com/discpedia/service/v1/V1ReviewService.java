@@ -1,0 +1,132 @@
+package com.discpedia.service.v1;
+
+import com.discpedia.dto.v1.ApiEnums.ReviewSort;
+import com.discpedia.dto.v1.PageResponse;
+import com.discpedia.dto.v1.V1ReviewDtos.CreateReviewRequest;
+import com.discpedia.dto.v1.V1ReviewDtos.MyReviewResponse;
+import com.discpedia.dto.v1.V1ReviewDtos.ReviewMutationResponse;
+import com.discpedia.dto.v1.V1ReviewDtos.ReviewResponse;
+import com.discpedia.dto.v1.V1ReviewDtos.ReviewWriterResponse;
+import com.discpedia.entity.AlbumEntity;
+import com.discpedia.entity.ReviewEntity;
+import com.discpedia.entity.UserEntity;
+import com.discpedia.exception.V1ApiException;
+import com.discpedia.repository.AlbumRepository;
+import com.discpedia.repository.ReviewRepository;
+import com.discpedia.repository.UserRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@RequiredArgsConstructor
+@Service
+public class V1ReviewService {
+
+	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+	private final ReviewRepository reviewRepository;
+	private final AlbumRepository albumRepository;
+	private final UserRepository userRepository;
+
+	@Transactional(readOnly = true)
+	public PageResponse<ReviewResponse> reviews(Long albumId, ReviewSort sort, int page, int size) {
+		Sort resolvedSort = switch (sort) {
+			case RATING_DESC -> Sort.by(Sort.Direction.DESC, "rating");
+			case RATING_ASC -> Sort.by(Sort.Direction.ASC, "rating");
+			case LATEST -> Sort.by(Sort.Direction.DESC, "createdAt");
+		};
+		return V1PageSupport.toResponse(
+				reviewRepository.findByAlbumIdWithUser(albumId, PageRequest.of(Math.max(page, 0), Math.max(size, 1), resolvedSort)),
+				V1ReviewService::toReviewResponse);
+	}
+
+	@Transactional
+	public ReviewMutationResponse create(Long userId, Long albumId, CreateReviewRequest request) {
+		UserEntity user = userRepository.findById(userId)
+				.orElseThrow(() -> notFound("USER_NOT_FOUND", "User not found"));
+		AlbumEntity album = albumRepository.findByIdWithArtist(albumId)
+				.orElseThrow(() -> notFound("ALBUM_NOT_FOUND", "Album not found"));
+		if (reviewRepository.existsByUserIdAndAlbumId(userId, albumId)) {
+			throw new V1ApiException(HttpStatus.CONFLICT, "REVIEW_ALREADY_EXISTS", "Review already exists");
+		}
+		return toMutationResponse(reviewRepository.save(ReviewEntity.create(user, album, request.rating(), request.content())));
+	}
+
+	@Transactional
+	public ReviewMutationResponse update(Long userId, Long reviewId, CreateReviewRequest request) {
+		ReviewEntity review = reviewRepository.findByIdWithAlbum(reviewId)
+				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
+		requireOwner(review, userId);
+		review.update(request.rating(), request.content());
+		return toMutationResponse(review);
+	}
+
+	@Transactional
+	public void delete(Long userId, Long reviewId) {
+		ReviewEntity review = reviewRepository.findById(reviewId)
+				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
+		requireOwner(review, userId);
+		reviewRepository.delete(review);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<MyReviewResponse> myReviews(Long userId, int page, int size) {
+		return V1PageSupport.toResponse(
+				reviewRepository.findByUserIdWithAlbum(
+						userId,
+						PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "createdAt"))),
+				review -> new MyReviewResponse(
+						review.getId(),
+						V1AlbumMapper.toBrief(review.getAlbum()),
+						review.getRating(),
+						review.getContent(),
+						toLocalDateTime(review.getCreatedAt())));
+	}
+
+	private static ReviewResponse toReviewResponse(ReviewEntity review) {
+		UserEntity user = review.getUser();
+		return new ReviewResponse(
+				review.getId(),
+				new ReviewWriterResponse(
+						user.getId().toString(),
+						user.getNickname(),
+						profileInitial(user.getNickname())),
+				review.getRating(),
+				review.getContent(),
+				review.getLikeCount(),
+				review.getCommentCount(),
+				toLocalDateTime(review.getCreatedAt()));
+	}
+
+	private static ReviewMutationResponse toMutationResponse(ReviewEntity review) {
+		return new ReviewMutationResponse(
+				review.getId(),
+				review.getAlbum().getId(),
+				review.getRating(),
+				review.getContent(),
+				toLocalDateTime(review.getCreatedAt()));
+	}
+
+	private static void requireOwner(ReviewEntity review, Long userId) {
+		if (!review.getUser().getId().equals(userId)) {
+			throw new V1ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden");
+		}
+	}
+
+	private static String profileInitial(String nickname) {
+		return nickname == null || nickname.isBlank() ? "" : nickname.substring(0, 1);
+	}
+
+	private static LocalDateTime toLocalDateTime(java.time.Instant instant) {
+		return LocalDateTime.ofInstant(instant, SEOUL);
+	}
+
+	private static V1ApiException notFound(String code, String message) {
+		return new V1ApiException(HttpStatus.NOT_FOUND, code, message);
+	}
+}

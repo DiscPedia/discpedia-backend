@@ -141,24 +141,6 @@
 				{ name: "Notifications" }
 			],
 			paths: {
-				"/auth/signup": {
-					post: {
-						tags: ["Auth"],
-						summary: "자체 회원가입",
-						description: "Phase 1 MVP에서는 제공하지 않으며 501을 반환합니다.",
-						requestBody: { required: true, content: json(ref("SignupRequest")) },
-						responses: { "501": ok("Local signup is not supported in Phase 1", ref("ApiErrorResponse")) }
-					}
-				},
-				"/auth/login": {
-					post: {
-						tags: ["Auth"],
-						summary: "자체 로그인",
-						description: "Phase 1 MVP에서는 제공하지 않으며 501을 반환합니다.",
-						requestBody: { required: true, content: json(ref("LoginRequest")) },
-						responses: { "501": ok("Local login is not supported in Phase 1", ref("ApiErrorResponse")) }
-					}
-				},
 				"/auth/logout": {
 					post: {
 						tags: ["Auth"],
@@ -440,23 +422,6 @@
 							errorCode: { type: "string", example: "VALIDATION_ERROR" },
 							path: { type: "string", example: "/api/v1/collections" },
 							fieldErrors: { type: "object", additionalProperties: { type: "string" } }
-						}
-					},
-					SignupRequest: {
-						type: "object",
-						required: ["userId", "password", "nickname"],
-						properties: {
-							userId: { type: "string", example: "alice" },
-							password: { type: "string", minLength: 8, example: "password1234" },
-							nickname: { type: "string", example: "레코드콜렉터" }
-						}
-					},
-					LoginRequest: {
-						type: "object",
-						required: ["userId", "password"],
-						properties: {
-							userId: { type: "string", example: "alice" },
-							password: { type: "string", example: "password1234" }
 						}
 					},
 					OAuthAuthorizeResponse: {

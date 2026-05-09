@@ -1,0 +1,18 @@
+package com.discpedia.repository;
+
+import com.discpedia.entity.UserFavoriteArtistEntity;
+import com.discpedia.entity.UserFavoriteArtistId;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface UserFavoriteArtistRepository extends JpaRepository<UserFavoriteArtistEntity, UserFavoriteArtistId> {
+
+	@Query("select f from UserFavoriteArtistEntity f join fetch f.artist where f.user.id = :userId order by f.artist.name")
+	List<UserFavoriteArtistEntity> findByUserIdWithArtist(@Param("userId") Long userId);
+
+	void deleteByUserId(Long userId);
+
+	boolean existsByUserIdAndArtistId(Long userId, Long artistId);
+}

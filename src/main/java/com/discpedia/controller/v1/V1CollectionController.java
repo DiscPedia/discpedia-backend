@@ -5,23 +5,21 @@ import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.PageResponse;
-import com.discpedia.dto.v1.V1CollectionDtos.CollectionAlbumDetailResponse;
-import com.discpedia.dto.v1.V1CollectionDtos.CollectionAlbumResponse;
-import com.discpedia.dto.v1.V1CollectionDtos.CollectionCountsResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionCreatedResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionItemDetailResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionItemResponse;
-import com.discpedia.dto.v1.V1CollectionDtos.CollectionMarketValueResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionSummaryResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CreateCollectionRequest;
+import com.discpedia.service.v1.V1CollectionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.time.LocalDate;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -33,23 +31,25 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/collections")
 @Tag(name = "V1 Collections", description = "클라이언트 컬렉션 API 명세")
 public class V1CollectionController {
 
+	private final V1CollectionService collectionService;
+
 	@GetMapping("/summary")
 	@Operation(summary = "컬렉션 통계 조회")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<CollectionSummaryResponse> summary() {
-		return ApiResponse.ok(
-				"Collection summary retrieved",
-				new CollectionSummaryResponse(1274000, new CollectionCountsResponse(25, 18, 7, 5, 18)));
+	public ApiResponse<CollectionSummaryResponse> summary(@AuthenticationPrincipal Jwt jwt) {
+		return ApiResponse.ok("Collection summary retrieved", collectionService.summary(userId(jwt)));
 	}
 
 	@GetMapping
 	@Operation(summary = "내 컬렉션 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<CollectionItemResponse>> collections(
+			@AuthenticationPrincipal Jwt jwt,
 			@RequestParam(required = false) MediaType mediaType,
 			@RequestParam(required = false) CollectionStatus status,
 			@RequestParam(required = false) String q,
@@ -58,78 +58,48 @@ public class V1CollectionController {
 			@RequestParam(required = false) String sort) {
 		return ApiResponse.ok(
 				"Collection items retrieved",
-				new PageResponse<>(List.of(sampleCollectionItem()), page, size, 25, 2, true));
+				collectionService.collections(userId(jwt), mediaType, status, q, page, size, sort));
 	}
 
 	@PostMapping
 	@Operation(summary = "컬렉션 등록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ResponseEntity<ApiResponse<CollectionCreatedResponse>> createCollection(
+			@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody CreateCollectionRequest request) {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)
-				.body(ApiResponse.ok("Collection item created", new CollectionCreatedResponse(1001)));
+				.body(ApiResponse.ok("Collection item created", collectionService.create(userId(jwt), request)));
 	}
 
 	@GetMapping("/{collectionItemId}")
 	@Operation(summary = "컬렉션 상세")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<CollectionItemDetailResponse> collection(@PathVariable long collectionItemId) {
-		return ApiResponse.ok("Collection item detail retrieved", sampleCollectionDetail(collectionItemId));
+	public ApiResponse<CollectionItemDetailResponse> collection(
+			@AuthenticationPrincipal Jwt jwt,
+			@PathVariable long collectionItemId) {
+		return ApiResponse.ok("Collection item detail retrieved", collectionService.detail(userId(jwt), collectionItemId));
 	}
 
 	@PatchMapping("/{collectionItemId}")
 	@Operation(summary = "컬렉션 수정")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<CollectionItemDetailResponse> updateCollection(
+			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable long collectionItemId,
 			@Valid @RequestBody CreateCollectionRequest request) {
-		return ApiResponse.ok("Collection item detail retrieved", sampleCollectionDetail(collectionItemId));
+		return ApiResponse.ok("Collection item detail retrieved", collectionService.update(userId(jwt), collectionItemId, request));
 	}
 
 	@DeleteMapping("/{collectionItemId}")
 	@Operation(summary = "컬렉션 삭제")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<Void> deleteCollection(@PathVariable long collectionItemId) {
+	public ApiResponse<Void> deleteCollection(@AuthenticationPrincipal Jwt jwt, @PathVariable long collectionItemId) {
+		collectionService.delete(userId(jwt), collectionItemId);
 		return ApiResponse.ok("Collection item deleted", null);
 	}
 
-	private static CollectionItemResponse sampleCollectionItem() {
-		return new CollectionItemResponse(
-				1001,
-				new CollectionAlbumResponse(
-						201,
-						"리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
-						"리스트",
-						LocalDate.of(2026, 3, 31),
-						MediaType.CD,
-						"https://cdn.example.com/albums/201.jpg"),
-				CollectionStatus.OWNED,
-				AlbumCondition.SEALED,
-				45000,
-				55000,
-				22.0,
-				10000);
-	}
-
-	private static CollectionItemDetailResponse sampleCollectionDetail(long collectionItemId) {
-		return new CollectionItemDetailResponse(
-				collectionItemId,
-				new CollectionAlbumDetailResponse(
-						201,
-						"리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
-						"리스트",
-						LocalDate.of(2026, 3, 31),
-						MediaType.CD,
-						"음반>클래식>협주곡",
-						"https://cdn.example.com/albums/201.jpg",
-						25600),
-				CollectionStatus.OWNED,
-				AlbumCondition.SEALED,
-				45000,
-				LocalDate.of(2026, 4, 5),
-				"알라딘",
-				"너무너무 좋았다",
-				new CollectionMarketValueResponse(55000, 22.0, 10000));
+	private static Long userId(Jwt jwt) {
+		return Long.valueOf(jwt.getSubject());
 	}
 }

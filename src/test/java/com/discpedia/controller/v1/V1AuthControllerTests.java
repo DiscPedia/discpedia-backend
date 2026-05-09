@@ -50,37 +50,6 @@ class V1AuthControllerTests {
 	private TokenService tokenService;
 
 	@Test
-	void localSignupReturnsNotImplemented() throws Exception {
-		mockMvc.perform(post("/api/v1/auth/signup")
-						.contentType("application/json")
-						.content("""
-								{
-								  "userId": "alice",
-								  "password": "password1234",
-								  "nickname": "레코드콜렉터"
-								}
-								"""))
-				.andExpect(status().isNotImplemented())
-				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.data.errorCode").value("NOT_IMPLEMENTED"));
-	}
-
-	@Test
-	void localLoginReturnsNotImplemented() throws Exception {
-		mockMvc.perform(post("/api/v1/auth/login")
-						.contentType("application/json")
-						.content("""
-								{
-								  "userId": "alice",
-								  "password": "password1234"
-								}
-								"""))
-				.andExpect(status().isNotImplemented())
-				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.data.errorCode").value("NOT_IMPLEMENTED"));
-	}
-
-	@Test
 	void authorizeReturnsProviderAuthorizationUrlAndState() throws Exception {
 		when(authorizationService.authorize(eq("kakao"), any(HttpServletRequest.class)))
 				.thenReturn(new V1OAuthAuthorizeResult(

@@ -50,7 +50,7 @@ public final class V1CollectionDtos {
 			@NotNull @Schema(example = "201") Long albumId,
 			@NotNull CollectionStatus status,
 			@NotNull AlbumCondition condition,
-			@Min(0) @Schema(example = "45000") Integer purchasePrice,
+			@NotNull @Min(0) @Schema(example = "45000") Integer purchasePrice,
 			@Schema(example = "2026-04-05") LocalDate purchaseDate,
 			@Schema(example = "알라딘") String purchasePlace,
 			@Schema(example = "너무너무 좋았다") String memo) {

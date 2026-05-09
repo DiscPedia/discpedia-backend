@@ -86,8 +86,6 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 | 영역 | Method | Endpoint | 설명 | 인증 |
 | --- | --- | --- | --- | --- |
-| Auth | POST | `/auth/signup` | 자체 회원가입(Phase 1 보류) | N |
-| Auth | POST | `/auth/login` | 자체 로그인(Phase 1 보류) | N |
 | Auth | POST | `/auth/logout` | 로그아웃 | Y |
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
@@ -117,66 +115,7 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 ## 인증 API
 
-### POST `/auth/signup`
-
-자체 회원가입은 Phase 1 MVP에서 제공하지 않는다. 클라이언트는 OAuth 로그인과 JWT Bearer 인증을 사용한다.
-
-Request:
-
-```json
-{
-  "userId": "alice",
-  "password": "password1234",
-  "nickname": "레코드콜렉터"
-}
-```
-
-Response `501`:
-
-```json
-{
-  "success": false,
-  "message": "Local signup is not supported in Phase 1",
-  "data": {
-    "status": 501,
-    "error": "Not Implemented",
-    "errorCode": "NOT_IMPLEMENTED",
-    "path": "/api/v1/auth/signup",
-    "fieldErrors": {}
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
-### POST `/auth/login`
-
-자체 로그인은 Phase 1 MVP에서 제공하지 않는다. 클라이언트는 OAuth 로그인 성공 후 응답의 access token을 사용한다.
-
-Request:
-
-```json
-{
-  "userId": "alice",
-  "password": "password1234"
-}
-```
-
-Response `501`:
-
-```json
-{
-  "success": false,
-  "message": "Local login is not supported in Phase 1",
-  "data": {
-    "status": 501,
-    "error": "Not Implemented",
-    "errorCode": "NOT_IMPLEMENTED",
-    "path": "/api/v1/auth/login",
-    "fieldErrors": {}
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
+자체 ID/password 기반 `POST /auth/signup`, `POST /auth/login`은 지원하지 않는다. 회원가입은 별도 API가 아니라 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다.
 
 ### POST `/auth/logout`
 
@@ -1080,7 +1019,7 @@ Response `200`:
 
 | 화면 | 필요한 API |
 | --- | --- |
-| 로그인 | `POST /auth/login`, `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login` |
+| 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login` |
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
 | 홈 | `GET /home` |
 | 탐색/검색 | `GET /albums` |
@@ -1098,7 +1037,7 @@ Response `200`:
 
 MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결에 가장 효율적이다.
 
-1. `POST /auth/login`, `POST /auth/logout`, `GET /me`
+1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/logout`, `GET /me`
 2. `GET /artists`, `PUT /me/favorite-artists`
 3. `GET /home`
 4. `GET /albums`, `GET /albums/{albumId}`

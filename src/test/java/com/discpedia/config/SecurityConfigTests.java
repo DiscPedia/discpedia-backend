@@ -135,19 +135,31 @@ class SecurityConfigTests {
 	}
 
 	@Test
-	void v1LoginIsPublicAndUsesApiResponseValidationError() throws Exception {
+	void v1LocalLoginIsNotPublic() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{}"))
-				.andExpect(status().isBadRequest())
+				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.message").value("Validation failed"))
-				.andExpect(jsonPath("$.data.status").value(400))
-				.andExpect(jsonPath("$.data.error").value("Bad Request"))
-				.andExpect(jsonPath("$.data.errorCode").value("VALIDATION_ERROR"))
-				.andExpect(jsonPath("$.data.path").value("/api/v1/auth/login"))
-				.andExpect(jsonPath("$.data.fieldErrors.userId").exists())
-				.andExpect(jsonPath("$.data.fieldErrors.password").exists());
+				.andExpect(jsonPath("$.message").value("Authentication required"))
+				.andExpect(jsonPath("$.data.status").value(401))
+				.andExpect(jsonPath("$.data.error").value("Unauthorized"))
+				.andExpect(jsonPath("$.data.errorCode").value("UNAUTHORIZED"))
+				.andExpect(jsonPath("$.data.path").value("/api/v1/auth/login"));
+	}
+
+	@Test
+	void v1LocalSignupIsNotPublic() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/signup")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.message").value("Authentication required"))
+				.andExpect(jsonPath("$.data.status").value(401))
+				.andExpect(jsonPath("$.data.error").value("Unauthorized"))
+				.andExpect(jsonPath("$.data.errorCode").value("UNAUTHORIZED"))
+				.andExpect(jsonPath("$.data.path").value("/api/v1/auth/signup"));
 	}
 
 	@Test

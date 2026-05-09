@@ -1,15 +1,12 @@
 package com.discpedia.controller.v1;
 
-import com.discpedia.dto.v1.ApiResponse;
+import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.dto.auth.OAuthLoginResult;
-import com.discpedia.dto.v1.V1AuthDtos.LoginRequest;
+import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthAuthorizeResponse;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthLoginRequest;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthLoginResponse;
-import com.discpedia.dto.v1.V1AuthDtos.SignupRequest;
-import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.entity.UserEntity;
-import com.discpedia.exception.V1ApiException;
 import com.discpedia.service.auth.TokenService;
 import com.discpedia.service.auth.V1OAuthAuthorizationService;
 import com.discpedia.service.auth.V1OAuthLoginApiService;
@@ -20,7 +17,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -42,18 +38,6 @@ public class V1AuthController {
 	private final V1OAuthLoginApiService oauthLoginApiService;
 	private final TokenService tokenService;
 	private final RefreshTokenCookieFactory refreshTokenCookieFactory;
-
-	@PostMapping("/signup")
-	@Operation(summary = "자체 회원가입")
-	public ResponseEntity<ApiResponse<Void>> signup(@Valid @RequestBody SignupRequest request) {
-		throw new V1ApiException(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "Local signup is not supported in Phase 1");
-	}
-
-	@PostMapping("/login")
-	@Operation(summary = "자체 로그인")
-	public ApiResponse<Void> login(@Valid @RequestBody LoginRequest request) {
-		throw new V1ApiException(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "Local login is not supported in Phase 1");
-	}
 
 	@PostMapping("/logout")
 	@Operation(summary = "로그아웃")

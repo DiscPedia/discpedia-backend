@@ -1,0 +1,179 @@
+package com.discpedia.controller.v1;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
+import com.discpedia.dto.v1.ApiEnums.Genre;
+import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.entity.AlbumEntity;
+import com.discpedia.entity.ArtistEntity;
+import com.discpedia.entity.CollectionItemEntity;
+import com.discpedia.entity.NotificationEntity;
+import com.discpedia.entity.ReviewEntity;
+import com.discpedia.entity.UserEntity;
+import com.discpedia.repository.AlbumRepository;
+import com.discpedia.repository.ArtistRepository;
+import com.discpedia.repository.CollectionItemRepository;
+import com.discpedia.repository.NotificationRepository;
+import com.discpedia.repository.ReviewRepository;
+import com.discpedia.repository.UserRepository;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class V1ClientApiIntegrationTests {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private ArtistRepository artistRepository;
+
+	@Autowired
+	private AlbumRepository albumRepository;
+
+	@Autowired
+	private CollectionItemRepository collectionItemRepository;
+
+	@Autowired
+	private ReviewRepository reviewRepository;
+
+	@Autowired
+	private NotificationRepository notificationRepository;
+
+	@Test
+	void clientApiDomainEndpointsUsePersistedData() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"integration-user",
+				"user@example.com",
+				"통합사용자",
+				"https://example.com/user.png"));
+		ArtistEntity artist = artistRepository.save(ArtistEntity.create("검정치마", "검정치마", "G"));
+		AlbumEntity album = albumRepository.save(AlbumEntity.create(
+				"Team Baby",
+				artist,
+				LocalDate.of(2017, 5, 30),
+				MediaType.LP,
+				Genre.INDIE_ROCK,
+				AlbumStatus.NORMAL,
+				"https://example.com/team-baby.jpg",
+				55000,
+				42000,
+				"음반>가요>인디",
+				"2 LP\nGatefold"));
+		ReviewEntity review = reviewRepository.save(ReviewEntity.create(user, album, 4.5, "오래 듣는 음반"));
+		CollectionItemEntity item = collectionItemRepository.save(CollectionItemEntity.create(
+				user,
+				album,
+				com.discpedia.dto.v1.ApiEnums.CollectionStatus.OWNED,
+				com.discpedia.dto.v1.ApiEnums.AlbumCondition.SEALED,
+				45000,
+				LocalDate.of(2026, 5, 1),
+				"알라딘",
+				"초판"));
+		NotificationEntity notification = notificationRepository.save(NotificationEntity.create(
+				user,
+				"FAVORITE_ARTIST_RELEASE",
+				"검정치마 신보",
+				"관심 아티스트 소식",
+				"ALBUM",
+				album.getId()));
+
+		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].artistId").value(artist.getId()));
+
+		mockMvc.perform(put("/api/v1/me/favorite-artists")
+						.with(jwtFor(user))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "artistIds": [%d],
+								  "completeOnboarding": true
+								}
+								""".formatted(artist.getId())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.onboardingCompleted").value(true));
+
+		mockMvc.perform(get("/api/v1/albums").with(jwtFor(user)).param("q", "Team"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].albumId").value(album.getId()))
+				.andExpect(jsonPath("$.data.items[0].averageRating").value(4.5));
+
+		mockMvc.perform(get("/api/v1/albums/{albumId}", album.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.albumId").value(album.getId()))
+				.andExpect(jsonPath("$.data.collectionState.inCollection").value(true));
+
+		mockMvc.perform(get("/api/v1/collections/summary").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.counts.total").value(1));
+
+		mockMvc.perform(get("/api/v1/collections/{collectionItemId}", item.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.collectionItemId").value(item.getId()));
+
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", album.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()));
+
+		mockMvc.perform(patch("/api/v1/reviews/{reviewId}", review.getId())
+						.with(jwtFor(user))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "rating": 5.0,
+								  "content": "업데이트된 리뷰"
+								}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.rating").value(5.0));
+
+		mockMvc.perform(get("/api/v1/me/reviews").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()));
+
+		mockMvc.perform(get("/api/v1/home").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.newReleases").isArray());
+
+		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.albumCount").value(1));
+
+		mockMvc.perform(get("/api/v1/market/albums/{albumId}/summary", album.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.albumId").value(album.getId()));
+
+		mockMvc.perform(get("/api/v1/notifications").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].notificationId").value(notification.getId()));
+
+		mockMvc.perform(patch("/api/v1/notifications/{notificationId}/read", notification.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.read").value(true));
+
+		mockMvc.perform(delete("/api/v1/reviews/{reviewId}", review.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk());
+	}
+
+	private static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtFor(UserEntity user) {
+		return jwt().jwt(jwt -> jwt.subject(user.getId().toString()));
+	}
+}

@@ -108,4 +108,11 @@ public class UserEntity {
 			this.updatedAt = Instant.now();
 		}
 	}
+
+	public void completeOnboarding() {
+		if (!onboardingCompleted) {
+			this.onboardingCompleted = true;
+			this.updatedAt = Instant.now();
+		}
+	}
 }
