@@ -47,8 +47,6 @@ public class SecurityConfig {
 								"/login",
 								"/oauth2/**",
 								"/login/oauth2/**",
-								"/auth/refresh",
-								"/auth/logout",
 								"/api/v1/auth/refresh",
 								"/api/v1/auth/logout",
 								"/api/v1/auth/oauth/*/authorize",

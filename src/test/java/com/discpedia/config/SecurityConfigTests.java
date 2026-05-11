@@ -129,17 +129,19 @@ class SecurityConfigTests {
 	}
 
 	@Test
-	void authLogoutIsPublicForRefreshCookieCleanup() throws Exception {
-		mockMvc.perform(post("/auth/logout"))
-				.andExpect(status().isNoContent());
-	}
-
-	@Test
 	void v1AuthRefreshIsPublicForRefreshCookieRotation() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/refresh"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.success").value(false))
 				.andExpect(jsonPath("$.data.errorCode").value("INVALID_REFRESH_TOKEN"));
+	}
+
+	@Test
+	void legacyAuthRefreshAndLogoutAreRemoved() throws Exception {
+		mockMvc.perform(post("/auth/refresh").with(jwt()))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(post("/auth/logout").with(jwt()))
+				.andExpect(status().isNotFound());
 	}
 
 	@Test
