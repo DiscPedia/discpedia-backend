@@ -2,11 +2,14 @@ package com.discpedia.controller.v1;
 
 import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.dto.auth.OAuthLoginResult;
+import com.discpedia.dto.auth.TokenPair;
+import com.discpedia.dto.auth.TokenRefreshResult;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthAuthorizeResponse;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthLoginRequest;
 import com.discpedia.dto.v1.V1AuthDtos.OAuthLoginResponse;
 import com.discpedia.entity.UserEntity;
+import com.discpedia.exception.InvalidRefreshTokenException;
 import com.discpedia.service.auth.TokenService;
 import com.discpedia.service.auth.V1OAuthAuthorizationService;
 import com.discpedia.service.auth.V1OAuthLoginApiService;
@@ -38,6 +41,23 @@ public class V1AuthController {
 	private final V1OAuthLoginApiService oauthLoginApiService;
 	private final TokenService tokenService;
 	private final RefreshTokenCookieFactory refreshTokenCookieFactory;
+
+	@PostMapping("/refresh")
+	@Operation(summary = "토큰 재발급")
+	public ResponseEntity<ApiResponse<OAuthLoginResponse>> refresh(
+			@CookieValue(name = "${app.jwt.refresh-cookie-name:refresh_token}", required = false) String refreshToken,
+			HttpServletResponse response) {
+		if (refreshToken == null || refreshToken.isBlank()) {
+			throw new InvalidRefreshTokenException();
+		}
+		TokenRefreshResult result = tokenService.rotate(refreshToken);
+		response.addHeader(
+				HttpHeaders.SET_COOKIE,
+				refreshTokenCookieFactory.create(result.tokenPair().refreshToken()).toString());
+		return ResponseEntity.ok(ApiResponse.ok(
+				"Token refreshed successfully",
+				toOAuthLoginResponse(result.tokenPair(), result.user())));
+	}
 
 	@PostMapping("/logout")
 	@Operation(summary = "로그아웃")
@@ -84,9 +104,12 @@ public class V1AuthController {
 	}
 
 	private static OAuthLoginResponse toOAuthLoginResponse(OAuthLoginResult result) {
-		UserEntity user = result.user();
+		return toOAuthLoginResponse(result.tokenPair(), result.user());
+	}
+
+	private static OAuthLoginResponse toOAuthLoginResponse(TokenPair tokenPair, UserEntity user) {
 		return new OAuthLoginResponse(
-				result.tokenPair().accessToken(),
+				tokenPair.accessToken(),
 				user.getId() == null ? null : user.getId().toString(),
 				user.getNickname(),
 				user.getProvider().toUpperCase(),

@@ -16,7 +16,7 @@
 
 - 현재 백엔드 구조와 모바일 클라이언트 연동 가능성을 고려해 JWT Bearer 인증을 우선 사용한다.
 - 클라이언트는 로그인 성공 후 발급되는 access token을 `Authorization: Bearer {accessToken}` 헤더로 포함해 인증 API를 호출한다.
-- refresh token은 기존 구현처럼 HttpOnly cookie 기반 rotation으로 관리하며, access token 재발급 API는 `/auth/refresh`를 사용한다.
+- refresh token은 기존 구현처럼 HttpOnly cookie 기반 rotation으로 관리하며, access token 재발급 API는 `POST /api/v1/auth/refresh`를 사용한다.
 
 ### 공통 응답 포맷
 
@@ -86,7 +86,8 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 | 영역 | Method | Endpoint | 설명 | 인증 |
 | --- | --- | --- | --- | --- |
-| Auth | POST | `/auth/logout` | 로그아웃 | Y |
+| Auth | POST | `/auth/refresh` | Access token 재발급 | Cookie |
+| Auth | POST | `/auth/logout` | 로그아웃 | Cookie |
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
 | User | GET | `/me` | 내 프로필 조회 | Y |
@@ -117,9 +118,36 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 
 자체 ID/password 기반 `POST /auth/signup`, `POST /auth/login`은 지원하지 않는다. 회원가입은 별도 API가 아니라 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다.
 
+### POST `/auth/refresh`
+
+`refresh_token` HttpOnly cookie를 검증하고 refresh token rotation으로 새 access token과 새 refresh cookie를 발급한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Token refreshed successfully",
+  "data": {
+    "accessToken": {
+      "token": "eyJhbGciOiJIUzI1NiJ9...",
+      "tokenType": "Bearer",
+      "expiresIn": 3600
+    },
+    "userId": "1",
+    "nickname": "준서초이",
+    "provider": "KAKAO",
+    "onboardingCompleted": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+실패 시 `401 Unauthorized`와 함께 refresh cookie를 삭제한다.
+
 ### POST `/auth/logout`
 
-현재 refresh token을 revoke하고 refresh cookie를 삭제한다.
+현재 `refresh_token` cookie가 있으면 해당 token을 revoke하고 refresh cookie를 삭제한다. Bearer access token이 만료된 상태에서도 호출할 수 있다.
 
 Response `200`:
 
@@ -1019,7 +1047,7 @@ Response `200`:
 
 | 화면 | 필요한 API |
 | --- | --- |
-| 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login` |
+| 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh` |
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
 | 홈 | `GET /home` |
 | 탐색/검색 | `GET /albums` |
@@ -1037,7 +1065,7 @@ Response `200`:
 
 MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결에 가장 효율적이다.
 
-1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/logout`, `GET /me`
+1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
 2. `GET /artists`, `PUT /me/favorite-artists`
 3. `GET /home`
 4. `GET /albums`, `GET /albums/{albumId}`

@@ -12,15 +12,15 @@ OAuth 로그인이 성공하면 서버는 access token과 refresh token을 발�
 
 ## API
 
-### POST /auth/refresh
+### POST /api/v1/auth/refresh
 
 `refresh_token` cookie를 검증하고 refresh token rotation을 수행합니다.
 
-- 성공: 기존 refresh token에 `rotated_at`을 기록하고 새 access token과 새 refresh cookie를 발급합니다.
+- 성공: 기존 refresh token에 `rotated_at`을 기록하고 `ApiResponse` body에 새 access token을 담아 반환하며, 새 refresh cookie를 발급합니다.
 - 실패: cookie가 없거나, 만료되었거나, 폐기되었거나, 이미 회전된 token이면 `401 Unauthorized`를 반환하고 cookie를 삭제합니다.
 - 재사용 감지 시 token family 전체를 폐기하지 않고 해당 요청만 거부합니다.
 
-### POST /auth/logout
+### POST /api/v1/auth/logout
 
 현재 `refresh_token` cookie가 있으면 해당 token을 폐기하고 cookie를 삭제합니다.
 

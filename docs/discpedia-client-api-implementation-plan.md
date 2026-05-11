@@ -34,10 +34,10 @@
 | 공통 | `ApiResponse<T>` | 완료 | `dto/v1/ApiResponse`, `PageResponse`, `ApiErrorResponse`와 v1 오류 envelope 적용, 통합 테스트로 응답 계약 검증 | 도메인 확장 시 DTO 테스트 추가 |
 | Auth | `POST /auth/signup` | 미지원 | 자체 ID/password 회원가입 API를 제공하지 않으며, OAuth 최초 로그인 성공 시 사용자를 자동 생성 | 로컬 계정이 제품 범위에 들어오면 별도 계정 정책과 password encoder 설계 |
 | Auth | `POST /auth/login` | 미지원 | 자체 ID/password 로그인 API를 제공하지 않으며, 로그인은 OAuth authorize/login 흐름으로 수행 | 로컬 계정이 제품 범위에 들어오면 JWT 발급 계약으로 재설계 |
-| Auth | `POST /auth/logout` | 완료 | `/api/v1/auth/logout`이 refresh token revoke, clear cookie, `200 ApiResponse(null)` 반환 | refresh cookie path를 `/`로 조정해 `/auth/refresh`와 `/api/v1/auth/logout` 모두에서 전송 |
+| Auth | `POST /auth/refresh` | 완료 | `/api/v1/auth/refresh`가 refresh token rotation, 새 access token 반환, 새 refresh cookie 설정, v1 오류 envelope 반환 | refresh token family 전체 폐기 정책이 필요하면 별도 보안 정책으로 확장 |
+| Auth | `POST /auth/logout` | 완료 | `/api/v1/auth/logout`이 refresh token revoke, clear cookie, `200 ApiResponse(null)` 반환 | refresh cookie path는 `/`로 유지해 v1 auth API에서 공통 전송 |
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
-| Auth | `POST /auth/refresh` | 완료(명세 외) | JWT refresh token rotation 구현과 테스트 존재 | 클라이언트 명세에 포함할지 별도 결정 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
 | User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
 | Home | `GET /home` | 완료 | `V1HomeService`가 신보, 마켓, 리뷰, 관심 아티스트 소식을 통합 조회 | 추천/랭킹 고도화는 별도 작업 |
@@ -172,3 +172,4 @@
 | 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET/PATCH /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |
 | 2026-05-07 | Phase 2-6 클라이언트 API 구현 완료 | Artist, FavoriteArtist, Album, CollectionItem, Review, Home, Portfolio, Market, Notification JPA 모델과 `/api/v1` 엔드포인트 구현. 샘플 컨트롤러 응답을 실제 서비스/엔티티 기반 응답으로 교체 | `./gradlew test` 통과 |
 | 2026-05-07 | OAuth-only 인증 계약 반영 | 자체 signup/login API와 공개 경로를 제거하고, OAuth authorize/login 기반 자동 가입 계약으로 문서 갱신 | `./gradlew test` 통과 |
+| 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |

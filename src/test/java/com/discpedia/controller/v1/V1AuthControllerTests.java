@@ -1,6 +1,7 @@
 package com.discpedia.controller.v1;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,11 +17,14 @@ import com.discpedia.dto.auth.AccessToken;
 import com.discpedia.dto.auth.OAuthLoginResult;
 import com.discpedia.dto.auth.RefreshToken;
 import com.discpedia.dto.auth.TokenPair;
+import com.discpedia.dto.auth.TokenRefreshResult;
 import com.discpedia.dto.auth.V1OAuthAuthorizeResult;
 import com.discpedia.entity.UserEntity;
+import com.discpedia.exception.InvalidRefreshTokenException;
 import com.discpedia.service.auth.TokenService;
 import com.discpedia.service.auth.V1OAuthAuthorizationService;
 import com.discpedia.service.auth.V1OAuthLoginApiService;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -102,9 +106,60 @@ class V1AuthControllerTests {
 	}
 
 	@Test
+	void refreshRotatesCookieAndReturnsApiResponse() throws Exception {
+		UserEntity user = UserEntity.oauth(
+				"kakao",
+				"12345",
+				"user@example.com",
+				"준서초이",
+				"https://example.com/profile.png");
+		ReflectionTestUtils.setField(user, "id", 7L);
+		when(tokenService.rotate("old-refresh-token"))
+				.thenReturn(new TokenRefreshResult(
+						new TokenPair(
+								new AccessToken("new-access-token", "Bearer", 1800),
+								new RefreshToken("new-refresh-token", 604800)),
+						user));
+
+		mockMvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", "old-refresh-token")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.message").value("Token refreshed successfully"))
+				.andExpect(jsonPath("$.data.accessToken.token").value("new-access-token"))
+				.andExpect(jsonPath("$.data.userId").value("7"))
+				.andExpect(jsonPath("$.data.nickname").value("준서초이"))
+				.andExpect(jsonPath("$.data.provider").value("KAKAO"))
+				.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("refresh_token=new-refresh-token")))
+				.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("HttpOnly")))
+				.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Path=/")));
+	}
+
+	@Test
+	void refreshRejectsMissingCookieWithApiResponseAndClearsCookie() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/refresh"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.message").value("Invalid refresh token"))
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_REFRESH_TOKEN"))
+				.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
+	}
+
+	@Test
+	void refreshRejectsInvalidCookieWithApiResponseAndClearsCookie() throws Exception {
+		when(tokenService.rotate(anyString())).thenThrow(new InvalidRefreshTokenException());
+
+		mockMvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", "reused-token")))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.message").value("Invalid refresh token"))
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_REFRESH_TOKEN"))
+				.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
+	}
+
+	@Test
 	void logoutRevokesRefreshTokenAndReturnsApiResponse() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/logout")
-						.cookie(new jakarta.servlet.http.Cookie("refresh_token", "refresh-token")))
+						.cookie(new Cookie("refresh_token", "refresh-token")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.success").value(true))
 				.andExpect(jsonPath("$.message").value("Logout completed successfully"))

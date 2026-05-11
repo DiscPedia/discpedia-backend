@@ -33,10 +33,19 @@ public class GlobalExceptionHandler {
 	private final RefreshTokenCookieFactory refreshTokenCookieFactory;
 
 	@ExceptionHandler(InvalidRefreshTokenException.class)
-	ResponseEntity<Void> invalidRefreshToken() {
-		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-				.header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.clear().toString())
-				.build();
+	ResponseEntity<?> invalidRefreshToken(HttpServletRequest request) {
+		ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.clear().toString());
+		if (isV1Api(request)) {
+			com.discpedia.dto.v1.ApiErrorResponse error = new com.discpedia.dto.v1.ApiErrorResponse(
+					HttpStatus.UNAUTHORIZED.value(),
+					HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+					"INVALID_REFRESH_TOKEN",
+					request.getRequestURI(),
+					Map.of());
+			return response.body(ApiResponse.error("Invalid refresh token", error));
+		}
+		return response.build();
 	}
 
 	@ExceptionHandler(V1ApiException.class)

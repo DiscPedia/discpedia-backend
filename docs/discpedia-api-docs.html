@@ -141,12 +141,19 @@
 				{ name: "Notifications" }
 			],
 			paths: {
+				"/auth/refresh": {
+					post: {
+						tags: ["Auth"],
+						summary: "Access token 재발급",
+						description: "refresh_token HttpOnly cookie를 검증하고 refresh token rotation으로 새 access token과 새 refresh cookie를 발급합니다.",
+						responses: { "200": ok("Token refreshed successfully", ref("OAuthLoginResponse")) }
+					}
+				},
 				"/auth/logout": {
 					post: {
 						tags: ["Auth"],
 						summary: "로그아웃",
 						description: "현재 refresh token을 revoke하고 refresh cookie를 삭제합니다.",
-						security: auth,
 						responses: { "200": emptyOk("Logout completed successfully", "Logout completed successfully") }
 					}
 				},

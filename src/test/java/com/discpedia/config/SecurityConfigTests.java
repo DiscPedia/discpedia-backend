@@ -135,6 +135,14 @@ class SecurityConfigTests {
 	}
 
 	@Test
+	void v1AuthRefreshIsPublicForRefreshCookieRotation() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/refresh"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_REFRESH_TOKEN"));
+	}
+
+	@Test
 	void v1LocalLoginIsNotPublic() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -183,11 +191,10 @@ class SecurityConfigTests {
 	}
 
 	@Test
-	void v1LogoutRequiresAuthentication() throws Exception {
+	void v1LogoutIsPublicForRefreshCookieCleanup() throws Exception {
 		mockMvc.perform(post("/api/v1/auth/logout"))
-				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.data.errorCode").value("UNAUTHORIZED"));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true));
 	}
 
 	@Test
