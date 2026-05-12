@@ -1,12 +1,6 @@
 package com.discpedia.service.v1;
 
-import com.discpedia.dto.v1.ApiEnums.AlbumSection;
-import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
-import com.discpedia.dto.v1.ApiEnums.Genre;
-import com.discpedia.dto.v1.ApiEnums.MediaType;
-import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumDetailResponse;
-import com.discpedia.dto.v1.V1AlbumDtos.AlbumSummaryResponse;
 import com.discpedia.entity.AlbumEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.AlbumRepository;
@@ -25,25 +19,6 @@ public class V1AlbumService {
 	private final AlbumRepository albumRepository;
 	private final ReviewRepository reviewRepository;
 	private final CollectionItemRepository collectionItemRepository;
-
-	@Transactional(readOnly = true)
-	public PageResponse<AlbumSummaryResponse> albums(
-			String q,
-			MediaType mediaType,
-			Genre genre,
-			AlbumStatus status,
-			AlbumSection section,
-			int page,
-			int size,
-			String sort) {
-		AlbumStatus resolvedStatus = section == AlbumSection.NEW_RELEASES && status == null ? AlbumStatus.NEW : status;
-		return V1PageSupport.toResponse(
-				albumRepository.search(blankToNull(q), mediaType, genre, resolvedStatus, V1PageSupport.pageRequest(page, size, sort)),
-				album -> V1AlbumMapper.toSummary(
-						album,
-						average(album.getId()),
-						(int) reviewRepository.countByAlbumId(album.getId())));
-	}
 
 	@Transactional(readOnly = true)
 	public AlbumDetailResponse album(Long userId, Long albumId) {
@@ -70,11 +45,6 @@ public class V1AlbumService {
 				V1AlbumMapper.collectionState(collectionState));
 	}
 
-	private double average(Long albumId) {
-		Double average = reviewRepository.averageRatingByAlbumId(albumId);
-		return average == null ? 0.0 : average;
-	}
-
 	private static java.util.List<String> specifications(String value) {
 		if (value == null || value.isBlank()) {
 			return java.util.List.of();
@@ -82,9 +52,5 @@ public class V1AlbumService {
 		return Arrays.stream(value.split("\\n"))
 				.filter(line -> !line.isBlank())
 				.toList();
-	}
-
-	private static String blankToNull(String value) {
-		return value == null || value.isBlank() ? null : value;
 	}
 }

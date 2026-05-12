@@ -111,11 +111,6 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.onboardingCompleted").value(true));
 
-		mockMvc.perform(get("/api/v1/albums").with(jwtFor(user)).param("q", "Team"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].albumId").value(album.getId()))
-				.andExpect(jsonPath("$.data.items[0].averageRating").value(4.5));
-
 		mockMvc.perform(get("/api/v1/albums/{albumId}", album.getId()).with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.albumId").value(album.getId()))

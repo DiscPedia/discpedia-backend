@@ -454,47 +454,38 @@ Response `200`:
 
 ### GET `/albums`
 
-탐색/검색 화면과 새로 나온 음반, 인기 음반, 추천 음반 목록에 사용한다.
+Spotify 카탈로그에서 앨범을 검색한다. DiscPedia에서 앨범 검색 결과는 Spotify에서 조회되는 앨범을 의미하며, 검색 결과는 DB에 저장하지 않는다.
 
 Query parameters:
 
-- `q`: 앨범명/아티스트/장르 검색어
-- `mediaType`: `LP`, `CD`, `ETC`
-- `genre`: `INDIE_ROCK`, `K_POP`, `JAZZ`, `CLASSIC`, `CITY_POP`, `HIPHOP`
-- `status`: `NEW`, `PRE_ORDER`, `NORMAL`
-- `section`: `NEW_RELEASES`, `POPULAR`, `RECOMMENDED`
-- `page`, `size`, `sort`
+- `q`: 검색어, 필수
+- `market`: 선택, ISO 3166-1 alpha-2 국가 코드. 예: `KR`, `US`
+- `limit`: 선택, 기본 `5`, 범위 `1..10`
+- `offset`: 선택, 기본 `0`, 범위 `0..1000`
 
 Response `200`:
 
 ```json
 {
-  "success": true,
-  "message": "Albums retrieved",
-  "data": {
-    "items": [
-      {
-        "albumId": 201,
-        "title": "정규 4집 개화",
-        "artistName": "악뮤",
-        "releaseDate": "2026-04-07",
-        "mediaType": "CD",
-        "genre": "K_POP",
-        "status": "PRE_ORDER",
-        "coverImageUrl": "https://cdn.example.com/albums/201.jpg",
-        "listPrice": 24900,
-        "salePrice": 20800,
-        "averageRating": 4.5,
-        "reviewCount": 3
-      }
-    ],
-    "page": 0,
-    "size": 20,
-    "totalItems": 1,
-    "totalPages": 1,
-    "hasNext": false
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
+  "limit": 5,
+  "offset": 0,
+  "total": 1,
+  "next": null,
+  "previous": null,
+  "items": [
+    {
+      "id": "album-1",
+      "name": "OK Computer",
+      "albumType": "album",
+      "totalTracks": 12,
+      "releaseDate": "1997-05-28",
+      "releaseDatePrecision": "day",
+      "spotifyUrl": "https://open.spotify.com/album/album-1",
+      "uri": "spotify:album:album-1",
+      "images": [],
+      "artists": []
+    }
+  ]
 }
 ```
 

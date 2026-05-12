@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RequiredArgsConstructor
 @RestController
-@RequestMapping("/albums")
+@RequestMapping("/api/v1/albums")
 @Tag(name = "Albums", description = "앨범 검색 API")
 public class AlbumController {
 

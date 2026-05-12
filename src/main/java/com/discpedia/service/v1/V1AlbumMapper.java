@@ -2,7 +2,6 @@ package com.discpedia.service.v1;
 
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumArtistResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumBriefResponse;
-import com.discpedia.dto.v1.V1AlbumDtos.AlbumSummaryResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.CollectionStateResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.MarketSummaryResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.ReviewSummaryResponse;
@@ -18,22 +17,6 @@ import java.util.Map;
 final class V1AlbumMapper {
 
 	private V1AlbumMapper() {
-	}
-
-	static AlbumSummaryResponse toSummary(AlbumEntity album, double averageRating, int reviewCount) {
-		return new AlbumSummaryResponse(
-				album.getId(),
-				album.getTitle(),
-				album.getArtist().getName(),
-				album.getReleaseDate(),
-				album.getMediaType(),
-				album.getGenre(),
-				album.getStatus(),
-				album.getCoverImageUrl(),
-				album.getListPrice(),
-				album.getSalePrice(),
-				round1(averageRating),
-				reviewCount);
 	}
 
 	static AlbumBriefResponse toBrief(AlbumEntity album) {

@@ -102,6 +102,7 @@
 		const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 		const json = (schema) => ({ "application/json": { schema } });
 		const ok = (description, schema) => ({ description, content: json(apiResponse(schema)) });
+		const rawOk = (description, schema) => ({ description, content: json(schema) });
 		const emptyOk = (description, message) => ({
 			description,
 			content: json({
@@ -234,17 +235,15 @@
 				"/albums": {
 					get: {
 						tags: ["Albums"],
-						summary: "음반 검색/목록",
+						summary: "Spotify 앨범 검색",
 						security: auth,
 						parameters: [
-							{ name: "q", in: "query", schema: { type: "string", example: "악뮤" } },
-							{ name: "mediaType", in: "query", schema: ref("MediaType") },
-							{ name: "genre", in: "query", schema: ref("Genre") },
-							{ name: "status", in: "query", schema: ref("AlbumStatus") },
-							{ name: "section", in: "query", schema: { type: "string", enum: ["NEW_RELEASES", "POPULAR", "RECOMMENDED"] } },
-							...commonPageParams
+							{ name: "q", in: "query", required: true, schema: { type: "string", example: "iu" } },
+							{ name: "market", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$", example: "KR" } },
+							{ name: "limit", in: "query", schema: { type: "integer", default: 5, minimum: 1, maximum: 10 } },
+							{ name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0, maximum: 1000 } }
 						],
-						responses: { "200": ok("Albums retrieved", pageOf(ref("AlbumSummary"))) }
+						responses: { "200": rawOk("Spotify albums retrieved", ref("SpotifyAlbumSearchResponse")) }
 					}
 				},
 				"/albums/{albumId}": {
@@ -558,6 +557,49 @@
 							salePrice: { type: "integer", example: 20800 },
 							averageRating: { type: "number", example: 4.5 },
 							reviewCount: { type: "integer", example: 3 }
+						}
+					},
+					SpotifyAlbumSearchResponse: {
+						type: "object",
+						properties: {
+							limit: { type: "integer", example: 5 },
+							offset: { type: "integer", example: 0 },
+							total: { type: "integer", example: 1 },
+							next: { type: ["string", "null"], format: "uri", example: null },
+							previous: { type: ["string", "null"], format: "uri", example: null },
+							items: { type: "array", items: ref("SpotifyAlbum") }
+						}
+					},
+					SpotifyAlbum: {
+						type: "object",
+						properties: {
+							id: { type: "string", example: "album-1" },
+							name: { type: "string", example: "OK Computer" },
+							albumType: { type: "string", example: "album" },
+							totalTracks: { type: "integer", example: 12 },
+							releaseDate: { type: "string", example: "1997-05-28" },
+							releaseDatePrecision: { type: "string", example: "day" },
+							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/album/album-1" },
+							uri: { type: "string", example: "spotify:album:album-1" },
+							images: { type: "array", items: ref("SpotifyImage") },
+							artists: { type: "array", items: ref("SpotifyArtist") }
+						}
+					},
+					SpotifyImage: {
+						type: "object",
+						properties: {
+							url: { type: "string", format: "uri", example: "https://i.scdn.co/image/example" },
+							height: { type: ["integer", "null"], example: 640 },
+							width: { type: ["integer", "null"], example: 640 }
+						}
+					},
+					SpotifyArtist: {
+						type: "object",
+						properties: {
+							id: { type: "string", example: "artist-1" },
+							name: { type: "string", example: "Radiohead" },
+							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/artist/artist-1" },
+							uri: { type: "string", example: "spotify:artist:artist-1" }
 						}
 					},
 					AlbumDetail: {

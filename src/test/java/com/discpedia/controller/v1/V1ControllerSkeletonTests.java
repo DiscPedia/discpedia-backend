@@ -1,8 +1,6 @@
 package com.discpedia.controller.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,12 +8,9 @@ import static org.mockito.Mockito.when;
 import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiResponse;
-import com.discpedia.dto.v1.PageResponse;
-import com.discpedia.dto.v1.V1AlbumDtos.AlbumSummaryResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionCreatedResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CreateCollectionRequest;
 import com.discpedia.dto.v1.V1HomeDtos.HomeFeedResponse;
-import com.discpedia.service.v1.V1AlbumService;
 import com.discpedia.service.v1.V1CollectionService;
 import com.discpedia.service.v1.V1HomeService;
 import java.util.List;
@@ -33,9 +28,6 @@ class V1ControllerSkeletonTests {
 	private V1HomeService homeService;
 
 	@Mock
-	private V1AlbumService albumService;
-
-	@Mock
 	private V1CollectionService collectionService;
 
 	@Test
@@ -48,18 +40,6 @@ class V1ControllerSkeletonTests {
 
 		assertThat(response.success()).isTrue();
 		assertThat(response.data()).isSameAs(feed);
-	}
-
-	@Test
-	void albumsDelegatesToService() {
-		V1AlbumController controller = new V1AlbumController(albumService);
-		PageResponse<AlbumSummaryResponse> page = new PageResponse<>(List.of(), 0, 20, 0, 0, false);
-		when(albumService.albums(any(), any(), any(), any(), any(), anyInt(), anyInt(), any())).thenReturn(page);
-
-		ApiResponse<PageResponse<AlbumSummaryResponse>> response = controller.albums(null, null, null, null, null, 0, 20, null);
-
-		assertThat(response.success()).isTrue();
-		assertThat(response.data()).isSameAs(page);
 	}
 
 	@Test

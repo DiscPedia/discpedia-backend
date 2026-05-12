@@ -17,7 +17,7 @@ SPOTIFY_DEFAULT_MARKET=KR
 ## API
 
 ```http
-GET /albums?q=iu&limit=5&offset=0
+GET /api/v1/albums?q=iu&limit=5&offset=0
 Authorization: Bearer {access_token}
 ```
 

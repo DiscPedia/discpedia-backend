@@ -44,7 +44,7 @@
 | Artists | `GET /artists` | 완료 | `ArtistEntity`, `ArtistRepository`, `V1ArtistService` 검색/페이지네이션 구현 | 운영 seed/import 정책은 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
-| Albums | `GET /albums` | 완료 | 내부 `AlbumEntity` 기반 검색, 필터, 페이지네이션, 리뷰 요약 구현 | Aladin/Spotify import 매핑 자동화는 별도 작업 |
+| Albums | `GET /albums` | 완료 | Spotify Search API 기반 앨범 검색 구현, 검색 결과는 DB에 저장하지 않음 | 내부 카탈로그 import/migration은 현재 범위 제외 |
 | Albums | `GET /albums/{albumId}` | 완료 | 앨범 상세 DTO, 리뷰 요약, 마켓 요약, 컬렉션 상태 결합 구현 | 외부 가격 소스 연동은 별도 작업 |
 | Reviews | `GET /albums/{albumId}/reviews` | 완료 | `ReviewEntity`, 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬 구현 | 좋아요/댓글 실제 도메인은 별도 작업 |
 | Reviews | `POST /albums/{albumId}/reviews` | 완료 | 작성 API, 평점/content validation, 사용자-앨범 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
@@ -104,9 +104,9 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | Aladin/Spotify 데이터를 내부 Album 모델로 매핑하는 정책 결정 | 내부 `albums` 테이블을 canonical catalog로 사용, 기존 외부 검색/수집 API는 유지 | 정책 문서화, `V1ClientApiIntegrationTests` |
+| 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 Spotify Search API 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `AlbumControllerTests` |
 | 완료 | Album, Genre, MediaType, AlbumStatus 모델과 migration 추가 | `entity/AlbumEntity.java`, `V6__create_client_api_domain_tables.sql` | JPA validate 테스트 |
-| 완료 | `GET /api/v1/albums` 목록/검색/필터 구현 | `V1AlbumController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/albums` Spotify 앨범 검색 구현 | `AlbumController`, `SpotifyAlbumService` | `AlbumControllerTests`, `SecurityConfigTests` |
 | 완료 | `GET /api/v1/albums/{albumId}` 상세 구현 | `V1AlbumController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
 
 ### Phase 4: 컬렉션과 시세

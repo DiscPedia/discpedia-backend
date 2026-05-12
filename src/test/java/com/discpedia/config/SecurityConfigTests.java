@@ -124,7 +124,7 @@ class SecurityConfigTests {
 
 	@Test
 	void albumsRedirectsToLoginWhenAnonymous() throws Exception {
-		mockMvc.perform(get("/albums").param("q", "iu"))
+		mockMvc.perform(get("/api/v1/albums").param("q", "iu"))
 				.andExpect(status().isUnauthorized());
 	}
 
@@ -270,7 +270,7 @@ class SecurityConfigTests {
 		when(albumService.searchAlbums("iu", null, 5, 0))
 				.thenReturn(new SpotifyAlbumSearchResponse(5, 0, 0, null, null, List.of()));
 
-		mockMvc.perform(get("/albums")
+		mockMvc.perform(get("/api/v1/albums")
 						.param("q", "iu")
 						.with(jwt().jwt(jwt -> jwt.subject("1"))))
 				.andExpect(status().isOk())

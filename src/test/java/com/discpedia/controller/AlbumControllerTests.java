@@ -51,7 +51,7 @@ class AlbumControllerTests {
 								List.of(),
 								List.of()))));
 
-		mockMvc.perform(get("/albums").param("q", "radiohead"))
+		mockMvc.perform(get("/api/v1/albums").param("q", "radiohead"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.limit").value(5))
 				.andExpect(jsonPath("$.offset").value(0))
@@ -63,26 +63,29 @@ class AlbumControllerTests {
 
 	@Test
 	void searchAlbumsRejectsMissingQuery() throws Exception {
-		mockMvc.perform(get("/albums"))
+		mockMvc.perform(get("/api/v1/albums"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
 	}
 
 	@Test
 	void searchAlbumsRejectsBlankQuery() throws Exception {
-		mockMvc.perform(get("/albums").param("q", " "))
+		mockMvc.perform(get("/api/v1/albums").param("q", " "))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
 	}
 
 	@Test
 	void searchAlbumsRejectsInvalidLimitOffsetAndMarket() throws Exception {
-		mockMvc.perform(get("/albums")
+		mockMvc.perform(get("/api/v1/albums")
 						.param("q", "radiohead")
 						.param("market", "korea")
 						.param("limit", "11")
 						.param("offset", "1001"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
 	}
 }
