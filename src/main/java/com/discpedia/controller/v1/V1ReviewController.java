@@ -4,6 +4,7 @@ import com.discpedia.dto.v1.ApiEnums.ReviewSort;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.CreateReviewRequest;
+import com.discpedia.dto.v1.V1ReviewDtos.ReviewLikeResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewMutationResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewResponse;
 import com.discpedia.service.v1.V1ReviewService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,11 +40,12 @@ public class V1ReviewController {
 	@Operation(summary = "음반 리뷰 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<ReviewResponse>> reviews(
+			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable long albumId,
 			@RequestParam(defaultValue = "LATEST") ReviewSort sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ApiResponse.ok("Reviews retrieved", reviewService.reviews(albumId, sort, page, size));
+		return ApiResponse.ok("Reviews retrieved", reviewService.reviews(userId(jwt), albumId, sort, page, size));
 	}
 
 	@PostMapping("/albums/{albumId}/reviews")
@@ -73,6 +76,22 @@ public class V1ReviewController {
 	public ApiResponse<Void> deleteReview(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId) {
 		reviewService.delete(userId(jwt), reviewId);
 		return ApiResponse.ok("Review deleted", null);
+	}
+
+	@PutMapping("/reviews/{reviewId}/like")
+	@Operation(summary = "리뷰 좋아요")
+	@SecurityRequirement(name = "bearerAuth")
+	public ApiResponse<ReviewLikeResponse> likeReview(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId) {
+		return ApiResponse.ok("Review liked", reviewService.like(userId(jwt), reviewId));
+	}
+
+	@DeleteMapping("/reviews/{reviewId}/like")
+	@Operation(summary = "리뷰 좋아요 취소")
+	@SecurityRequirement(name = "bearerAuth")
+	public ApiResponse<ReviewLikeResponse> unlikeReview(
+			@AuthenticationPrincipal Jwt jwt,
+			@PathVariable long reviewId) {
+		return ApiResponse.ok("Review unliked", reviewService.unlike(userId(jwt), reviewId));
 	}
 
 	private static Long userId(Jwt jwt) {

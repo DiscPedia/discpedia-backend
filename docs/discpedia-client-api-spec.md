@@ -102,6 +102,8 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Reviews | POST | `/albums/{albumId}/reviews` | 리뷰 작성 | Y |
 | Reviews | PATCH | `/reviews/{reviewId}` | 리뷰 수정 | Y |
 | Reviews | DELETE | `/reviews/{reviewId}` | 리뷰 삭제 | Y |
+| Reviews | PUT | `/reviews/{reviewId}/like` | 리뷰 좋아요 | Y |
+| Reviews | DELETE | `/reviews/{reviewId}/like` | 리뷰 좋아요 취소 | Y |
 | Reviews | GET | `/me/reviews` | 내 리뷰 모아보기 | Y |
 | Collections | GET | `/collections` | 내 컬렉션 목록 | Y |
 | Collections | POST | `/collections` | 컬렉션 등록 | Y |
@@ -596,6 +598,7 @@ Response `200`:
         "rating": 5.0,
         "content": "음질이 너무 좋네요. 역시 명반입니다. 꼭 들어보세요!",
         "likeCount": 1993,
+        "likedByMe": true,
         "commentCount": 0,
         "createdAt": "2026-04-05T12:00:00"
       }
@@ -666,6 +669,44 @@ Response `200`:
   "success": true,
   "message": "Review deleted",
   "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### PUT `/reviews/{reviewId}/like`
+
+리뷰에 좋아요를 누른다. 이미 좋아요한 리뷰에 다시 호출해도 `likeCount`는 증가하지 않는다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Review liked",
+  "data": {
+    "reviewId": 1,
+    "likeCount": 12,
+    "likedByMe": true
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### DELETE `/reviews/{reviewId}/like`
+
+리뷰 좋아요를 취소한다. 좋아요하지 않은 리뷰에 호출해도 성공하며 `likeCount`는 0 미만으로 내려가지 않는다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Review unliked",
+  "data": {
+    "reviewId": 1,
+    "likeCount": 11,
+    "likedByMe": false
+  },
   "timestamp": "2026-05-03T12:00:00Z"
 }
 ```

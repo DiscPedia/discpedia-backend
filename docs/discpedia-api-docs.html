@@ -288,6 +288,22 @@
 						responses: { "200": emptyOk("Review deleted", "Review deleted") }
 					}
 				},
+				"/reviews/{reviewId}/like": {
+					put: {
+						tags: ["Reviews"],
+						summary: "리뷰 좋아요",
+						security: auth,
+						parameters: [{ name: "reviewId", in: "path", required: true, schema: { type: "integer", example: 1 } }],
+						responses: { "200": ok("Review liked", ref("ReviewLike")) }
+					},
+					delete: {
+						tags: ["Reviews"],
+						summary: "리뷰 좋아요 취소",
+						security: auth,
+						parameters: [{ name: "reviewId", in: "path", required: true, schema: { type: "integer", example: 1 } }],
+						responses: { "200": ok("Review unliked", ref("ReviewLike")) }
+					}
+				},
 				"/me/reviews": {
 					get: {
 						tags: ["Reviews"],
@@ -650,6 +666,7 @@
 							rating: { type: "number", example: 5.0 },
 							content: { type: "string", example: "음질이 너무 좋네요. 역시 명반입니다. 꼭 들어보세요!" },
 							likeCount: { type: "integer", example: 1993 },
+							likedByMe: { type: "boolean", example: true },
 							commentCount: { type: "integer", example: 0 },
 							createdAt: { type: "string", format: "date-time", example: "2026-04-05T12:00:00" }
 						}
@@ -678,6 +695,14 @@
 							rating: { type: "number", example: 4.5 },
 							content: { type: "string", example: "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다." },
 							createdAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" }
+						}
+					},
+					ReviewLike: {
+						type: "object",
+						properties: {
+							reviewId: { type: "integer", example: 1 },
+							likeCount: { type: "integer", example: 12 },
+							likedByMe: { type: "boolean", example: true }
 						}
 					},
 					MyReview: {

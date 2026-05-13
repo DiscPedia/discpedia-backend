@@ -46,10 +46,12 @@
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
 | Albums | `GET /albums` | 완료 | Spotify Search API 기반 앨범 검색 구현, 검색 결과는 DB에 저장하지 않음 | 내부 카탈로그 import/migration은 현재 범위 제외 |
 | Albums | `GET /albums/{albumId}` | 완료 | 앨범 상세 DTO, 리뷰 요약, 마켓 요약, 컬렉션 상태 결합 구현 | 외부 가격 소스 연동은 별도 작업 |
-| Reviews | `GET /albums/{albumId}/reviews` | 완료 | `ReviewEntity`, 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬 구현 | 좋아요/댓글 실제 도메인은 별도 작업 |
+| Reviews | `GET /albums/{albumId}/reviews` | 완료 | `ReviewEntity`, 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
 | Reviews | `POST /albums/{albumId}/reviews` | 완료 | 작성 API, 평점/content validation, 사용자-앨범 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}` | 완료 | 작성자 검증과 삭제 API 구현 | soft delete 정책 필요 시 별도 작업 |
+| Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 알림/취소 알림은 별도 작업 |
+| Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
 | Collections | `GET /collections/summary` | 완료 | 컬렉션 통계/총 추정 가치 계산 구현 | 가격 산출 고도화는 별도 작업 |
 | Collections | `GET /collections` | 완료 | 컬렉션 목록, 필터, 페이지네이션 구현 | 정렬 필드 whitelist 확장은 별도 작업 |
@@ -104,9 +106,9 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 Spotify Search API 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `AlbumControllerTests` |
+| 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 Spotify Search API 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `V1AlbumControllerTests` |
 | 완료 | Album, Genre, MediaType, AlbumStatus 모델과 migration 추가 | `entity/AlbumEntity.java`, `V6__create_client_api_domain_tables.sql` | JPA validate 테스트 |
-| 완료 | `GET /api/v1/albums` Spotify 앨범 검색 구현 | `AlbumController`, `SpotifyAlbumService` | `AlbumControllerTests`, `SecurityConfigTests` |
+| 완료 | `GET /api/v1/albums` Spotify 앨범 검색 구현 | `V1AlbumController`, `SpotifyAlbumService` | `V1AlbumControllerTests`, `SecurityConfigTests` |
 | 완료 | `GET /api/v1/albums/{albumId}` 상세 구현 | `V1AlbumController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
 
 ### Phase 4: 컬렉션과 시세
@@ -178,3 +180,4 @@
 | 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/market/albums/{albumId}/summary` 제거, `/api/v1/market/albums/{aladinItemId}` 추가 | `./gradlew test` 통과 |
 | 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
 | 2026-05-13 | 신보 상세 조회 API 추가 | `/api/v1/new-releases/{aladinItemId}`를 알라딘 `ItemLookUp` 실시간 조회 기반으로 구현 | `./gradlew test` 통과 |
+| 2026-05-13 | 앨범 컨트롤러 통합 | `AlbumController`의 Spotify 앨범 검색 엔드포인트를 `V1AlbumController`로 통합하고 테스트를 `V1AlbumControllerTests`로 이동 | `./gradlew test` 통과 |

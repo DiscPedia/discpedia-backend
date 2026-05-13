@@ -239,7 +239,9 @@ class V1ClientApiIntegrationTests {
 
 		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", album.getId()).with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()));
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()))
+				.andExpect(jsonPath("$.data.items[0].likeCount").value(0))
+				.andExpect(jsonPath("$.data.items[0].likedByMe").value(false));
 
 		mockMvc.perform(patch("/api/v1/reviews/{reviewId}", review.getId())
 						.with(jwtFor(user))
@@ -301,6 +303,80 @@ class V1ClientApiIntegrationTests {
 
 		mockMvc.perform(delete("/api/v1/reviews/{reviewId}", review.getId()).with(jwtFor(user)))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void reviewLikeEndpointsAreIdempotentAndIncludedInReviewList() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"review-like-user",
+				"like-user@example.com",
+				"좋아요사용자",
+				"https://example.com/like-user.png"));
+		ArtistEntity artist = artistRepository.save(ArtistEntity.create("새소년", "Se So Neon", "S"));
+		AlbumEntity album = albumRepository.save(AlbumEntity.create(
+				"비적응",
+				artist,
+				LocalDate.of(2020, 2, 18),
+				MediaType.CD,
+				Genre.INDIE_ROCK,
+				AlbumStatus.NORMAL,
+				"https://example.com/nonadaptation.jpg",
+				22000,
+				18000,
+				"음반>가요>인디",
+				"1 CD"));
+		ReviewEntity review = reviewRepository.save(ReviewEntity.create(user, album, 5.0, "계속 듣게 되는 음반"));
+
+		mockMvc.perform(put("/api/v1/reviews/{reviewId}/like", review.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reviewId").value(review.getId()))
+				.andExpect(jsonPath("$.data.likeCount").value(1))
+				.andExpect(jsonPath("$.data.likedByMe").value(true));
+
+		mockMvc.perform(put("/api/v1/reviews/{reviewId}/like", review.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.likeCount").value(1))
+				.andExpect(jsonPath("$.data.likedByMe").value(true));
+
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", album.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()))
+				.andExpect(jsonPath("$.data.items[0].likeCount").value(1))
+				.andExpect(jsonPath("$.data.items[0].likedByMe").value(true));
+
+		mockMvc.perform(delete("/api/v1/reviews/{reviewId}/like", review.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.likeCount").value(0))
+				.andExpect(jsonPath("$.data.likedByMe").value(false));
+
+		mockMvc.perform(delete("/api/v1/reviews/{reviewId}/like", review.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.likeCount").value(0))
+				.andExpect(jsonPath("$.data.likedByMe").value(false));
+
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", album.getId()).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].likeCount").value(0))
+				.andExpect(jsonPath("$.data.items[0].likedByMe").value(false));
+	}
+
+	@Test
+	void reviewLikeEndpointsReturnNotFoundForMissingReview() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"missing-review-like-user",
+				"missing-like-user@example.com",
+				"없는리뷰사용자",
+				null));
+
+		mockMvc.perform(put("/api/v1/reviews/{reviewId}/like", 999999L).with(jwtFor(user)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("REVIEW_NOT_FOUND"));
+
+		mockMvc.perform(delete("/api/v1/reviews/{reviewId}/like", 999999L).with(jwtFor(user)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("REVIEW_NOT_FOUND"));
 	}
 
 	private static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtFor(UserEntity user) {

@@ -1,15 +1,16 @@
-package com.discpedia.controller;
+package com.discpedia.controller.v1;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.discpedia.dto.spotify.SpotifyAlbumResponse;
-import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
 import com.discpedia.config.JwtProperties;
 import com.discpedia.config.RefreshTokenCookieFactory;
+import com.discpedia.dto.spotify.SpotifyAlbumResponse;
+import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
 import com.discpedia.service.spotify.SpotifyAlbumService;
+import com.discpedia.service.v1.V1AlbumService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,16 +20,19 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(AlbumController.class)
+@WebMvcTest(V1AlbumController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import({JwtProperties.class, RefreshTokenCookieFactory.class})
-class AlbumControllerTests {
+class V1AlbumControllerTests {
 
 	@Autowired
 	private MockMvc mockMvc;
 
 	@MockitoBean
 	private SpotifyAlbumService albumService;
+
+	@MockitoBean
+	private V1AlbumService v1AlbumService;
 
 	@Test
 	void searchAlbumsReturnsSpotifyAlbums() throws Exception {

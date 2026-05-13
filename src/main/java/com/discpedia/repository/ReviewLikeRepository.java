@@ -1,0 +1,20 @@
+package com.discpedia.repository;
+
+import com.discpedia.entity.ReviewLikeEntity;
+import com.discpedia.entity.ReviewLikeId;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ReviewLikeRepository extends JpaRepository<ReviewLikeEntity, ReviewLikeId> {
+
+	@Query("select l.review.id from ReviewLikeEntity l where l.user.id = :userId and l.review.id in :reviewIds")
+	List<Long> findLikedReviewIds(@Param("userId") Long userId, @Param("reviewIds") Collection<Long> reviewIds);
+
+	@Modifying
+	@Query("delete from ReviewLikeEntity l where l.user.id = :userId and l.review.id = :reviewId")
+	int deleteByUserIdAndReviewId(@Param("userId") Long userId, @Param("reviewId") Long reviewId);
+}

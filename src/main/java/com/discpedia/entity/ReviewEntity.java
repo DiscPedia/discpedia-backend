@@ -71,4 +71,16 @@ public class ReviewEntity {
 		this.content = content;
 		this.updatedAt = Instant.now();
 	}
+
+	public void incrementLikeCount() {
+		this.likeCount++;
+		this.updatedAt = Instant.now();
+	}
+
+	public void decrementLikeCount() {
+		if (this.likeCount > 0) {
+			this.likeCount--;
+			this.updatedAt = Instant.now();
+		}
+	}
 }
