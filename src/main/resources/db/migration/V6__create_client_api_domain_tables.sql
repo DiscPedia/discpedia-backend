@@ -8,25 +8,6 @@ CREATE TABLE artists (
     CONSTRAINT uk_artists_name UNIQUE (name)
 );
 
-CREATE TABLE albums (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    title VARCHAR(300) NOT NULL,
-    artist_id BIGINT NOT NULL,
-    release_date DATE,
-    media_type VARCHAR(20) NOT NULL,
-    genre VARCHAR(40) NOT NULL,
-    status VARCHAR(30) NOT NULL,
-    cover_image_url VARCHAR(1000),
-    list_price INTEGER NOT NULL DEFAULT 0,
-    sale_price INTEGER NOT NULL DEFAULT 0,
-    category_path VARCHAR(500),
-    specifications TEXT,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT fk_albums_artist FOREIGN KEY (artist_id) REFERENCES artists (id)
-);
-
 CREATE TABLE user_favorite_artists (
     user_id BIGINT NOT NULL,
     artist_id BIGINT NOT NULL,
@@ -39,7 +20,15 @@ CREATE TABLE user_favorite_artists (
 CREATE TABLE collection_items (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    album_id BIGINT NOT NULL,
+    aladin_item_id BIGINT NOT NULL,
+    album_title VARCHAR(300) NOT NULL,
+    album_artist_name VARCHAR(300) NOT NULL,
+    album_release_date VARCHAR(50),
+    album_media_type VARCHAR(20) NOT NULL,
+    album_category_path VARCHAR(500),
+    album_cover_image_url VARCHAR(1000),
+    album_list_price INTEGER NOT NULL DEFAULT 0,
+    album_sale_price INTEGER NOT NULL DEFAULT 0,
     status VARCHAR(30) NOT NULL,
     condition_value VARCHAR(30) NOT NULL,
     purchase_price INTEGER NOT NULL DEFAULT 0,
@@ -50,14 +39,16 @@ CREATE TABLE collection_items (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT fk_collection_items_user FOREIGN KEY (user_id) REFERENCES users (id),
-    CONSTRAINT fk_collection_items_album FOREIGN KEY (album_id) REFERENCES albums (id)
+    CONSTRAINT fk_collection_items_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
 CREATE TABLE reviews (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    album_id BIGINT NOT NULL,
+    spotify_album_id VARCHAR(80) NOT NULL,
+    album_title VARCHAR(300) NOT NULL,
+    album_artist_name VARCHAR(300) NOT NULL,
+    album_cover_image_url VARCHAR(1000),
     rating DOUBLE NOT NULL,
     content VARCHAR(2000) NOT NULL,
     like_count INTEGER NOT NULL DEFAULT 0,
@@ -65,9 +56,8 @@ CREATE TABLE reviews (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT uk_reviews_user_album UNIQUE (user_id, album_id),
-    CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users (id),
-    CONSTRAINT fk_reviews_album FOREIGN KEY (album_id) REFERENCES albums (id)
+    CONSTRAINT uk_reviews_user_spotify_album UNIQUE (user_id, spotify_album_id),
+    CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
 CREATE TABLE notifications (
@@ -85,8 +75,7 @@ CREATE TABLE notifications (
     CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
-CREATE INDEX idx_albums_artist ON albums (artist_id);
-CREATE INDEX idx_albums_filters ON albums (media_type, genre, status);
 CREATE INDEX idx_collection_items_user ON collection_items (user_id, status);
-CREATE INDEX idx_reviews_album ON reviews (album_id, created_at);
+CREATE INDEX idx_collection_items_aladin_item ON collection_items (user_id, aladin_item_id);
+CREATE INDEX idx_reviews_spotify_album ON reviews (spotify_album_id, created_at);
 CREATE INDEX idx_notifications_user_read ON notifications (user_id, read_flag, created_at);

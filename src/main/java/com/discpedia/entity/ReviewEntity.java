@@ -20,7 +20,9 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
 		name = "reviews",
-		uniqueConstraints = @UniqueConstraint(name = "uk_reviews_user_album", columnNames = {"user_id", "album_id"}))
+		uniqueConstraints = @UniqueConstraint(
+				name = "uk_reviews_user_spotify_album",
+				columnNames = {"user_id", "spotify_album_id"}))
 public class ReviewEntity {
 
 	@Id
@@ -31,9 +33,17 @@ public class ReviewEntity {
 	@JoinColumn(name = "user_id", nullable = false)
 	private UserEntity user;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "album_id", nullable = false)
-	private AlbumEntity album;
+	@Column(name = "spotify_album_id", nullable = false, length = 80)
+	private String spotifyAlbumId;
+
+	@Column(name = "album_title", nullable = false, length = 300)
+	private String albumTitle;
+
+	@Column(name = "album_artist_name", nullable = false, length = 300)
+	private String albumArtistName;
+
+	@Column(name = "album_cover_image_url", length = 1000)
+	private String albumCoverImageUrl;
 
 	@Column(nullable = false)
 	private double rating;
@@ -53,17 +63,34 @@ public class ReviewEntity {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	private ReviewEntity(UserEntity user, AlbumEntity album, double rating, String content) {
+	private ReviewEntity(
+			UserEntity user,
+			String spotifyAlbumId,
+			String albumTitle,
+			String albumArtistName,
+			String albumCoverImageUrl,
+			double rating,
+			String content) {
 		this.user = user;
-		this.album = album;
+		this.spotifyAlbumId = spotifyAlbumId;
+		this.albumTitle = albumTitle;
+		this.albumArtistName = albumArtistName;
+		this.albumCoverImageUrl = albumCoverImageUrl;
 		this.likeCount = 0;
 		this.commentCount = 0;
 		update(rating, content);
 		this.createdAt = this.updatedAt;
 	}
 
-	public static ReviewEntity create(UserEntity user, AlbumEntity album, double rating, String content) {
-		return new ReviewEntity(user, album, rating, content);
+	public static ReviewEntity create(
+			UserEntity user,
+			String spotifyAlbumId,
+			String albumTitle,
+			String albumArtistName,
+			String albumCoverImageUrl,
+			double rating,
+			String content) {
+		return new ReviewEntity(user, spotifyAlbumId, albumTitle, albumArtistName, albumCoverImageUrl, rating, content);
 	}
 
 	public void update(double rating, String content) {

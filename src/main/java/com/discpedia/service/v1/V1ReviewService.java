@@ -8,16 +8,17 @@ import com.discpedia.dto.v1.V1ReviewDtos.ReviewLikeResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewMutationResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewWriterResponse;
-import com.discpedia.entity.AlbumEntity;
+import com.discpedia.dto.spotify.SpotifyAlbumResponse;
+import com.discpedia.exception.SpotifyApiException;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.ReviewLikeEntity;
 import com.discpedia.entity.ReviewLikeId;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
-import com.discpedia.repository.AlbumRepository;
 import com.discpedia.repository.ReviewLikeRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.spotify.SpotifyAlbumService;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -38,18 +39,18 @@ public class V1ReviewService {
 
 	private final ReviewRepository reviewRepository;
 	private final ReviewLikeRepository reviewLikeRepository;
-	private final AlbumRepository albumRepository;
+	private final SpotifyAlbumService spotifyAlbumService;
 	private final UserRepository userRepository;
 
 	@Transactional(readOnly = true)
-	public PageResponse<ReviewResponse> reviews(Long userId, Long albumId, ReviewSort sort, int page, int size) {
+	public PageResponse<ReviewResponse> reviews(Long userId, String spotifyAlbumId, ReviewSort sort, int page, int size) {
 		Sort resolvedSort = switch (sort) {
 			case RATING_DESC -> Sort.by(Sort.Direction.DESC, "rating");
 			case RATING_ASC -> Sort.by(Sort.Direction.ASC, "rating");
 			case LATEST -> Sort.by(Sort.Direction.DESC, "createdAt");
 		};
-		var reviews = reviewRepository.findByAlbumIdWithUser(
-				albumId,
+		var reviews = reviewRepository.findBySpotifyAlbumIdWithUser(
+				spotifyAlbumId,
 				PageRequest.of(Math.max(page, 0), Math.max(size, 1), resolvedSort));
 		Set<Long> likedReviewIds = likedReviewIds(userId, reviews.getContent().stream()
 				.map(ReviewEntity::getId)
@@ -58,20 +59,26 @@ public class V1ReviewService {
 	}
 
 	@Transactional
-	public ReviewMutationResponse create(Long userId, Long albumId, CreateReviewRequest request) {
+	public ReviewMutationResponse create(Long userId, String spotifyAlbumId, CreateReviewRequest request) {
 		UserEntity user = userRepository.findById(userId)
 				.orElseThrow(() -> notFound("USER_NOT_FOUND", "User not found"));
-		AlbumEntity album = albumRepository.findByIdWithArtist(albumId)
-				.orElseThrow(() -> notFound("ALBUM_NOT_FOUND", "Album not found"));
-		if (reviewRepository.existsByUserIdAndAlbumId(userId, albumId)) {
+		if (reviewRepository.existsByUserIdAndSpotifyAlbumId(userId, spotifyAlbumId)) {
 			throw new V1ApiException(HttpStatus.CONFLICT, "REVIEW_ALREADY_EXISTS", "Review already exists");
 		}
-		return toMutationResponse(reviewRepository.save(ReviewEntity.create(user, album, request.rating(), request.content())));
+		SpotifyAlbumResponse album = spotifyAlbum(spotifyAlbumId);
+		return toMutationResponse(reviewRepository.save(ReviewEntity.create(
+				user,
+				album.id(),
+				nullToEmpty(album.name()),
+				artistNames(album),
+				coverImageUrl(album),
+				request.rating(),
+				request.content())));
 	}
 
 	@Transactional
 	public ReviewMutationResponse update(Long userId, Long reviewId, CreateReviewRequest request) {
-		ReviewEntity review = reviewRepository.findByIdWithAlbum(reviewId)
+		ReviewEntity review = reviewRepository.findById(reviewId)
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
 		requireOwner(review, userId);
 		review.update(request.rating(), request.content());
@@ -112,12 +119,12 @@ public class V1ReviewService {
 	@Transactional(readOnly = true)
 	public PageResponse<MyReviewResponse> myReviews(Long userId, int page, int size) {
 		return V1PageSupport.toResponse(
-				reviewRepository.findByUserIdWithAlbum(
+				reviewRepository.findByUserId(
 						userId,
 						PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "createdAt"))),
 				review -> new MyReviewResponse(
 						review.getId(),
-						V1AlbumMapper.toBrief(review.getAlbum()),
+						V1AlbumMapper.toBrief(review),
 						review.getRating(),
 						review.getContent(),
 						toLocalDateTime(review.getCreatedAt())));
@@ -149,10 +156,42 @@ public class V1ReviewService {
 	private static ReviewMutationResponse toMutationResponse(ReviewEntity review) {
 		return new ReviewMutationResponse(
 				review.getId(),
-				review.getAlbum().getId(),
+				review.getSpotifyAlbumId(),
 				review.getRating(),
 				review.getContent(),
 				toLocalDateTime(review.getCreatedAt()));
+	}
+
+	private SpotifyAlbumResponse spotifyAlbum(String spotifyAlbumId) {
+		try {
+			return spotifyAlbumService.getAlbum(spotifyAlbumId, null);
+		} catch (SpotifyApiException ex) {
+			if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+				throw notFound("ALBUM_NOT_FOUND", "Album not found");
+			}
+			throw ex;
+		}
+	}
+
+	private static String artistNames(SpotifyAlbumResponse album) {
+		if (album.artists() == null || album.artists().isEmpty()) {
+			return "";
+		}
+		return album.artists().stream()
+				.map(artist -> artist.name() == null ? "" : artist.name())
+				.filter(name -> !name.isBlank())
+				.collect(Collectors.joining(", "));
+	}
+
+	private static String coverImageUrl(SpotifyAlbumResponse album) {
+		if (album.images() == null || album.images().isEmpty()) {
+			return null;
+		}
+		return album.images().get(0).url();
+	}
+
+	private static String nullToEmpty(String value) {
+		return value == null ? "" : value;
 	}
 
 	private static void requireOwner(ReviewEntity review, Long userId) {

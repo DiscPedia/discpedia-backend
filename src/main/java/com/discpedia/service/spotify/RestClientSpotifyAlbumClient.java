@@ -42,6 +42,11 @@ public class RestClientSpotifyAlbumClient implements SpotifyAlbumClient {
 		return searchAlbums(query, market, limit, offset, 1);
 	}
 
+	@Override
+	public SpotifyAlbumResponse getAlbum(String albumId, String market) {
+		return getAlbum(albumId, market, 1);
+	}
+
 	private SpotifyAlbumSearchResponse searchAlbums(String query, String market, int limit, int offset, int attempt) {
 		try {
 			SpotifySearchApiResponse response = restClient.get()
@@ -111,6 +116,67 @@ public class RestClientSpotifyAlbumClient implements SpotifyAlbumClient {
 			throw new SpotifyApiException(
 					ex.getStatusCode(),
 					"Spotify album search request failed: " + sanitizedResponseBody(ex),
+					ex);
+		}
+	}
+
+	private SpotifyAlbumResponse getAlbum(String albumId, String market, int attempt) {
+		try {
+			SpotifyAlbumObject response = restClient.get()
+					.uri(uriBuilder -> uriBuilder
+							.path("/albums/{albumId}")
+							.queryParam("market", market)
+							.build(albumId))
+					.headers(headers -> headers.setBearerAuth(tokenService.accessToken()))
+					.retrieve()
+					.body(SpotifyAlbumObject.class);
+			if (response == null) {
+				log.warn(
+						"spotify_album_detail_response_empty albumId={} market={} attempt={}",
+						albumId,
+						market,
+						attempt);
+				throw new SpotifyApiException(HttpStatus.NOT_FOUND, "Spotify album detail response is empty");
+			}
+			return response.toResponse();
+		} catch (RestClientResponseException ex) {
+			if (ex.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value() && attempt == 1) {
+				log.warn(
+						"spotify_album_detail_unauthorized_retrying status={} albumId={} market={} attempt={} responseBody={}",
+						ex.getStatusCode().value(),
+						albumId,
+						market,
+						attempt,
+						sanitizedResponseBody(ex),
+						ex);
+				tokenService.clear();
+				return getAlbum(albumId, market, attempt + 1);
+			}
+			if (shouldRetry(ex.getStatusCode()) && attempt < MAX_ATTEMPTS) {
+				Duration delay = retryDelay(ex, attempt);
+				log.warn(
+						"spotify_album_detail_retrying status={} delayMs={} albumId={} market={} attempt={} responseBody={}",
+						ex.getStatusCode().value(),
+						delay.toMillis(),
+						albumId,
+						market,
+						attempt,
+						sanitizedResponseBody(ex),
+						ex);
+				sleep(delay);
+				return getAlbum(albumId, market, attempt + 1);
+			}
+			log.warn(
+					"spotify_album_detail_failed status={} albumId={} market={} attempt={} responseBody={}",
+					ex.getStatusCode().value(),
+					albumId,
+					market,
+					attempt,
+					sanitizedResponseBody(ex),
+					ex);
+			throw new SpotifyApiException(
+					ex.getStatusCode(),
+					"Spotify album detail request failed: " + sanitizedResponseBody(ex),
 					ex);
 		}
 	}

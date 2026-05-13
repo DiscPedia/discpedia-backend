@@ -46,7 +46,7 @@ public class V1AlbumController {
 	@GetMapping("/{albumId}")
 	@Operation(summary = "음반 상세 조회")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<AlbumDetailResponse> album(@AuthenticationPrincipal Jwt jwt, @PathVariable long albumId) {
+	public ApiResponse<AlbumDetailResponse> album(@AuthenticationPrincipal Jwt jwt, @PathVariable String albumId) {
 		return ApiResponse.ok("Album detail retrieved", albumService.album(userId(jwt), albumId));
 	}
 

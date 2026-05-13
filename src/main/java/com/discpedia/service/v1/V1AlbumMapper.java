@@ -1,12 +1,7 @@
 package com.discpedia.service.v1;
 
-import com.discpedia.dto.v1.V1AlbumDtos.AlbumArtistResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumBriefResponse;
-import com.discpedia.dto.v1.V1AlbumDtos.CollectionStateResponse;
-import com.discpedia.dto.v1.V1AlbumDtos.MarketSummaryResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.ReviewSummaryResponse;
-import com.discpedia.entity.AlbumEntity;
-import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.entity.ReviewEntity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,16 +14,12 @@ final class V1AlbumMapper {
 	private V1AlbumMapper() {
 	}
 
-	static AlbumBriefResponse toBrief(AlbumEntity album) {
+	static AlbumBriefResponse toBrief(ReviewEntity review) {
 		return new AlbumBriefResponse(
-				album.getId(),
-				album.getTitle(),
-				album.getArtist().getName(),
-				album.getCoverImageUrl());
-	}
-
-	static AlbumArtistResponse toArtist(AlbumEntity album) {
-		return new AlbumArtistResponse(album.getArtist().getId(), album.getArtist().getName());
+				review.getSpotifyAlbumId(),
+				review.getAlbumTitle(),
+				review.getAlbumArtistName(),
+				review.getAlbumCoverImageUrl());
 	}
 
 	static ReviewSummaryResponse reviewSummary(List<ReviewEntity> reviews) {
@@ -46,25 +37,7 @@ final class V1AlbumMapper {
 		return new ReviewSummaryResponse(round1(average), reviews.size(), distribution);
 	}
 
-	static MarketSummaryResponse marketSummary(List<CollectionItemEntity> items, AlbumEntity album) {
-		int lowest = items.stream()
-				.mapToInt(CollectionItemEntity::getCurrentEstimatedPrice)
-				.min()
-				.orElse(album.getSalePrice());
-		return new MarketSummaryResponse(lowest, items.size());
-	}
-
-	static CollectionStateResponse collectionState(CollectionItemEntity item) {
-		if (item == null) {
-			return new CollectionStateResponse(false, null, false);
-		}
-		return switch (item.getStatus()) {
-			case OWNED -> new CollectionStateResponse(true, item.getId(), false);
-			case WISHLIST -> new CollectionStateResponse(false, item.getId(), true);
-		};
-	}
-
-	static double round1(double value) {
+	private static double round1(double value) {
 		return BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).doubleValue();
 	}
 }

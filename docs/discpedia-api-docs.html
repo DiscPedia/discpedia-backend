@@ -247,7 +247,7 @@
 						tags: ["Albums"],
 						summary: "음반 상세 조회",
 						security: auth,
-						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 201 } }],
+						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } }],
 						responses: { "200": ok("Album detail retrieved", ref("AlbumDetail")) }
 					}
 				},
@@ -257,7 +257,7 @@
 						summary: "음반 리뷰 목록",
 						security: auth,
 						parameters: [
-							{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 201 } },
+							{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } },
 							{ name: "sort", in: "query", schema: ref("ReviewSort") },
 							...commonPageParams.filter((param) => param.name !== "sort")
 						],
@@ -267,7 +267,7 @@
 						tags: ["Reviews"],
 						summary: "리뷰 작성",
 						security: auth,
-						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 201 } }],
+						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } }],
 						requestBody: { required: true, content: json(ref("ReviewRequest")) },
 						responses: { "201": ok("Review created", ref("ReviewCreated")) }
 					}
@@ -424,11 +424,9 @@
 				},
 				schemas: {
 					MediaType: { type: "string", enum: ["LP", "CD", "ETC"] },
-					AlbumStatus: { type: "string", enum: ["NEW", "PRE_ORDER", "NORMAL"] },
 					CollectionStatus: { type: "string", enum: ["OWNED", "WISHLIST"] },
 					Condition: { type: "string", enum: ["NEW", "SEALED", "USED"] },
 					ReviewSort: { type: "string", enum: ["LATEST", "RATING_DESC", "RATING_ASC"] },
-					Genre: { type: "string", enum: ["INDIE_ROCK", "K_POP", "JAZZ", "CLASSIC", "CITY_POP", "HIPHOP", "ROCK"] },
 					ApiErrorResponse: {
 						type: "object",
 						properties: {
@@ -564,23 +562,6 @@
 							onboardingCompleted: { type: "boolean", example: true }
 						}
 					},
-					AlbumSummary: {
-						type: "object",
-						properties: {
-							albumId: { type: "integer", example: 201 },
-							title: { type: "string", example: "정규 4집 개화" },
-							artistName: { type: "string", example: "악뮤" },
-							releaseDate: { type: "string", format: "date", example: "2026-04-07" },
-							mediaType: ref("MediaType"),
-							genre: ref("Genre"),
-							status: ref("AlbumStatus"),
-							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/201.jpg" },
-							listPrice: { type: "integer", example: 24900 },
-							salePrice: { type: "integer", example: 20800 },
-							averageRating: { type: "number", example: 4.5 },
-							reviewCount: { type: "integer", example: 3 }
-						}
-					},
 					SpotifyAlbumSearchResponse: {
 						type: "object",
 						properties: {
@@ -627,28 +608,17 @@
 					AlbumDetail: {
 						type: "object",
 						properties: {
-							albumId: { type: "integer", example: 201 },
-							title: { type: "string", example: "정규 4집 개화" },
-							artist: ref("AlbumArtist"),
-							releaseDate: { type: "string", format: "date", example: "2026-04-07" },
-							mediaType: ref("MediaType"),
-							genre: ref("Genre"),
-							categoryPath: { type: "string", example: "음반>가요>발라드/R&B" },
-							status: ref("AlbumStatus"),
-							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/201.jpg" },
-							listPrice: { type: "integer", example: 24900 },
-							salePrice: { type: "integer", example: 20800 },
-							specifications: { type: "array", items: { type: "string" } },
-							reviewSummary: ref("ReviewSummary"),
-							marketSummary: ref("AlbumMarketSummary"),
-							collectionState: ref("CollectionState")
-						}
-					},
-					AlbumArtist: {
-						type: "object",
-						properties: {
-							artistId: { type: "integer", example: 10 },
-							name: { type: "string", example: "악뮤" }
+							albumId: { type: "string", example: "album-1" },
+							name: { type: "string", example: "OK Computer" },
+							albumType: { type: "string", example: "album" },
+							totalTracks: { type: "integer", example: 12 },
+							releaseDate: { type: "string", example: "1997-05-28" },
+							releaseDatePrecision: { type: "string", example: "day" },
+							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/album/album-1" },
+							uri: { type: "string", example: "spotify:album:album-1" },
+							images: { type: "array", items: ref("SpotifyImage") },
+							artists: { type: "array", items: ref("SpotifyArtist") },
+							reviewSummary: ref("ReviewSummary")
 						}
 					},
 					ReviewSummary: {
@@ -657,21 +627,6 @@
 							averageRating: { type: "number", example: 4.5 },
 							ratingCount: { type: "integer", example: 3 },
 							ratingDistribution: { type: "object", additionalProperties: { type: "integer" }, example: { "5": 1, "4": 1, "3": 1, "2": 0, "1": 0 } }
-						}
-					},
-					AlbumMarketSummary: {
-						type: "object",
-						properties: {
-							lowestPrice: { type: "integer", example: 20800 },
-							listingCount: { type: "integer", example: 2 }
-						}
-					},
-					CollectionState: {
-						type: "object",
-						properties: {
-							inCollection: { type: "boolean", example: false },
-							collectionItemId: { type: ["integer", "null"], example: null },
-							inWishlist: { type: "boolean", example: false }
 						}
 					},
 					Review: {
@@ -707,7 +662,7 @@
 						type: "object",
 						properties: {
 							reviewId: { type: "integer", example: 10 },
-							albumId: { type: "integer", example: 201 },
+							albumId: { type: "string", example: "album-1" },
 							rating: { type: "number", example: 4.5 },
 							content: { type: "string", example: "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다." },
 							createdAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" }
@@ -734,10 +689,10 @@
 					AlbumBrief: {
 						type: "object",
 						properties: {
-							albumId: { type: "integer", example: 201 },
-							title: { type: "string", example: "정규 4집 개화" },
-							artistName: { type: "string", example: "악뮤" },
-							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/201.jpg" }
+							albumId: { type: "string", example: "album-1" },
+							title: { type: "string", example: "OK Computer" },
+							artistName: { type: "string", example: "Radiohead" },
+							coverImageUrl: { type: "string", format: "uri", example: "https://i.scdn.co/image/cover" }
 						}
 					},
 					CollectionSummary: {
@@ -759,10 +714,21 @@
 					CollectionAlbum: {
 						type: "object",
 						properties: {
-							albumId: { type: "integer", example: 201 },
+							aladinItemId: { type: "integer", example: 111222333 },
 							title: { type: "string", example: "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡" },
 							artistName: { type: "string", example: "리스트" },
-							releaseDate: { type: "string", format: "date", example: "2026-03-31" },
+							releaseDate: { type: "string", example: "2026-03-31" },
+							mediaType: ref("MediaType"),
+							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/201.jpg" }
+						}
+					},
+					CollectionAlbumDetail: {
+						type: "object",
+						properties: {
+							aladinItemId: { type: "integer", example: 111222333 },
+							title: { type: "string", example: "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡" },
+							artistName: { type: "string", example: "리스트" },
+							releaseDate: { type: "string", example: "2026-03-31" },
 							mediaType: ref("MediaType"),
 							categoryPath: { type: "string", example: "음반>클래식>협주곡" },
 							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/201.jpg" },
@@ -784,9 +750,9 @@
 					},
 					CollectionItemRequest: {
 						type: "object",
-						required: ["albumId", "status"],
+						required: ["aladinItemId", "status"],
 						properties: {
-							albumId: { type: "integer", example: 201 },
+							aladinItemId: { type: "integer", example: 111222333 },
 							status: ref("CollectionStatus"),
 							condition: ref("Condition"),
 							purchasePrice: { type: "integer", minimum: 0, example: 45000 },
@@ -805,7 +771,7 @@
 						type: "object",
 						properties: {
 							collectionItemId: { type: "integer", example: 1001 },
-							album: ref("CollectionAlbum"),
+							album: ref("CollectionAlbumDetail"),
 							status: ref("CollectionStatus"),
 							condition: ref("Condition"),
 							purchasePrice: { type: "integer", example: 45000 },
@@ -831,7 +797,7 @@
 							monthlyChangeRate: { type: "number", example: 15.2 },
 							albumCount: { type: "integer", example: 25 },
 							valueHistory: { type: "array", items: ref("PortfolioValuePoint") },
-							genreDistribution: { type: "array", items: ref("PortfolioGenre") }
+							genreDistribution: { type: "array", items: ref("PortfolioCategory") }
 						}
 					},
 					PortfolioValuePoint: {
@@ -842,11 +808,11 @@
 							value: { type: "integer", example: 1274000 }
 						}
 					},
-					PortfolioGenre: {
+					PortfolioCategory: {
 						type: "object",
 						properties: {
-							genre: { type: "string", example: "ROCK" },
-							label: { type: "string", example: "록" },
+							genre: { type: "string", example: "음반>가요>LP" },
+							label: { type: "string", example: "LP" },
 							count: { type: "integer", example: 8 },
 							ratio: { type: "number", example: 32.0 }
 						}

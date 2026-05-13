@@ -1,6 +1,7 @@
 package com.discpedia.service.spotify;
 
 import com.discpedia.config.SpotifyProperties;
+import com.discpedia.dto.spotify.SpotifyAlbumResponse;
 import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,11 @@ public class SpotifyAlbumService {
 		validateSearchParameters(limit, offset);
 		String resolvedMarket = market == null || market.isBlank() ? properties.getDefaultMarket() : market;
 		return client.searchAlbums(query, resolvedMarket, limit, offset);
+	}
+
+	public SpotifyAlbumResponse getAlbum(String albumId, String market) {
+		String resolvedMarket = market == null || market.isBlank() ? properties.getDefaultMarket() : market;
+		return client.getAlbum(albumId, resolvedMarket);
 	}
 
 	private static void validateSearchParameters(int limit, int offset) {

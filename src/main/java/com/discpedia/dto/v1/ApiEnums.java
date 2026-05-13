@@ -11,12 +11,6 @@ public final class ApiEnums {
 		ETC
 	}
 
-	public enum AlbumStatus {
-		NEW,
-		PRE_ORDER,
-		NORMAL
-	}
-
 	public enum CollectionStatus {
 		OWNED,
 		WISHLIST
@@ -32,21 +26,5 @@ public final class ApiEnums {
 		LATEST,
 		RATING_DESC,
 		RATING_ASC
-	}
-
-	public enum Genre {
-		INDIE_ROCK,
-		K_POP,
-		JAZZ,
-		CLASSIC,
-		CITY_POP,
-		HIPHOP,
-		ROCK
-	}
-
-	public enum AlbumSection {
-		NEW_RELEASES,
-		POPULAR,
-		RECOMMENDED
 	}
 }

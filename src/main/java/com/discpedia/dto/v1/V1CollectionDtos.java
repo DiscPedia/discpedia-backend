@@ -27,10 +27,10 @@ public final class V1CollectionDtos {
 	}
 
 	public record CollectionAlbumResponse(
-			@Schema(example = "201") long albumId,
+			@Schema(example = "111222333") long aladinItemId,
 			@Schema(example = "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡") String title,
 			@Schema(example = "리스트") String artistName,
-			@Schema(example = "2026-03-31") LocalDate releaseDate,
+			@Schema(example = "2026-03-31") String releaseDate,
 			MediaType mediaType,
 			@Schema(example = "https://cdn.example.com/albums/201.jpg") String coverImageUrl) {
 	}
@@ -47,7 +47,7 @@ public final class V1CollectionDtos {
 	}
 
 	public record CreateCollectionRequest(
-			@NotNull @Schema(example = "201") Long albumId,
+			@NotNull @Schema(example = "111222333") Long aladinItemId,
 			@NotNull CollectionStatus status,
 			@NotNull AlbumCondition condition,
 			@NotNull @Min(0) @Schema(example = "45000") Integer purchasePrice,
@@ -73,10 +73,10 @@ public final class V1CollectionDtos {
 	}
 
 	public record CollectionAlbumDetailResponse(
-			@Schema(example = "201") long albumId,
+			@Schema(example = "111222333") long aladinItemId,
 			@Schema(example = "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡") String title,
 			@Schema(example = "리스트") String artistName,
-			@Schema(example = "2026-03-31") LocalDate releaseDate,
+			@Schema(example = "2026-03-31") String releaseDate,
 			MediaType mediaType,
 			@Schema(example = "음반>클래식>협주곡") String categoryPath,
 			@Schema(example = "https://cdn.example.com/albums/201.jpg") String coverImageUrl,

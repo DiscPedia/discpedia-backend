@@ -13,32 +13,29 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
-	@Query("select r from ReviewEntity r join fetch r.user where r.album.id = :albumId")
-	Page<ReviewEntity> findByAlbumIdWithUser(@Param("albumId") Long albumId, Pageable pageable);
+	@Query("select r from ReviewEntity r join fetch r.user where r.spotifyAlbumId = :spotifyAlbumId")
+	Page<ReviewEntity> findBySpotifyAlbumIdWithUser(@Param("spotifyAlbumId") String spotifyAlbumId, Pageable pageable);
 
-	@Query("select r from ReviewEntity r join fetch r.album a join fetch a.artist where r.user.id = :userId")
-	Page<ReviewEntity> findByUserIdWithAlbum(@Param("userId") Long userId, Pageable pageable);
-
-	@Query("select r from ReviewEntity r join fetch r.album a join fetch a.artist where r.id = :reviewId")
-	Optional<ReviewEntity> findByIdWithAlbum(@Param("reviewId") Long reviewId);
+	@Query("select r from ReviewEntity r where r.user.id = :userId")
+	Page<ReviewEntity> findByUserId(@Param("userId") Long userId, Pageable pageable);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select r from ReviewEntity r where r.id = :reviewId")
 	Optional<ReviewEntity> findByIdForUpdate(@Param("reviewId") Long reviewId);
 
-	Optional<ReviewEntity> findByUserIdAndAlbumId(Long userId, Long albumId);
+	Optional<ReviewEntity> findByUserIdAndSpotifyAlbumId(Long userId, String spotifyAlbumId);
 
-	boolean existsByUserIdAndAlbumId(Long userId, Long albumId);
+	boolean existsByUserIdAndSpotifyAlbumId(Long userId, String spotifyAlbumId);
 
 	long countByUserId(Long userId);
 
-	@Query("select avg(r.rating) from ReviewEntity r where r.album.id = :albumId")
-	Double averageRatingByAlbumId(@Param("albumId") Long albumId);
+	@Query("select avg(r.rating) from ReviewEntity r where r.spotifyAlbumId = :spotifyAlbumId")
+	Double averageRatingBySpotifyAlbumId(@Param("spotifyAlbumId") String spotifyAlbumId);
 
-	long countByAlbumId(Long albumId);
+	long countBySpotifyAlbumId(String spotifyAlbumId);
 
-	List<ReviewEntity> findByAlbumId(Long albumId);
+	List<ReviewEntity> findBySpotifyAlbumId(String spotifyAlbumId);
 
-	@Query("select r from ReviewEntity r join fetch r.user join fetch r.album a join fetch a.artist order by r.likeCount desc, r.createdAt desc")
+	@Query("select r from ReviewEntity r join fetch r.user order by r.likeCount desc, r.createdAt desc")
 	List<ReviewEntity> findTrending(Pageable pageable);
 }

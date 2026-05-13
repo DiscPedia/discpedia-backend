@@ -41,7 +41,7 @@ public class V1ReviewController {
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<ReviewResponse>> reviews(
 			@AuthenticationPrincipal Jwt jwt,
-			@PathVariable long albumId,
+			@PathVariable String albumId,
 			@RequestParam(defaultValue = "LATEST") ReviewSort sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
@@ -53,7 +53,7 @@ public class V1ReviewController {
 	@SecurityRequirement(name = "bearerAuth")
 	public ResponseEntity<ApiResponse<ReviewMutationResponse>> createReview(
 			@AuthenticationPrincipal Jwt jwt,
-			@PathVariable long albumId,
+			@PathVariable String albumId,
 			@Valid @RequestBody CreateReviewRequest request) {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)

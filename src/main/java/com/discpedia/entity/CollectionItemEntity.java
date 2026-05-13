@@ -2,6 +2,7 @@ package com.discpedia.entity;
 
 import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
+import com.discpedia.dto.v1.ApiEnums.MediaType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -33,9 +34,33 @@ public class CollectionItemEntity {
 	@JoinColumn(name = "user_id", nullable = false)
 	private UserEntity user;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "album_id", nullable = false)
-	private AlbumEntity album;
+	@Column(name = "aladin_item_id", nullable = false)
+	private Long aladinItemId;
+
+	@Column(name = "album_title", nullable = false, length = 300)
+	private String albumTitle;
+
+	@Column(name = "album_artist_name", nullable = false, length = 300)
+	private String albumArtistName;
+
+	@Column(name = "album_release_date", length = 50)
+	private String albumReleaseDate;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "album_media_type", nullable = false, length = 20)
+	private MediaType albumMediaType;
+
+	@Column(name = "album_category_path", length = 500)
+	private String albumCategoryPath;
+
+	@Column(name = "album_cover_image_url", length = 1000)
+	private String albumCoverImageUrl;
+
+	@Column(name = "album_list_price", nullable = false)
+	private int albumListPrice;
+
+	@Column(name = "album_sale_price", nullable = false)
+	private int albumSalePrice;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
@@ -68,7 +93,15 @@ public class CollectionItemEntity {
 
 	private CollectionItemEntity(
 			UserEntity user,
-			AlbumEntity album,
+			Long aladinItemId,
+			String albumTitle,
+			String albumArtistName,
+			String albumReleaseDate,
+			MediaType albumMediaType,
+			String albumCategoryPath,
+			String albumCoverImageUrl,
+			int albumListPrice,
+			int albumSalePrice,
 			CollectionStatus status,
 			AlbumCondition condition,
 			int purchasePrice,
@@ -76,21 +109,53 @@ public class CollectionItemEntity {
 			String purchasePlace,
 			String memo) {
 		this.user = user;
-		this.album = album;
+		this.aladinItemId = aladinItemId;
+		this.albumTitle = albumTitle;
+		this.albumArtistName = albumArtistName;
+		this.albumReleaseDate = albumReleaseDate;
+		this.albumMediaType = albumMediaType;
+		this.albumCategoryPath = albumCategoryPath;
+		this.albumCoverImageUrl = albumCoverImageUrl;
+		this.albumListPrice = albumListPrice;
+		this.albumSalePrice = albumSalePrice;
 		update(status, condition, purchasePrice, purchaseDate, purchasePlace, memo);
 		this.createdAt = this.updatedAt;
 	}
 
 	public static CollectionItemEntity create(
 			UserEntity user,
-			AlbumEntity album,
+			Long aladinItemId,
+			String albumTitle,
+			String albumArtistName,
+			String albumReleaseDate,
+			MediaType albumMediaType,
+			String albumCategoryPath,
+			String albumCoverImageUrl,
+			int albumListPrice,
+			int albumSalePrice,
 			CollectionStatus status,
 			AlbumCondition condition,
 			int purchasePrice,
 			LocalDate purchaseDate,
 			String purchasePlace,
 			String memo) {
-		return new CollectionItemEntity(user, album, status, condition, purchasePrice, purchaseDate, purchasePlace, memo);
+		return new CollectionItemEntity(
+				user,
+				aladinItemId,
+				albumTitle,
+				albumArtistName,
+				albumReleaseDate,
+				albumMediaType,
+				albumCategoryPath,
+				albumCoverImageUrl,
+				albumListPrice,
+				albumSalePrice,
+				status,
+				condition,
+				purchasePrice,
+				purchaseDate,
+				purchasePlace,
+				memo);
 	}
 
 	public void update(
@@ -103,10 +168,14 @@ public class CollectionItemEntity {
 		this.status = status;
 		this.condition = condition;
 		this.purchasePrice = purchasePrice;
-		this.currentEstimatedPrice = Math.max(purchasePrice, album == null ? purchasePrice : album.getSalePrice());
+		this.currentEstimatedPrice = Math.max(purchasePrice, marketPrice());
 		this.purchaseDate = purchaseDate;
 		this.purchasePlace = purchasePlace;
 		this.memo = memo;
 		this.updatedAt = Instant.now();
+	}
+
+	private int marketPrice() {
+		return albumSalePrice > 0 ? albumSalePrice : albumListPrice;
 	}
 }

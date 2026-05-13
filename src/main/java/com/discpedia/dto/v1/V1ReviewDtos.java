@@ -35,7 +35,7 @@ public final class V1ReviewDtos {
 
 	public record ReviewMutationResponse(
 			@Schema(example = "10") long reviewId,
-			@Schema(example = "201") long albumId,
+			@Schema(example = "4m2880jivSbbyEGAKfITCa") String albumId,
 			@Schema(example = "4.5") double rating,
 			@Schema(example = "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.") String content,
 			@Schema(example = "2026-05-03T12:00:00") LocalDateTime createdAt) {

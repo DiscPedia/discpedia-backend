@@ -1,6 +1,6 @@
 package com.discpedia.service.v1;
 
-import com.discpedia.dto.v1.V1PortfolioDtos.GenreDistributionResponse;
+import com.discpedia.dto.v1.V1PortfolioDtos.CategoryDistributionResponse;
 import com.discpedia.dto.v1.V1PortfolioDtos.PortfolioReportResponse;
 import com.discpedia.dto.v1.V1PortfolioDtos.ValueHistoryResponse;
 import com.discpedia.entity.CollectionItemEntity;
@@ -49,31 +49,34 @@ public class V1PortfolioService {
 				.toList();
 	}
 
-	private static List<GenreDistributionResponse> genreDistribution(List<CollectionItemEntity> items) {
+	private static List<CategoryDistributionResponse> genreDistribution(List<CollectionItemEntity> items) {
 		Map<String, Long> counts = items.stream()
-				.collect(Collectors.groupingBy(item -> item.getAlbum().getGenre().name(), Collectors.counting()));
+				.collect(Collectors.groupingBy(
+						item -> categoryKey(item.getAlbumCategoryPath()),
+						Collectors.counting()));
 		int total = items.size();
 		return counts.entrySet().stream()
 				.sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-				.map(entry -> new GenreDistributionResponse(
+				.map(entry -> new CategoryDistributionResponse(
 						entry.getKey(),
-						genreLabel(entry.getKey()),
+						categoryLabel(entry.getKey()),
 						entry.getValue().intValue(),
 						total == 0 ? 0.0 : round1((double) entry.getValue() / total * 100.0)))
 				.toList();
 	}
 
-	private static String genreLabel(String genre) {
-		return switch (genre) {
-			case "INDIE_ROCK" -> "인디 록";
-			case "K_POP" -> "K-POP";
-			case "JAZZ" -> "재즈";
-			case "CLASSIC" -> "클래식";
-			case "CITY_POP" -> "시티팝";
-			case "HIPHOP" -> "힙합";
-			case "ROCK" -> "록";
-			default -> genre;
-		};
+	private static String categoryKey(String categoryPath) {
+		return categoryPath == null || categoryPath.isBlank() ? "UNKNOWN" : categoryPath;
+	}
+
+	private static String categoryLabel(String categoryPath) {
+		if ("UNKNOWN".equals(categoryPath)) {
+			return "기타";
+		}
+		int separator = categoryPath.lastIndexOf('>');
+		return separator >= 0 && separator < categoryPath.length() - 1
+				? categoryPath.substring(separator + 1)
+				: categoryPath;
 	}
 
 	private static double round1(double value) {

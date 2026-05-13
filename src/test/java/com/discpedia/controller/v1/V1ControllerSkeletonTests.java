@@ -84,7 +84,7 @@ class V1ControllerSkeletonTests {
 	void createCollectionReturnsCreatedResponse() {
 		V1CollectionController controller = new V1CollectionController(collectionService);
 		CreateCollectionRequest request = new CreateCollectionRequest(
-				201L,
+				111222333L,
 				CollectionStatus.OWNED,
 				AlbumCondition.SEALED,
 				45000,

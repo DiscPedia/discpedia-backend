@@ -14,7 +14,7 @@ public final class V1PortfolioDtos {
 			@Schema(example = "15.2") double monthlyChangeRate,
 			@Schema(example = "25") int albumCount,
 			List<ValueHistoryResponse> valueHistory,
-			List<GenreDistributionResponse> genreDistribution) {
+			List<CategoryDistributionResponse> genreDistribution) {
 	}
 
 	public record ValueHistoryResponse(
@@ -23,9 +23,9 @@ public final class V1PortfolioDtos {
 			@Schema(example = "320000") int value) {
 	}
 
-	public record GenreDistributionResponse(
-			@Schema(example = "ROCK") String genre,
-			@Schema(example = "록") String label,
+	public record CategoryDistributionResponse(
+			@Schema(example = "음반>가요>LP") String genre,
+			@Schema(example = "LP") String label,
 			@Schema(example = "8") int count,
 			@Schema(example = "32.0") double ratio) {
 	}

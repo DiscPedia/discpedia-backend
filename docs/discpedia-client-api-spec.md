@@ -75,7 +75,6 @@
 
 ```text
 MediaType: LP, CD, ETC
-AlbumStatus: NEW, PRE_ORDER, NORMAL
 CollectionStatus: OWNED, WISHLIST
 Condition: NEW, SEALED, USED
 ReviewSort: LATEST, RATING_DESC, RATING_ASC
@@ -509,7 +508,7 @@ Response `200`:
 
 ### GET `/albums/{albumId}`
 
-음반 상세 화면을 조회한다.
+Spotify 앨범 상세 화면을 조회한다. `{albumId}`는 DiscPedia 내부 ID가 아니라 Spotify album ID 문자열이다.
 
 Response `200`:
 
@@ -518,25 +517,16 @@ Response `200`:
   "success": true,
   "message": "Album detail retrieved",
   "data": {
-    "albumId": 201,
-    "title": "정규 4집 개화",
-    "artist": {
-      "artistId": 10,
-      "name": "악뮤"
-    },
-    "releaseDate": "2026-04-07",
-    "mediaType": "CD",
-    "genre": "K_POP",
-    "categoryPath": "음반>가요>발라드/R&B",
-    "status": "PRE_ORDER",
-    "coverImageUrl": "https://cdn.example.com/albums/201.jpg",
-    "listPrice": 24900,
-    "salePrice": 20800,
-    "specifications": [
-      "1 CD (스탠다드 블랙 / 컬러 바이닐 랜덤 발송)",
-      "포스터, 가사지, 포토카드 포함 (초회 한정판 기준)",
-      "악뮤 (AKMU) - 정규 4집 개화 - 하드커버 북+CD+가사북"
-    ],
+    "albumId": "album-1",
+    "name": "OK Computer",
+    "albumType": "album",
+    "totalTracks": 12,
+    "releaseDate": "1997-05-28",
+    "releaseDatePrecision": "day",
+    "spotifyUrl": "https://open.spotify.com/album/album-1",
+    "uri": "spotify:album:album-1",
+    "images": [],
+    "artists": [],
     "reviewSummary": {
       "averageRating": 4.5,
       "ratingCount": 3,
@@ -547,15 +537,6 @@ Response `200`:
         "2": 0,
         "1": 0
       }
-    },
-    "marketSummary": {
-      "lowestPrice": 20800,
-      "listingCount": 2
-    },
-    "collectionState": {
-      "inCollection": false,
-      "collectionItemId": null,
-      "inWishlist": false
     }
   },
   "timestamp": "2026-05-03T12:00:00Z"
@@ -566,7 +547,7 @@ Response `200`:
 
 ### GET `/albums/{albumId}/reviews`
 
-음반 상세의 리뷰 목록을 조회한다.
+Spotify 앨범 ID 기준으로 리뷰 목록을 조회한다.
 
 Query parameters:
 
@@ -608,7 +589,7 @@ Response `200`:
 
 ### POST `/albums/{albumId}/reviews`
 
-리뷰를 작성한다.
+Spotify 앨범 ID 기준으로 리뷰를 작성한다. 서버는 Spotify 앨범 상세 조회 성공 여부로 대상 앨범 존재를 검증한다.
 
 Request:
 
@@ -627,7 +608,7 @@ Response `201`:
   "message": "Review created",
   "data": {
     "reviewId": 10,
-    "albumId": 201,
+    "albumId": "album-1",
     "rating": 4.5,
     "content": "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.",
     "createdAt": "2026-05-03T12:00:00"
@@ -723,10 +704,10 @@ Response `200`:
       {
         "reviewId": 1,
         "album": {
-          "albumId": 201,
-          "title": "정규 4집 개화",
-          "artistName": "악뮤",
-          "coverImageUrl": "https://cdn.example.com/albums/201.jpg"
+          "albumId": "album-1",
+          "title": "OK Computer",
+          "artistName": "Radiohead",
+          "coverImageUrl": "https://i.scdn.co/image/cover"
         },
         "rating": 5.0,
         "content": "좋음, 좋음, 좋음!",
@@ -791,7 +772,7 @@ Response `200`:
       {
         "collectionItemId": 1001,
         "album": {
-          "albumId": 201,
+          "aladinItemId": 111222333,
           "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
           "artistName": "리스트",
           "releaseDate": "2026-03-31",
@@ -819,12 +800,13 @@ Response `200`:
 ### POST `/collections`
 
 음반을 내 컬렉션에 등록한다.
+등록 대상은 DiscPedia 내부 앨범 ID가 아니라 알라딘 `ItemLookUp`의 `itemId`를 사용한다.
 
 Request:
 
 ```json
 {
-  "albumId": 201,
+  "aladinItemId": 111222333,
   "status": "OWNED",
   "condition": "SEALED",
   "purchasePrice": 45000,
@@ -860,7 +842,7 @@ Response `200`:
   "data": {
     "collectionItemId": 1001,
     "album": {
-      "albumId": 201,
+      "aladinItemId": 111222333,
       "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
       "artistName": "리스트",
       "releaseDate": "2026-03-31",
@@ -893,6 +875,7 @@ Request:
 
 ```json
 {
+  "aladinItemId": 111222333,
   "status": "OWNED",
   "condition": "USED",
   "purchasePrice": 42000,
@@ -954,14 +937,14 @@ Response `200`:
     ],
     "genreDistribution": [
       {
-        "genre": "ROCK",
-        "label": "록",
+        "genre": "음반>가요>LP",
+        "label": "LP",
         "count": 8,
         "ratio": 32.0
       },
       {
-        "genre": "CLASSIC",
-        "label": "클래식",
+        "genre": "음반>클래식>협주곡",
+        "label": "협주곡",
         "count": 6,
         "ratio": 24.0
       }
@@ -1132,7 +1115,7 @@ Response `200`:
 | 탐색/검색 | `GET /albums` |
 | 음반 상세 | `GET /albums/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
-| 컬렉션 등록 | `GET /albums/{albumId}`, `POST /collections` |
+| 컬렉션 등록 | `GET /new-releases`, `GET /new-releases/{aladinItemId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
@@ -1149,7 +1132,7 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 2. `GET /artists`, `PUT /me/favorite-artists`
 3. `GET /new-releases`
 4. `GET /albums`, `GET /albums/{albumId}`
-5. `GET /collections/summary`, `GET /collections`, `POST /collections`, `GET /collections/{collectionItemId}`
+5. `GET /collections/summary`, `GET /collections`, `GET /new-releases/{aladinItemId}`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
 7. `GET /portfolio/report`
 8. `GET /market/albums`, `GET /market/albums/{aladinItemId}`, `GET /notifications`

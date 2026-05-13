@@ -34,6 +34,18 @@ class SpotifyAlbumServiceTests {
 	}
 
 	@Test
+	void getsAlbumWithDefaultMarketWhenRequestMarketIsMissing() {
+		SpotifyAlbumClient client = Mockito.mock(SpotifyAlbumClient.class);
+		SpotifyProperties properties = new SpotifyProperties();
+		properties.setDefaultMarket("KR");
+		SpotifyAlbumService service = new SpotifyAlbumService(client, properties);
+
+		service.getAlbum("album-1", null);
+
+		verify(client).getAlbum("album-1", "KR");
+	}
+
+	@Test
 	void rejectsInvalidLimitBeforeCallingSpotify() {
 		SpotifyAlbumClient client = Mockito.mock(SpotifyAlbumClient.class);
 		SpotifyAlbumService service = new SpotifyAlbumService(client, new SpotifyProperties());

@@ -15,12 +15,12 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 
 	@Query("""
 			select c
-			from CollectionItemEntity c join fetch c.album a join fetch a.artist
+			from CollectionItemEntity c
 			where c.user.id = :userId
-				and (:mediaType is null or a.mediaType = :mediaType)
+				and (:mediaType is null or c.albumMediaType = :mediaType)
 				and (:status is null or c.status = :status)
-				and (:q is null or lower(a.title) like lower(concat('%', :q, '%'))
-					or lower(a.artist.name) like lower(concat('%', :q, '%')))
+				and (:q is null or lower(c.albumTitle) like lower(concat('%', :q, '%'))
+					or lower(c.albumArtistName) like lower(concat('%', :q, '%')))
 			""")
 	Page<CollectionItemEntity> searchByUser(
 			@Param("userId") Long userId,
@@ -29,16 +29,13 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 			@Param("q") String q,
 			Pageable pageable);
 
-	@Query("select c from CollectionItemEntity c join fetch c.album a join fetch a.artist where c.id = :id and c.user.id = :userId")
+	@Query("select c from CollectionItemEntity c where c.id = :id and c.user.id = :userId")
 	Optional<CollectionItemEntity> findOwnedDetail(@Param("id") Long id, @Param("userId") Long userId);
 
-	Optional<CollectionItemEntity> findByUserIdAndAlbumId(Long userId, Long albumId);
+	Optional<CollectionItemEntity> findByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
-	@Query("select c from CollectionItemEntity c join fetch c.album a join fetch a.artist where a.id = :albumId")
-	List<CollectionItemEntity> findByAlbumIdWithAlbum(@Param("albumId") Long albumId);
-
-	@Query("select c from CollectionItemEntity c join fetch c.album a join fetch a.artist order by c.updatedAt desc")
-	List<CollectionItemEntity> findRecentWithAlbum(Pageable pageable);
+	@Query("select c from CollectionItemEntity c order by c.updatedAt desc")
+	List<CollectionItemEntity> findRecent(Pageable pageable);
 
 	List<CollectionItemEntity> findByUserId(Long userId);
 
