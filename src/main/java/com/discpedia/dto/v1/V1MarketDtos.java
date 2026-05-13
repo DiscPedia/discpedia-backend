@@ -10,13 +10,17 @@ public final class V1MarketDtos {
 	}
 
 	public record MarketAlbumResponse(
-			@Schema(example = "301") long albumId,
-			@Schema(example = "EP 3집 자몽살구클럽") String title,
-			@Schema(example = "한로로") String artistName,
+			@Schema(example = "393132321") Long aladinItemId,
+			@Schema(example = "[수입][LP] Kaori Momoi - Kaori Momoi Live [Gatefold] [2LP]") String title,
+			@Schema(example = "래리 칼튼 (Larry Carlton)") String artistName,
 			MediaType mediaType,
-			@Schema(example = "https://cdn.example.com/albums/301.jpg") String coverImageUrl,
-			@Schema(example = "19000") int lowestPrice,
-			@Schema(example = "6") int listingCount) {
+			@Schema(example = "10000") int usedPrice,
+			@Schema(example = "70900") int originalPrice,
+			@Schema(example = "https://image.aladin.co.kr/product/39313/23/coversum/scm123780796463.jpg") String coverImageUrl,
+			@Schema(example = "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321") String productUrl,
+			@Schema(example = "userUsed") String usedType,
+			@Schema(example = "중고샵>음반>LP>팝") String categoryName,
+			@Schema(example = "알라딘(디폴트)") String publisher) {
 	}
 
 	public record MarketAlbumSummaryResponse(

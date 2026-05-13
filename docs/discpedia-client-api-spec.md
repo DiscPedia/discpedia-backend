@@ -301,13 +301,17 @@ Response `200`:
     ],
     "usedMarketAlbums": [
       {
-        "albumId": 301,
-        "title": "EP 3집 자몽살구클럽",
-        "artistName": "한로로",
-        "mediaType": "CD",
-        "coverImageUrl": "https://cdn.example.com/albums/301.jpg",
-        "lowestPrice": 19000,
-        "listingCount": 6
+        "aladinItemId": 393132321,
+        "title": "[수입][LP] Kaori Momoi - Kaori Momoi Live [Gatefold] [2LP]",
+        "artistName": "",
+        "mediaType": "LP",
+        "usedPrice": 10000,
+        "originalPrice": 70900,
+        "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/scm123780796463.jpg",
+        "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+        "usedType": "userUsed",
+        "categoryName": "중고샵>음반>LP>팝",
+        "publisher": "알라딘(디폴트)"
       }
     ],
     "trendingComments": [
@@ -919,13 +923,12 @@ Response `200`:
 ### GET `/market/albums`
 
 홈 화면의 `중고 거래 음반` 목록 또는 중고 거래 탐색 화면에 사용한다.
+알라딘 `ItemList` API의 `QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music` 조합으로 최신 등록순 중고 음반 상품을 조회한다.
 
 Query parameters:
 
-- `q`: 검색어
-- `mediaType`: `LP`, `CD`, `ETC`
-- `genre`: 장르
-- `page`, `size`, `sort`
+- `page`: 0부터 시작하는 페이지 번호. 알라딘 API의 `start`는 `page + 1`로 변환한다.
+- `size`: 페이지 크기. 1~50 범위로 보정해 알라딘 API의 `MaxResults`로 전달한다.
 
 Response `200`:
 
@@ -936,13 +939,17 @@ Response `200`:
   "data": {
     "items": [
       {
-        "albumId": 301,
-        "title": "EP 3집 자몽살구클럽",
-        "artistName": "한로로",
-        "mediaType": "CD",
-        "coverImageUrl": "https://cdn.example.com/albums/301.jpg",
-        "lowestPrice": 19000,
-        "listingCount": 6
+        "aladinItemId": 393132321,
+        "title": "[수입][LP] Kaori Momoi - Kaori Momoi Live [Gatefold] [2LP]",
+        "artistName": "",
+        "mediaType": "LP",
+        "usedPrice": 10000,
+        "originalPrice": 70900,
+        "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/scm123780796463.jpg",
+        "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+        "usedType": "userUsed",
+        "categoryName": "중고샵>음반>LP>팝",
+        "publisher": "알라딘(디폴트)"
       }
     ],
     "page": 0,
@@ -958,6 +965,7 @@ Response `200`:
 ### GET `/market/albums/{albumId}/summary`
 
 특정 음반의 중고 거래 요약 정보를 조회한다.
+이 API는 내부 앨범 상세 요약과 연결된 기존 계약이며, 최신 중고 상품 목록과는 별도이다.
 
 Response `200`:
 

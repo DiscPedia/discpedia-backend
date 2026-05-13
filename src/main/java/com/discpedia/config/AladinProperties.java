@@ -16,6 +16,8 @@ public class AladinProperties {
 
 	private MusicNewReleases musicNewReleases = new MusicNewReleases();
 
+	private UsedMusic usedMusic = new UsedMusic();
+
 	@Getter
 	@Setter
 	public static class MusicNewReleases {
@@ -25,6 +27,15 @@ public class AladinProperties {
 		private int maxResults = 50;
 
 		private int maxItems = 1000;
+
+		private Duration timeout = Duration.ofSeconds(5);
+	}
+
+	@Getter
+	@Setter
+	public static class UsedMusic {
+
+		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
 
 		private Duration timeout = Duration.ofSeconds(5);
 	}

@@ -367,13 +367,10 @@
 				"/market/albums": {
 					get: {
 						tags: ["Market"],
-						summary: "중고 거래 음반 목록",
+						summary: "알라딘 최신 중고 음반 목록",
 						security: auth,
 						parameters: [
-							{ name: "q", in: "query", schema: { type: "string", example: "한로로" } },
-							{ name: "mediaType", in: "query", schema: ref("MediaType") },
-							{ name: "genre", in: "query", schema: ref("Genre") },
-							...commonPageParams
+							...commonPageParams.filter((param) => param.name !== "sort")
 						],
 						responses: { "200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))) }
 					}
@@ -823,13 +820,17 @@
 					MarketAlbum: {
 						type: "object",
 						properties: {
-							albumId: { type: "integer", example: 301 },
-							title: { type: "string", example: "EP 3집 자몽살구클럽" },
-							artistName: { type: "string", example: "한로로" },
+							aladinItemId: { type: "integer", example: 393132321 },
+							title: { type: "string", example: "[수입][LP] Kaori Momoi - Kaori Momoi Live [Gatefold] [2LP]" },
+							artistName: { type: "string", example: "래리 칼튼 (Larry Carlton)" },
 							mediaType: ref("MediaType"),
-							coverImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/albums/301.jpg" },
-							lowestPrice: { type: "integer", example: 19000 },
-							listingCount: { type: "integer", example: 6 }
+							usedPrice: { type: "integer", example: 10000 },
+							originalPrice: { type: "integer", example: 70900 },
+							coverImageUrl: { type: "string", format: "uri", example: "https://image.aladin.co.kr/product/39313/23/coversum/scm123780796463.jpg" },
+							productUrl: { type: "string", format: "uri", example: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321" },
+							usedType: { type: "string", example: "userUsed" },
+							categoryName: { type: "string", example: "중고샵>음반>LP>팝" },
+							publisher: { type: "string", example: "알라딘(디폴트)" }
 						}
 					},
 					MarketAlbumSummary: {

@@ -48,6 +48,8 @@ aladin:
     max-results: ${ALADIN_MUSIC_NEW_RELEASES_MAX_RESULTS:50}
     max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}
     timeout: ${ALADIN_MUSIC_NEW_RELEASES_TIMEOUT:5s}
+  used-music:
+    timeout: ${ALADIN_USED_MUSIC_TIMEOUT:5s}
 
 spotify:
   client-id: ${SPOTIFY_CLIENT_ID:}

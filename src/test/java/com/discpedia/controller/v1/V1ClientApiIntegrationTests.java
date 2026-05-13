@@ -1,5 +1,6 @@
 package com.discpedia.controller.v1;
 
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.discpedia.dto.aladin.AladinUsedMusicItem;
+import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
 import com.discpedia.dto.v1.ApiEnums.Genre;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
@@ -24,11 +27,14 @@ import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.NotificationRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.aladin.AladinUsedMusicClient;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -55,6 +61,9 @@ class V1ClientApiIntegrationTests {
 
 	@Autowired
 	private NotificationRepository notificationRepository;
+
+	@MockitoBean
+	private AladinUsedMusicClient aladinUsedMusicClient;
 
 	@Test
 	void clientApiDomainEndpointsUsePersistedData() throws Exception {
@@ -94,6 +103,34 @@ class V1ClientApiIntegrationTests {
 				"관심 아티스트 소식",
 				"ALBUM",
 				album.getId()));
+		AladinUsedMusicResponse usedMusicResponse = new AladinUsedMusicResponse(
+				1,
+				1,
+				10,
+				List.of(new AladinUsedMusicItem(
+						"[중고] Team Baby LP",
+						"https://example.com/used",
+						"검정치마",
+						"2026-05-13",
+						"",
+						"U123",
+						"",
+						393132321L,
+						39000,
+						55000,
+						"USED",
+						"",
+						0,
+						"https://example.com/used.jpg",
+						1,
+						"중고샵>음반>LP>가요",
+						"알라딘(디폴트)",
+						0,
+						false,
+						0,
+						null)));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 10)).thenReturn(usedMusicResponse);
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20)).thenReturn(usedMusicResponse);
 
 		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
 				.andExpect(status().isOk())
@@ -146,7 +183,8 @@ class V1ClientApiIntegrationTests {
 
 		mockMvc.perform(get("/api/v1/home").with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.newReleases").isArray());
+				.andExpect(jsonPath("$.data.newReleases").isArray())
+				.andExpect(jsonPath("$.data.usedMarketAlbums[0].aladinItemId").value(393132321L));
 
 		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
 				.andExpect(status().isOk())
@@ -155,6 +193,11 @@ class V1ClientApiIntegrationTests {
 		mockMvc.perform(get("/api/v1/market/albums/{albumId}/summary", album.getId()).with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.albumId").value(album.getId()));
+
+		mockMvc.perform(get("/api/v1/market/albums").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))
+				.andExpect(jsonPath("$.data.items[0].usedPrice").value(39000));
 
 		mockMvc.perform(get("/api/v1/notifications").with(jwtFor(user)))
 				.andExpect(status().isOk())

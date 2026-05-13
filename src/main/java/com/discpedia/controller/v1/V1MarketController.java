@@ -1,7 +1,5 @@
 package com.discpedia.controller.v1;
 
-import com.discpedia.dto.v1.ApiEnums.Genre;
-import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
@@ -29,15 +27,11 @@ public class V1MarketController {
 	@Operation(summary = "중고 거래 음반 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<MarketAlbumResponse>> marketAlbums(
-			@RequestParam(required = false) String q,
-			@RequestParam(required = false) MediaType mediaType,
-			@RequestParam(required = false) Genre genre,
 			@RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "20") int size,
-			@RequestParam(required = false) String sort) {
+			@RequestParam(defaultValue = "20") int size) {
 		return ApiResponse.ok(
 				"Market albums retrieved",
-				marketService.marketAlbums(q, mediaType, genre, page, size, sort));
+				marketService.marketAlbums(page, size));
 	}
 
 	@GetMapping("/{albumId}/summary")

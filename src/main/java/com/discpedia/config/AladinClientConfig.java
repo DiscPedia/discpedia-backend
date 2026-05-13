@@ -12,7 +12,15 @@ public class AladinClientConfig {
 
 	@Bean
 	RestClient aladinRestClient(AladinProperties properties) {
-		Duration timeout = properties.getMusicNewReleases().getTimeout();
+		return restClient(properties.getMusicNewReleases().getTimeout());
+	}
+
+	@Bean
+	RestClient aladinUsedMusicRestClient(AladinProperties properties) {
+		return restClient(properties.getUsedMusic().getTimeout());
+	}
+
+	private static RestClient restClient(Duration timeout) {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
 		requestFactory.setConnectTimeout(timeout);
 		requestFactory.setReadTimeout(timeout);

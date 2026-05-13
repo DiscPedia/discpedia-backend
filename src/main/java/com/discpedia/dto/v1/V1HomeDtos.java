@@ -2,6 +2,7 @@ package com.discpedia.dto.v1;
 
 import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,7 +16,7 @@ public final class V1HomeDtos {
 	public record HomeFeedResponse(
 			HomeHeadlineResponse headline,
 			List<HomeAlbumResponse> newReleases,
-			List<HomeMarketAlbumResponse> usedMarketAlbums,
+			List<MarketAlbumResponse> usedMarketAlbums,
 			List<HomeTrendingCommentResponse> trendingComments,
 			List<HomeFavoriteArtistNewsResponse> favoriteArtistNews) {
 	}
@@ -35,16 +36,6 @@ public final class V1HomeDtos {
 			MediaType mediaType,
 			AlbumStatus status,
 			@Schema(example = "https://cdn.example.com/albums/201.jpg") String coverImageUrl) {
-	}
-
-	public record HomeMarketAlbumResponse(
-			@Schema(example = "301") long albumId,
-			@Schema(example = "EP 3집 자몽살구클럽") String title,
-			@Schema(example = "한로로") String artistName,
-			MediaType mediaType,
-			@Schema(example = "https://cdn.example.com/albums/301.jpg") String coverImageUrl,
-			@Schema(example = "19000") int lowestPrice,
-			@Schema(example = "6") int listingCount) {
 	}
 
 	public record HomeTrendingCommentResponse(

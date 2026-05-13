@@ -39,6 +39,8 @@ aladin:
   ttb-key: test-ttb-key
   music-new-releases:
     cron: "0 0 3 * * *"
+  used-music:
+    timeout: 5s
 
 spotify:
   client-id: test-spotify-client-id
