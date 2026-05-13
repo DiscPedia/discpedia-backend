@@ -54,4 +54,53 @@ class AladinUsedMusicResponseTests {
 		assertThat(response.items().get(0).subInfo().get("newBookList").get(0).get("itemId").asLong())
 				.isEqualTo(393132320L);
 	}
+
+	@Test
+	void readsUsedMusicDetailResponseWithUsedList() throws JacksonException {
+		String json = """
+				{
+					"item": [
+						{
+							"title": "[중고] Team Baby LP",
+							"link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+							"author": "검정치마",
+							"pubDate": "2017-05-30",
+							"description": "상세 설명",
+							"isbn": "U123",
+							"isbn13": "",
+							"itemId": 393132321,
+							"priceSales": 39000,
+							"priceStandard": 55000,
+							"mallType": "USED",
+							"stockStatus": "",
+							"mileage": 0,
+							"cover": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
+							"categoryName": "중고샵>음반>LP>가요",
+							"publisher": "알라딘(디폴트)",
+							"salesPoint": 31,
+							"adult": false,
+							"customerReviewRank": 0,
+							"subInfo": {
+								"usedType": "userUsed",
+								"usedList": {
+									"userUsed": {
+										"itemCount": 1,
+										"minPrice": 39000,
+										"link": "https://www.aladin.co.kr/shop/UsedShop/wuseditemall.aspx?ItemId=393132321"
+									}
+								}
+							}
+						}
+					]
+				}
+				""";
+
+		AladinUsedMusicResponse response = new ObjectMapper().readValue(json, AladinUsedMusicResponse.class);
+
+		assertThat(response.items()).hasSize(1);
+		assertThat(response.items().get(0).description()).isEqualTo("상세 설명");
+		assertThat(response.items().get(0).usedType()).isEqualTo("userUsed");
+		assertThat(response.items().get(0).subInfo().get("usedList").get("userUsed").get("minPrice").asInt())
+				.isEqualTo(39000);
+	}
 }

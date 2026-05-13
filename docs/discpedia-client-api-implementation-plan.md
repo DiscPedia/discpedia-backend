@@ -59,7 +59,7 @@
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
 | Portfolio | `GET /portfolio/report` | 완료 | 컬렉션 기반 총 가치, 월별 가치, 장르 분포 산출 구현 | 실제 월별 시계열 저장은 별도 작업 |
 | Market | `GET /market/albums` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현 | 내부 앨범 매칭은 별도 작업 |
-| Market | `GET /market/albums/{albumId}/summary` | 완료 | 앨범별 최저가, listing count, 평균 추정가 구현 | 내부 앨범 상세 요약 계약으로 유지 |
+| Market | `GET /market/albums/{aladinItemId}` | 완료 | 알라딘 `ItemLookUp` API의 `OptResult=usedList` 기반 중고 음반 상세 조회 구현 | 내부 앨범 매칭은 별도 작업 |
 | Notifications | `GET /notifications` | 완료 | `NotificationEntity`와 unreadOnly 목록 조회 구현 | 알림 생성 트리거 자동화는 별도 작업 |
 | Notifications | `PATCH /notifications/{notificationId}/read` | 완료 | 소유자 검증 기반 읽음 처리 API 구현 | 전체 읽음 처리 API는 별도 작업 |
 
@@ -151,7 +151,7 @@
 - 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
 - 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
 - Album의 canonical 데이터 소스는 내부 `albums` 테이블로 확정했다. Aladin/Spotify는 기존 수집/검색 기반으로 유지하고, 운영 import 매핑 자동화는 별도 작업으로 분리한다.
-- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용하고, 내부 앨범 매칭은 별도 작업으로 분리한다.
+- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세는 알라딘 `ItemLookUp` API의 `OptResult=usedList`로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용하고, 내부 앨범 매칭은 별도 작업으로 분리한다.
 - 알림 API는 수동/서비스 생성 가능한 `notifications` 테이블 기반으로 먼저 구현한다. 관심 아티스트 신보 import와 알림 자동 생성 트리거는 별도 작업으로 분리한다.
 
 ## 검증 전략
@@ -174,3 +174,4 @@
 | 2026-05-07 | OAuth-only 인증 계약 반영 | 자체 signup/login API와 공개 경로를 제거하고, OAuth authorize/login 기반 자동 가입 계약으로 문서 갱신 | `./gradlew test` 통과 |
 | 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |
 | 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/market/albums`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
+| 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/market/albums/{albumId}/summary` 제거, `/api/v1/market/albums/{aladinItemId}` 추가 | `./gradlew test` 통과 |

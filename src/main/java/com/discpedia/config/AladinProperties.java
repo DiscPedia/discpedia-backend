@@ -37,6 +37,8 @@ public class AladinProperties {
 
 		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
 
+		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
+
 		private Duration timeout = Duration.ofSeconds(5);
 	}
 }

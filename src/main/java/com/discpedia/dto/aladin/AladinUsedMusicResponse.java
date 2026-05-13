@@ -5,9 +5,9 @@ import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AladinUsedMusicResponse(
-		int totalResults,
-		int startIndex,
-		int itemsPerPage,
+		Integer totalResults,
+		Integer startIndex,
+		Integer itemsPerPage,
 		List<AladinUsedMusicItem> item) {
 
 	public List<AladinUsedMusicItem> items() {

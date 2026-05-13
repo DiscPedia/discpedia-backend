@@ -53,4 +53,37 @@ class RestClientAladinUsedMusicClientTests {
 		assertThat(response.items().get(0).itemId()).isEqualTo(1L);
 		server.verify();
 	}
+
+	@Test
+	void fetchesUsedMusicDetailWithLookupApiParameters() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		AladinProperties properties = new AladinProperties();
+		properties.setTtbKey("test-ttb-key");
+		properties.getUsedMusic().setLookupEndpoint("http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx");
+		RestClientAladinUsedMusicClient client = new RestClientAladinUsedMusicClient(builder.build(), properties);
+
+		server.expect(requestTo("http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=test-ttb-key&ItemId=393132321&ItemIdType=ItemId&OptResult=usedList&output=JS&Version=20131101"))
+				.andExpect(method(HttpMethod.GET))
+				.andExpect(queryParam("ItemId", "393132321"))
+				.andExpect(queryParam("ItemIdType", "ItemId"))
+				.andExpect(queryParam("OptResult", "usedList"))
+				.andRespond(withSuccess("""
+						{
+							"item": [
+								{
+									"title": "[중고] Album",
+									"itemId": 393132321,
+									"mallType": "USED"
+								}
+							]
+						}
+						""", MediaType.APPLICATION_JSON));
+
+		AladinUsedMusicResponse response = client.fetchUsedMusicDetail(393132321L);
+
+		assertThat(response.items()).hasSize(1);
+		assertThat(response.items().get(0).itemId()).isEqualTo(393132321L);
+		server.verify();
+	}
 }

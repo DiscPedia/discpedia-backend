@@ -49,6 +49,7 @@ aladin:
     max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}
     timeout: ${ALADIN_MUSIC_NEW_RELEASES_TIMEOUT:5s}
   used-music:
+    lookup-endpoint: ${ALADIN_USED_MUSIC_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
     timeout: ${ALADIN_USED_MUSIC_TIMEOUT:5s}
 
 spotify:

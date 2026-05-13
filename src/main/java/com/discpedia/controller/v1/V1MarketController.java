@@ -2,8 +2,8 @@ package com.discpedia.controller.v1;
 
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.PageResponse;
+import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumDetailResponse;
 import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
-import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumSummaryResponse;
 import com.discpedia.service.v1.V1MarketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -34,10 +34,10 @@ public class V1MarketController {
 				marketService.marketAlbums(page, size));
 	}
 
-	@GetMapping("/{albumId}/summary")
-	@Operation(summary = "중고 거래 요약")
+	@GetMapping("/{aladinItemId}")
+	@Operation(summary = "알라딘 중고 음반 상세")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<MarketAlbumSummaryResponse> marketSummary(@PathVariable long albumId) {
-		return ApiResponse.ok("Market summary retrieved", marketService.summary(albumId));
+	public ApiResponse<MarketAlbumDetailResponse> marketAlbum(@PathVariable long aladinItemId) {
+		return ApiResponse.ok("Market album detail retrieved", marketService.marketAlbum(aladinItemId));
 	}
 }

@@ -111,6 +111,7 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Portfolio | GET | `/portfolio/report` | 포트폴리오 리포트 | Y |
 | Market | GET | `/market/albums` | 중고 거래 음반 목록 | Y |
+| Market | GET | `/market/albums/{aladinItemId}` | 중고 거래 음반 상세 | Y |
 | Notifications | GET | `/notifications` | 알림 목록 | Y |
 | Notifications | PATCH | `/notifications/{notificationId}/read` | 알림 읽음 처리 | Y |
 
@@ -924,6 +925,7 @@ Response `200`:
 
 홈 화면의 `중고 거래 음반` 목록 또는 중고 거래 탐색 화면에 사용한다.
 알라딘 `ItemList` API의 `QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music` 조합으로 최신 등록순 중고 음반 상품을 조회한다.
+상세 조회는 목록 응답의 `aladinItemId`를 사용한다.
 
 Query parameters:
 
@@ -962,23 +964,49 @@ Response `200`:
 }
 ```
 
-### GET `/market/albums/{albumId}/summary`
+### GET `/market/albums/{aladinItemId}`
 
-특정 음반의 중고 거래 요약 정보를 조회한다.
-이 API는 내부 앨범 상세 요약과 연결된 기존 계약이며, 최신 중고 상품 목록과는 별도이다.
+알라딘 중고 음반 상품 상세 정보를 조회한다.
+목록 응답의 `aladinItemId`를 path parameter로 전달한다.
 
 Response `200`:
 
 ```json
 {
   "success": true,
-  "message": "Market summary retrieved",
+  "message": "Market album detail retrieved",
   "data": {
-    "albumId": 301,
-    "lowestPrice": 19000,
-    "listingCount": 6,
-    "recentAveragePrice": 23000,
-    "updatedAt": "2026-05-03T12:00:00"
+    "aladinItemId": 393132321,
+    "title": "Team Baby LP",
+    "artistName": "검정치마",
+    "mediaType": "LP",
+    "usedPrice": 39000,
+    "originalPrice": 55000,
+    "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
+    "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+    "usedType": "userUsed",
+    "categoryName": "중고샵>음반>LP>가요",
+    "publisher": "알라딘(디폴트)",
+    "description": "상세 설명",
+    "pubDate": "2017-05-30",
+    "isbn": "U123",
+    "isbn13": "",
+    "mallType": "USED",
+    "stockStatus": "",
+    "mileage": 0,
+    "salesPoint": 31,
+    "adult": false,
+    "customerReviewRank": 0,
+    "subInfo": {
+      "usedType": "userUsed",
+      "usedList": {
+        "userUsed": {
+          "itemCount": 1,
+          "minPrice": 39000,
+          "link": "https://www.aladin.co.kr/shop/UsedShop/wuseditemall.aspx?ItemId=393132321"
+        }
+      }
+    }
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
@@ -1057,6 +1085,7 @@ Response `200`:
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
 | 포트폴리오 변동 내역 | `GET /portfolio/report` |
+| 중고 거래 음반 상세 | `GET /market/albums/{aladinItemId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
 | 알림 | `GET /notifications`, `PATCH /notifications/{notificationId}/read` |
 
@@ -1071,4 +1100,4 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 5. `GET /collections/summary`, `GET /collections`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
 7. `GET /portfolio/report`
-8. `GET /market/albums`, `GET /notifications`
+8. `GET /market/albums`, `GET /market/albums/{aladinItemId}`, `GET /notifications`

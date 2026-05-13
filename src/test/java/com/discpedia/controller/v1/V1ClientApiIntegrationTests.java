@@ -36,6 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -128,9 +129,19 @@ class V1ClientApiIntegrationTests {
 						0,
 						false,
 						0,
-						null)));
+						new ObjectMapper().readTree("""
+								{
+								  "usedType": "userUsed",
+								  "usedList": {
+								    "userUsed": {
+								      "minPrice": 39000
+								    }
+								  }
+								}
+								"""))));
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 10)).thenReturn(usedMusicResponse);
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20)).thenReturn(usedMusicResponse);
+		when(aladinUsedMusicClient.fetchUsedMusicDetail(393132321L)).thenReturn(usedMusicResponse);
 
 		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
 				.andExpect(status().isOk())
@@ -190,14 +201,17 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.albumCount").value(1));
 
-		mockMvc.perform(get("/api/v1/market/albums/{albumId}/summary", album.getId()).with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.albumId").value(album.getId()));
-
 		mockMvc.perform(get("/api/v1/market/albums").with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))
 				.andExpect(jsonPath("$.data.items[0].usedPrice").value(39000));
+
+		mockMvc.perform(get("/api/v1/market/albums/{aladinItemId}", 393132321L).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Market album detail retrieved"))
+				.andExpect(jsonPath("$.data.aladinItemId").value(393132321L))
+				.andExpect(jsonPath("$.data.usedPrice").value(39000))
+				.andExpect(jsonPath("$.data.subInfo.usedType").value("userUsed"));
 
 		mockMvc.perform(get("/api/v1/notifications").with(jwtFor(user)))
 				.andExpect(status().isOk())

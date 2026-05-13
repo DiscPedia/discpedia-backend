@@ -375,13 +375,13 @@
 						responses: { "200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))) }
 					}
 				},
-				"/market/albums/{albumId}/summary": {
+				"/market/albums/{aladinItemId}": {
 					get: {
 						tags: ["Market"],
-						summary: "중고 거래 요약",
+						summary: "알라딘 중고 음반 상세",
 						security: auth,
-						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 301 } }],
-						responses: { "200": ok("Market summary retrieved", ref("MarketAlbumSummary")) }
+						parameters: [{ name: "aladinItemId", in: "path", required: true, schema: { type: "integer", example: 393132321 } }],
+						responses: { "200": ok("Market album detail retrieved", ref("MarketAlbumDetail")) }
 					}
 				},
 				"/notifications": {
@@ -833,14 +833,31 @@
 							publisher: { type: "string", example: "알라딘(디폴트)" }
 						}
 					},
-					MarketAlbumSummary: {
+					MarketAlbumDetail: {
 						type: "object",
 						properties: {
-							albumId: { type: "integer", example: 301 },
-							lowestPrice: { type: "integer", example: 19000 },
-							listingCount: { type: "integer", example: 6 },
-							recentAveragePrice: { type: "integer", example: 23000 },
-							updatedAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" }
+							aladinItemId: { type: "integer", example: 393132321 },
+							title: { type: "string", example: "Team Baby LP" },
+							artistName: { type: "string", example: "검정치마" },
+							mediaType: ref("MediaType"),
+							usedPrice: { type: "integer", example: 39000 },
+							originalPrice: { type: "integer", example: 55000 },
+							coverImageUrl: { type: "string", format: "uri", example: "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg" },
+							productUrl: { type: "string", format: "uri", example: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321" },
+							usedType: { type: "string", example: "userUsed" },
+							categoryName: { type: "string", example: "중고샵>음반>LP>가요" },
+							publisher: { type: "string", example: "알라딘(디폴트)" },
+							description: { type: "string", example: "상세 설명" },
+							pubDate: { type: "string", example: "2017-05-30" },
+							isbn: { type: "string", example: "U123" },
+							isbn13: { type: "string", example: "" },
+							mallType: { type: "string", example: "USED" },
+							stockStatus: { type: "string", example: "" },
+							mileage: { type: "integer", example: 0 },
+							salesPoint: { type: "integer", example: 31 },
+							adult: { type: "boolean", example: false },
+							customerReviewRank: { type: "integer", example: 0 },
+							subInfo: { type: "object", additionalProperties: true }
 						}
 					},
 					TrendingComment: {

@@ -40,6 +40,7 @@ aladin:
   music-new-releases:
     cron: "0 0 3 * * *"
   used-music:
+    lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
     timeout: 5s
 
 spotify:

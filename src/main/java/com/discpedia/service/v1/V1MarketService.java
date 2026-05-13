@@ -4,32 +4,20 @@ import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.PageResponse;
+import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumDetailResponse;
 import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
-import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumSummaryResponse;
-import com.discpedia.entity.AlbumEntity;
-import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.exception.V1ApiException;
-import com.discpedia.repository.AlbumRepository;
-import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Service
 public class V1MarketService {
 
-	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-
-	private final AlbumRepository albumRepository;
-	private final CollectionItemRepository collectionItemRepository;
 	private final AladinUsedMusicClient aladinUsedMusicClient;
 
 	public PageResponse<MarketAlbumResponse> marketAlbums(int page, int size) {
@@ -37,7 +25,7 @@ public class V1MarketService {
 		int safeSize = Math.min(Math.max(size, 1), 50);
 		AladinUsedMusicResponse response = aladinUsedMusicClient.fetchLatestUsedMusic(safePage + 1, safeSize);
 		List<MarketAlbumResponse> items = latestUsedMarketAlbums(response);
-		long totalItems = response == null ? 0 : response.totalResults();
+		long totalItems = response == null || response.totalResults() == null ? 0 : response.totalResults();
 		int totalPages = totalItems == 0 ? 0 : (int) Math.ceil((double) totalItems / safeSize);
 		return new PageResponse<>(
 				items,
@@ -53,24 +41,15 @@ public class V1MarketService {
 		return latestUsedMarketAlbums(aladinUsedMusicClient.fetchLatestUsedMusic(1, safeLimit));
 	}
 
-	@Transactional(readOnly = true)
-	public MarketAlbumSummaryResponse summary(Long albumId) {
-		AlbumEntity album = albumRepository.findByIdWithArtist(albumId)
-				.orElseThrow(() -> new V1ApiException(HttpStatus.NOT_FOUND, "ALBUM_NOT_FOUND", "Album not found"));
-		var items = marketItems(albumId);
-		int lowest = items.stream()
-				.mapToInt(CollectionItemEntity::getCurrentEstimatedPrice)
-				.min()
-				.orElse(album.getSalePrice());
-		int average = items.isEmpty()
-				? album.getSalePrice()
-				: (int) Math.round(items.stream().mapToInt(CollectionItemEntity::getCurrentEstimatedPrice).average().orElse(0));
-		LocalDateTime updatedAt = items.stream()
-				.map(CollectionItemEntity::getUpdatedAt)
-				.max(Comparator.naturalOrder())
-				.map(instant -> LocalDateTime.ofInstant(instant, SEOUL))
-				.orElse(LocalDateTime.now(SEOUL));
-		return new MarketAlbumSummaryResponse(albumId, lowest, items.size(), average, updatedAt);
+	public MarketAlbumDetailResponse marketAlbum(long aladinItemId) {
+		AladinUsedMusicResponse response = aladinUsedMusicClient.fetchUsedMusicDetail(aladinItemId);
+		AladinUsedMusicItem item = response == null || response.items().isEmpty()
+				? null
+				: response.items().get(0);
+		if (item == null) {
+			throw new V1ApiException(HttpStatus.NOT_FOUND, "MARKET_ALBUM_NOT_FOUND", "Market album not found");
+		}
+		return toMarketAlbumDetail(item);
 	}
 
 	private static List<MarketAlbumResponse> latestUsedMarketAlbums(AladinUsedMusicResponse response) {
@@ -94,8 +73,30 @@ public class V1MarketService {
 				item.publisher());
 	}
 
-	private java.util.List<CollectionItemEntity> marketItems(Long albumId) {
-		return collectionItemRepository.findByAlbumIdWithAlbum(albumId);
+	private static MarketAlbumDetailResponse toMarketAlbumDetail(AladinUsedMusicItem item) {
+		return new MarketAlbumDetailResponse(
+				item.itemId(),
+				normalizeTitle(item.title()),
+				nullToEmpty(item.author()),
+				mediaType(item),
+				nullToZero(item.priceSales()),
+				nullToZero(item.priceStandard()),
+				item.cover(),
+				item.link(),
+				item.usedType(),
+				item.categoryName(),
+				item.publisher(),
+				item.description(),
+				item.pubDate(),
+				item.isbn(),
+				item.isbn13(),
+				item.mallType(),
+				item.stockStatus(),
+				nullToZero(item.mileage()),
+				nullToZero(item.salesPoint()),
+				item.adult(),
+				nullToZero(item.customerReviewRank()),
+				item.subInfo());
 	}
 
 	private static String normalizeTitle(String title) {
