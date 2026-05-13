@@ -1,40 +1,38 @@
 package com.discpedia.controller.v1;
 
-import com.discpedia.dto.v1.ApiResponse;
-import com.discpedia.dto.v1.PageResponse;
-import com.discpedia.dto.v1.V1ArtistDtos.ArtistSearchItemResponse;
-import com.discpedia.service.v1.V1ArtistService;
+import com.discpedia.dto.spotify.SpotifyArtistSearchResponse;
+import com.discpedia.service.spotify.SpotifyArtistService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Validated
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/artists")
 @Tag(name = "V1 Artists", description = "클라이언트 아티스트 API 명세")
 public class V1ArtistController {
 
-	private final V1ArtistService artistService;
+	private final SpotifyArtistService spotifyArtistService;
 
 	@GetMapping
-	@Operation(summary = "아티스트 검색/목록")
+	@Operation(summary = "Spotify 아티스트 검색", description = "Spotify 카탈로그에서 아티스트를 검색합니다.")
 	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<PageResponse<ArtistSearchItemResponse>> artists(
-			@AuthenticationPrincipal Jwt jwt,
-			@RequestParam(required = false) String q,
-			@RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "30") int size) {
-		return ApiResponse.ok("Artists retrieved", artistService.search(userId(jwt), q, page, size));
-	}
-
-	private static Long userId(Jwt jwt) {
-		return Long.valueOf(jwt.getSubject());
+	public SpotifyArtistSearchResponse artists(
+			@RequestParam @NotBlank String q,
+			@RequestParam(required = false) @Pattern(regexp = "^[A-Z]{2}$") String market,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+			@RequestParam(defaultValue = "0") @Min(0) @Max(1000) int offset) {
+		return spotifyArtistService.searchArtists(q, market, limit, offset);
 	}
 }

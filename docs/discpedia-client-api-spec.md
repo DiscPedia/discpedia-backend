@@ -370,44 +370,37 @@ Response `404`:
 
 ### GET `/artists`
 
-온보딩/관심 아티스트 관리 화면에서 아티스트를 검색한다.
+Spotify 카탈로그에서 아티스트를 검색한다. 검색 결과는 DiscPedia DB에 저장하지 않는다.
 
 Query parameters:
 
-- `q`: 검색어
-- `page`: 기본 `0`
-- `size`: 기본 `30`
+- `q`: 검색어, 필수
+- `market`: 선택, ISO 3166-1 alpha-2 국가 코드. 예: `KR`, `US`
+- `limit`: 선택, 기본 `20`, 범위 `1..50`
+- `offset`: 선택, 기본 `0`, 범위 `0..1000`
 
 Response `200`:
 
 ```json
 {
-  "success": true,
-  "message": "Artists retrieved",
-  "data": {
-    "items": [
-      {
-        "artistId": 1,
-        "name": "잔나비",
-        "displayName": "잔나비",
-        "initial": "Z",
-        "selected": true
-      },
-      {
-        "artistId": 2,
-        "name": "백예린",
-        "displayName": "백예린",
-        "initial": "B",
-        "selected": false
-      }
-    ],
-    "page": 0,
-    "size": 30,
-    "totalItems": 12,
-    "totalPages": 1,
-    "hasNext": false
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
+  "limit": 20,
+  "offset": 0,
+  "total": 1,
+  "next": null,
+  "previous": null,
+  "items": [
+    {
+      "id": "artist-1",
+      "name": "IU",
+      "spotifyUrl": "https://open.spotify.com/artist/artist-1",
+      "href": "https://api.spotify.com/v1/artists/artist-1",
+      "uri": "spotify:artist:artist-1",
+      "images": [],
+      "genres": ["k-pop"],
+      "popularity": 85,
+      "followersTotal": 1234567
+    }
+  ]
 }
 ```
 

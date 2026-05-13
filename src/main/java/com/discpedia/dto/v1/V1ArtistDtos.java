@@ -9,14 +9,6 @@ public final class V1ArtistDtos {
 	private V1ArtistDtos() {
 	}
 
-	public record ArtistSearchItemResponse(
-			@Schema(example = "1") long artistId,
-			@Schema(example = "잔나비") String name,
-			@Schema(example = "잔나비") String displayName,
-			@Schema(example = "Z") String initial,
-			@Schema(example = "true") boolean selected) {
-	}
-
 	public record FavoriteArtistResponse(
 			@Schema(example = "1") long artistId,
 			@Schema(example = "잔나비") String name,

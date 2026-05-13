@@ -16,10 +16,12 @@ import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
 import com.discpedia.dto.auth.AccessToken;
 import com.discpedia.dto.auth.AuthTokenResponse;
 import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
+import com.discpedia.dto.spotify.SpotifyArtistSearchResponse;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinMusicReleaseImportService;
 import com.discpedia.service.spotify.SpotifyAlbumService;
+import com.discpedia.service.spotify.SpotifyArtistService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +46,9 @@ class SecurityConfigTests {
 
 	@MockitoBean
 	private SpotifyAlbumService albumService;
+
+	@MockitoBean
+	private SpotifyArtistService artistService;
 
 	@Autowired
 	private UserRepository userRepository;
@@ -275,6 +280,19 @@ class SecurityConfigTests {
 						.with(jwt().jwt(jwt -> jwt.subject("1"))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.limit").value(5))
+				.andExpect(jsonPath("$.items").isArray());
+	}
+
+	@Test
+	void artistsAllowsAuthenticatedUser() throws Exception {
+		when(artistService.searchArtists("iu", null, 20, 0))
+				.thenReturn(new SpotifyArtistSearchResponse(20, 0, 0, null, null, List.of()));
+
+		mockMvc.perform(get("/api/v1/artists")
+						.param("q", "iu")
+						.with(jwt().jwt(jwt -> jwt.subject("1"))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
 				.andExpect(jsonPath("$.items").isArray());
 	}
 

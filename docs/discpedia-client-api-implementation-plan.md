@@ -41,7 +41,7 @@
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
 | User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
 | New Releases | `GET /new-releases`, `GET /new-releases/{aladinItemId}` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세는 알라딘 `ItemLookUp` 실시간 조회 | 내부 앨범 매칭은 별도 작업 |
-| Artists | `GET /artists` | 완료 | `ArtistEntity`, `ArtistRepository`, `V1ArtistService` 검색/페이지네이션 구현 | 운영 seed/import 정책은 별도 작업 |
+| Artists | `GET /artists` | 완료 | Spotify Search API 기반 아티스트 검색 구현, 검색 결과는 DB에 저장하지 않음 | Spotify artist ID 기반 관심 아티스트 저장은 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
 | Albums | `GET /albums` | 완료 | Spotify Search API 기반 앨범 검색 구현, 검색 결과는 DB에 저장하지 않음 | 내부 카탈로그 import/migration은 현재 범위 제외 |
@@ -99,7 +99,7 @@
 | --- | --- | --- | --- |
 | 완료 | Artist 엔티티와 migration 추가 | `entity/ArtistEntity.java`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate |
 | 완료 | User-FavoriteArtist 관계 모델 추가 | `entity/UserFavoriteArtistEntity.java` | `V1ClientApiIntegrationTests`, JPA validate |
-| 완료 | `GET /api/v1/artists` 검색/페이지네이션 구현 | `V1ArtistController`, `V1ArtistService` | `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/artists` Spotify 아티스트 검색 구현 | `V1ArtistController`, `SpotifyArtistService` | `V1ArtistControllerTests`, `RestClientSpotifyArtistClientTests`, `V1ClientApiIntegrationTests` |
 | 완료 | `GET/PUT /api/v1/me/favorite-artists` 구현 | `V1UserController`, `V1ArtistService` | `V1ClientApiIntegrationTests` |
 
 ### Phase 3: 음반 카탈로그
@@ -152,6 +152,7 @@
 
 - 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
 - 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
+- 아티스트 검색은 Spotify Search API 결과를 실시간 반환하고 DB에 저장하지 않는다. 기존 관심 아티스트 API는 내부 artist ID 기반으로 유지하며, Spotify artist ID 기반 저장은 별도 작업으로 분리한다.
 - Album의 canonical 데이터 소스는 내부 `albums` 테이블로 확정했다. Aladin/Spotify는 기존 수집/검색 기반으로 유지하고, 운영 import 매핑 자동화는 별도 작업으로 분리한다.
 - 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세는 알라딘 `ItemLookUp` API의 `OptResult=usedList`로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용하고, 내부 앨범 매칭은 별도 작업으로 분리한다.
 - 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세는 목록의 `aladinItemId`로 알라딘 `ItemLookUp` API를 실시간 조회한다.
@@ -173,6 +174,7 @@
 | 2026-05-03 | `/api/v1` Swagger 전달용 컨트롤러/DTO 껍데기 추가 | 서비스/엔티티 없이 샘플 `ApiResponse<T>`를 반환하는 `V1*Controller`와 DTO 추가 | `./gradlew test` 통과 |
 | 2026-05-04 | Phase 0 API 기반 정렬 착수 및 완료 | `/api/v1` 공개/보호 경로 정책, v1 오류 envelope, JWT Bearer 인증 명세 보정 완료 | `./gradlew test` 통과 |
 | 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET/PATCH /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |
+| 2026-05-13 | `/api/v1/artists`를 Spotify Search API 기반 응답으로 전환 | 내부 DB 검색/페이지 응답 대신 Spotify artist 검색 결과를 저장 없이 반환하도록 변경 | `./gradlew test` 통과 |
 | 2026-05-07 | Phase 2-6 클라이언트 API 구현 완료 | Artist, FavoriteArtist, Album, CollectionItem, Review, Home, Portfolio, Market, Notification JPA 모델과 `/api/v1` 엔드포인트 구현. 샘플 컨트롤러 응답을 실제 서비스/엔티티 기반 응답으로 교체 | `./gradlew test` 통과 |
 | 2026-05-07 | OAuth-only 인증 계약 반영 | 자체 signup/login API와 공개 경로를 제거하고, OAuth authorize/login 기반 자동 가입 계약으로 문서 갱신 | `./gradlew test` 통과 |
 | 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |

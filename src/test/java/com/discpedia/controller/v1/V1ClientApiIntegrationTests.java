@@ -14,6 +14,9 @@ import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
+import com.discpedia.dto.spotify.SpotifyArtistDetailResponse;
+import com.discpedia.dto.spotify.SpotifyArtistSearchResponse;
+import com.discpedia.dto.spotify.SpotifyImageResponse;
 import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
 import com.discpedia.dto.v1.ApiEnums.Genre;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
@@ -32,6 +35,7 @@ import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinMusicReleaseClient;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
+import com.discpedia.service.spotify.SpotifyArtistService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -75,6 +79,9 @@ class V1ClientApiIntegrationTests {
 
 	@MockitoBean
 	private AladinMusicReleaseClient aladinMusicReleaseClient;
+
+	@MockitoBean
+	private SpotifyArtistService spotifyArtistService;
 
 	@Test
 	void clientApiDomainEndpointsUsePersistedData() throws Exception {
@@ -207,10 +214,29 @@ class V1ClientApiIntegrationTests {
 								  "subTitle": "Gatefold"
 								}
 								""")))));
+		when(spotifyArtistService.searchArtists("검정치마", null, 20, 0))
+				.thenReturn(new SpotifyArtistSearchResponse(
+						20,
+						0,
+						1,
+						null,
+						null,
+						List.of(new SpotifyArtistDetailResponse(
+								"spotify-artist-1",
+								"검정치마",
+								"https://open.spotify.com/artist/spotify-artist-1",
+								"https://api.spotify.com/v1/artists/spotify-artist-1",
+								"spotify:artist:spotify-artist-1",
+								List.of(new SpotifyImageResponse("https://i.scdn.co/image/artist", 640, 640)),
+								List.of("k-indie"),
+								70,
+								100000))));
 
-		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/artists").param("q", "검정치마").with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].artistId").value(artist.getId()));
+				.andExpect(jsonPath("$.items[0].id").value("spotify-artist-1"))
+				.andExpect(jsonPath("$.items[0].name").value("검정치마"))
+				.andExpect(jsonPath("$.items[0].spotifyUrl").value("https://open.spotify.com/artist/spotify-artist-1"));
 
 		mockMvc.perform(put("/api/v1/me/favorite-artists")
 						.with(jwtFor(user))
