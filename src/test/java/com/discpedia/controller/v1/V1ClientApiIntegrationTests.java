@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
@@ -22,6 +23,7 @@ import com.discpedia.entity.NotificationEntity;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.AlbumRepository;
+import com.discpedia.repository.AladinMusicReleaseRepository;
 import com.discpedia.repository.ArtistRepository;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.NotificationRepository;
@@ -53,6 +55,9 @@ class V1ClientApiIntegrationTests {
 
 	@Autowired
 	private AlbumRepository albumRepository;
+
+	@Autowired
+	private AladinMusicReleaseRepository aladinMusicReleaseRepository;
 
 	@Autowired
 	private CollectionItemRepository collectionItemRepository;
@@ -104,6 +109,31 @@ class V1ClientApiIntegrationTests {
 				"관심 아티스트 소식",
 				"ALBUM",
 				album.getId()));
+		var newRelease = aladinMusicReleaseRepository.save(new AladinMusicReleaseItem(
+				"Team Baby LP",
+				"https://example.com/new-release",
+				"검정치마",
+				"2026-05-13",
+				"신보 설명",
+				null,
+				"9790000000001",
+				111222333L,
+				39000,
+				55000,
+				"MUSIC",
+				"",
+				0,
+				"https://example.com/new-release.jpg",
+				1,
+				"음반>가요>LP",
+				"알라딘(디폴트)",
+				0,
+				false,
+				true,
+				0,
+				null,
+				null,
+				null).toEntity(null, true));
 		AladinUsedMusicResponse usedMusicResponse = new AladinUsedMusicResponse(
 				1,
 				1,
@@ -192,10 +222,13 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()));
 
-		mockMvc.perform(get("/api/v1/home").with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/new-releases").with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.newReleases").isArray())
-				.andExpect(jsonPath("$.data.usedMarketAlbums[0].aladinItemId").value(393132321L));
+				.andExpect(jsonPath("$.message").value("New releases retrieved"))
+				.andExpect(jsonPath("$.data.items[0].newReleaseId").value(newRelease.getId()))
+				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(111222333L))
+				.andExpect(jsonPath("$.data.items[0].title").value("Team Baby LP"))
+				.andExpect(jsonPath("$.data.items[0].mediaType").value("LP"));
 
 		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
 				.andExpect(status().isOk())

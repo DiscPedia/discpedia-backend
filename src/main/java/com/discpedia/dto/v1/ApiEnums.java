@@ -34,13 +34,6 @@ public final class ApiEnums {
 		RATING_ASC
 	}
 
-	public enum HomeSectionType {
-		NEW_RELEASES,
-		USED_MARKET,
-		TRENDING_COMMENTS,
-		FAVORITE_ARTIST_NEWS
-	}
-
 	public enum Genre {
 		INDIE_ROCK,
 		K_POP,

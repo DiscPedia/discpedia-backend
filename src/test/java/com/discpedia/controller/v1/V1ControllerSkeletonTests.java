@@ -8,11 +8,12 @@ import static org.mockito.Mockito.when;
 import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiResponse;
+import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionCreatedResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CreateCollectionRequest;
-import com.discpedia.dto.v1.V1HomeDtos.HomeFeedResponse;
+import com.discpedia.dto.v1.V1NewReleaseDtos.NewReleaseResponse;
 import com.discpedia.service.v1.V1CollectionService;
-import com.discpedia.service.v1.V1HomeService;
+import com.discpedia.service.v1.V1NewReleaseService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,21 +26,21 @@ import org.springframework.security.oauth2.jwt.Jwt;
 class V1ControllerSkeletonTests {
 
 	@Mock
-	private V1HomeService homeService;
+	private V1NewReleaseService newReleaseService;
 
 	@Mock
 	private V1CollectionService collectionService;
 
 	@Test
-	void homeDelegatesToService() {
-		V1HomeController controller = new V1HomeController(homeService);
-		HomeFeedResponse feed = new HomeFeedResponse(null, List.of(), List.of(), List.of(), List.of());
-		when(homeService.home(1L, 10, 10, 10, 10)).thenReturn(feed);
+	void newReleasesDelegatesToService() {
+		V1NewReleaseController controller = new V1NewReleaseController(newReleaseService);
+		PageResponse<NewReleaseResponse> page = new PageResponse<>(List.of(), 0, 20, 0, 0, false);
+		when(newReleaseService.newReleases(0, 20)).thenReturn(page);
 
-		ApiResponse<HomeFeedResponse> response = controller.home(jwt(), 10, 10, 10, 10);
+		ApiResponse<PageResponse<NewReleaseResponse>> response = controller.newReleases(0, 20);
 
 		assertThat(response.success()).isTrue();
-		assertThat(response.data()).isSameAs(feed);
+		assertThat(response.data()).isSameAs(page);
 	}
 
 	@Test

@@ -79,7 +79,6 @@ AlbumStatus: NEW, PRE_ORDER, NORMAL
 CollectionStatus: OWNED, WISHLIST
 Condition: NEW, SEALED, USED
 ReviewSort: LATEST, RATING_DESC, RATING_ASC
-HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_NEWS
 ```
 
 ## Endpoint 요약
@@ -92,7 +91,7 @@ HomeSectionType: NEW_RELEASES, USED_MARKET, TRENDING_COMMENTS, FAVORITE_ARTIST_N
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
 | User | GET | `/me` | 내 프로필 조회 | Y |
 | User | PATCH | `/me` | 내 프로필 수정 | Y |
-| Home | GET | `/home` | 홈 피드 통합 조회 | Y |
+| New Releases | GET | `/new-releases` | 저장된 알라딘 신보 목록 | Y |
 | Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
 | Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
 | Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
@@ -263,84 +262,45 @@ Request:
 
 Response `200`: `GET /me`와 동일한 `UserProfile` 반환
 
-## 홈 API
+## 신보 API
 
-### GET `/home`
+### GET `/new-releases`
 
-홈 화면에 필요한 데이터를 한 번에 조회한다.
+스케줄러가 알라딘 음반 신보 조회를 통해 저장한 신보 목록을 최신 저장순으로 조회한다.
 
 Query parameters:
 
-- `newReleaseLimit`: 기본 `10`
-- `marketLimit`: 기본 `10`
-- `commentLimit`: 기본 `10`
-- `artistNewsLimit`: 기본 `10`
+- `page`: 기본 `0`
+- `size`: 기본 `20`, `1~50` 범위로 보정
 
 Response `200`:
 
 ```json
 {
   "success": true,
-  "message": "Home feed retrieved",
+  "message": "New releases retrieved",
   "data": {
-    "headline": {
-      "type": "PRE_ORDER",
-      "title": "한로로 -이상비행 LP 리프레스",
-      "subtitle": "예약판매 오늘 14:00 시작!",
-      "albumId": 101
-    },
-    "newReleases": [
+    "items": [
       {
-        "albumId": 201,
-        "title": "리스트 : 피아노 협주곡 1번 / 라벨 : 피아노 협주곡",
-        "artistName": "리스트",
-        "releaseDate": "2026-03-31",
-        "mediaType": "CD",
-        "status": "NEW",
-        "coverImageUrl": "https://cdn.example.com/albums/201.jpg"
-      }
-    ],
-    "usedMarketAlbums": [
-      {
-        "aladinItemId": 393132321,
-        "title": "[수입][LP] Kaori Momoi - Kaori Momoi Live [Gatefold] [2LP]",
-        "artistName": "",
+        "newReleaseId": 1,
+        "aladinItemId": 111222333,
+        "title": "Team Baby LP",
+        "artistName": "검정치마",
         "mediaType": "LP",
-        "usedPrice": 10000,
-        "originalPrice": 70900,
-        "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/scm123780796463.jpg",
-        "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
-        "usedType": "userUsed",
-        "categoryName": "중고샵>음반>LP>팝",
+        "releaseDate": "2026-05-13",
+        "priceSales": 39000,
+        "priceStandard": 55000,
+        "coverImageUrl": "https://example.com/new-release.jpg",
+        "productUrl": "https://example.com/new-release",
+        "categoryName": "음반>가요>LP",
         "publisher": "알라딘(디폴트)"
       }
     ],
-    "trendingComments": [
-      {
-        "reviewId": 401,
-        "albumId": 302,
-        "albumTitle": "정규 4집 개화",
-        "artistName": "악뮤",
-        "writerNickname": "이리땅",
-        "rating": 5,
-        "content": "좋음, 좋음, 좋음!",
-        "likeCount": 1993,
-        "commentCount": 20,
-        "createdAt": "2026-04-05T12:00:00"
-      }
-    ],
-    "favoriteArtistNews": [
-      {
-        "newsId": 501,
-        "artistId": 1,
-        "artistName": "한로로",
-        "title": "한로로-자몽살구 클럽",
-        "description": "정규 1집 발매 예정",
-        "mediaType": "LP",
-        "tag": "관심 아티스트",
-        "albumId": 101
-      }
-    ]
+    "page": 0,
+    "size": 20,
+    "totalItems": 1,
+    "totalPages": 1,
+    "hasNext": false
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
@@ -1076,7 +1036,7 @@ Response `200`:
 | --- | --- |
 | 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh` |
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
-| 홈 | `GET /home` |
+| 홈 | `GET /new-releases` |
 | 탐색/검색 | `GET /albums` |
 | 음반 상세 | `GET /albums/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
@@ -1095,7 +1055,7 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 
 1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
 2. `GET /artists`, `PUT /me/favorite-artists`
-3. `GET /home`
+3. `GET /new-releases`
 4. `GET /albums`, `GET /albums/{albumId}`
 5. `GET /collections/summary`, `GET /collections`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`

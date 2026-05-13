@@ -132,7 +132,7 @@
 			tags: [
 				{ name: "Auth" },
 				{ name: "User" },
-				{ name: "Home" },
+				{ name: "New Releases" },
 				{ name: "Artists" },
 				{ name: "Albums" },
 				{ name: "Reviews" },
@@ -190,18 +190,13 @@
 						responses: { "200": ok("My profile updated", ref("UserProfile")) }
 					}
 				},
-				"/home": {
+				"/new-releases": {
 					get: {
-						tags: ["Home"],
-						summary: "홈 피드 통합 조회",
+						tags: ["New Releases"],
+						summary: "저장된 알라딘 신보 목록",
 						security: auth,
-						parameters: [
-							{ name: "newReleaseLimit", in: "query", schema: { type: "integer", default: 10 } },
-							{ name: "marketLimit", in: "query", schema: { type: "integer", default: 10 } },
-							{ name: "commentLimit", in: "query", schema: { type: "integer", default: 10 } },
-							{ name: "artistNewsLimit", in: "query", schema: { type: "integer", default: 10 } }
-						],
-						responses: { "200": ok("Home feed retrieved", ref("HomeFeed")) }
+						parameters: commonPageParams.filter((param) => param.name !== "sort"),
+						responses: { "200": ok("New releases retrieved", pageOf(ref("NewRelease"))) }
 					}
 				},
 				"/artists": {
@@ -487,23 +482,21 @@
 							profileImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/profile/alice.png" }
 						}
 					},
-					HomeFeed: {
+					NewRelease: {
 						type: "object",
 						properties: {
-							headline: ref("HomeHeadline"),
-							newReleases: { type: "array", items: ref("AlbumSummary") },
-							usedMarketAlbums: { type: "array", items: ref("MarketAlbum") },
-							trendingComments: { type: "array", items: ref("TrendingComment") },
-							favoriteArtistNews: { type: "array", items: ref("FavoriteArtistNews") }
-						}
-					},
-					HomeHeadline: {
-						type: "object",
-						properties: {
-							type: { type: "string", example: "PRE_ORDER" },
-							title: { type: "string", example: "한로로 -이상비행 LP 리프레스" },
-							subtitle: { type: "string", example: "예약판매 오늘 14:00 시작!" },
-							albumId: { type: "integer", example: 101 }
+							newReleaseId: { type: "integer", example: 1 },
+							aladinItemId: { type: "integer", example: 111222333 },
+							title: { type: "string", example: "Team Baby LP" },
+							artistName: { type: "string", example: "검정치마" },
+							mediaType: ref("MediaType"),
+							releaseDate: { type: "string", example: "2026-05-13" },
+							priceSales: { type: "integer", example: 39000 },
+							priceStandard: { type: "integer", example: 55000 },
+							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/new-release.jpg" },
+							productUrl: { type: "string", format: "uri", example: "https://example.com/new-release" },
+							categoryName: { type: "string", example: "음반>가요>LP" },
+							publisher: { type: "string", example: "알라딘(디폴트)" }
 						}
 					},
 					ArtistSearchItem: {
@@ -858,34 +851,6 @@
 							adult: { type: "boolean", example: false },
 							customerReviewRank: { type: "integer", example: 0 },
 							subInfo: { type: "object", additionalProperties: true }
-						}
-					},
-					TrendingComment: {
-						type: "object",
-						properties: {
-							reviewId: { type: "integer", example: 401 },
-							albumId: { type: "integer", example: 302 },
-							albumTitle: { type: "string", example: "정규 4집 개화" },
-							artistName: { type: "string", example: "악뮤" },
-							writerNickname: { type: "string", example: "이리땅" },
-							rating: { type: "integer", example: 5 },
-							content: { type: "string", example: "좋음, 좋음, 좋음!" },
-							likeCount: { type: "integer", example: 1993 },
-							commentCount: { type: "integer", example: 20 },
-							createdAt: { type: "string", format: "date-time", example: "2026-04-05T12:00:00" }
-						}
-					},
-					FavoriteArtistNews: {
-						type: "object",
-						properties: {
-							newsId: { type: "integer", example: 501 },
-							artistId: { type: "integer", example: 1 },
-							artistName: { type: "string", example: "한로로" },
-							title: { type: "string", example: "한로로-자몽살구 클럽" },
-							description: { type: "string", example: "정규 1집 발매 예정" },
-							mediaType: ref("MediaType"),
-							tag: { type: "string", example: "관심 아티스트" },
-							albumId: { type: "integer", example: 101 }
 						}
 					},
 					Notification: {

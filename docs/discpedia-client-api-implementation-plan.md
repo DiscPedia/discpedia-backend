@@ -40,7 +40,7 @@
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
 | User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
-| Home | `GET /home` | 완료 | `V1HomeService`가 신보, 마켓, 리뷰, 관심 아티스트 소식을 통합 조회 | 추천/랭킹 고도화는 별도 작업 |
+| New Releases | `GET /new-releases` | 완료 | `V1NewReleaseService`가 스케줄러로 저장된 알라딘 신보 목록을 페이지 조회 | 내부 앨범 매칭은 별도 작업 |
 | Artists | `GET /artists` | 완료 | `ArtistEntity`, `ArtistRepository`, `V1ArtistService` 검색/페이지네이션 구현 | 운영 seed/import 정책은 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
@@ -131,7 +131,7 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | `GET /api/v1/home` 통합 피드 구현 | `V1HomeController`, `V1HomeService` | `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/new-releases` 저장 신보 목록 구현 | `V1NewReleaseController`, `V1NewReleaseService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/portfolio/report` 구현 | `V1PortfolioController`, `V1PortfolioService` | `V1ClientApiIntegrationTests` |
 | 완료 | 중고 거래 데이터 모델과 외부/내부 소스 결정 | MVP는 컬렉션 아이템 기반 마켓 요약으로 구현 | 정책 문서화, `V1ClientApiIntegrationTests` |
 | 완료 | Notification 엔티티와 읽음 처리 API 구현 | `V1NotificationController`, `V1NotificationService` | `V1ClientApiIntegrationTests` |
@@ -143,7 +143,7 @@
 3. Album 내부 모델과 목록/상세 API
 4. 컬렉션 등록/목록/상세 API
 5. 리뷰 API
-6. 홈 통합 피드
+6. 저장 신보 목록
 7. 포트폴리오, 마켓, 알림
 
 ## 주요 결정 필요 사항
@@ -175,3 +175,4 @@
 | 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |
 | 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/market/albums`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
 | 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/market/albums/{albumId}/summary` 제거, `/api/v1/market/albums/{aladinItemId}` 추가 | `./gradlew test` 통과 |
+| 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
