@@ -24,6 +24,8 @@ public class AladinProperties {
 
 		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
 
+		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
+
 		private int maxResults = 50;
 
 		private int maxItems = 1000;

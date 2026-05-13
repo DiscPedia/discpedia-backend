@@ -12,6 +12,7 @@ public class RestClientAladinMusicReleaseClient implements AladinMusicReleaseCli
 
 	private static final String QUERY_TYPE = "ItemNewAll";
 	private static final String SEARCH_TARGET = "Music";
+	private static final String ITEM_ID_TYPE = "ItemId";
 	private static final String OUTPUT = "JS";
 	private static final String VERSION = "20131101";
 
@@ -41,6 +42,20 @@ public class RestClientAladinMusicReleaseClient implements AladinMusicReleaseCli
 						.queryParam("MaxResults", maxResults)
 						.queryParam("start", start)
 						.queryParam("SearchTarget", SEARCH_TARGET)
+						.queryParam("output", OUTPUT)
+						.queryParam("Version", VERSION)
+						.build())
+				.retrieve()
+				.body(AladinMusicReleaseResponse.class);
+	}
+
+	@Override
+	public AladinMusicReleaseResponse fetchMusicReleaseDetail(long aladinItemId) {
+		return restClient.get()
+				.uri(properties.getMusicNewReleases().getLookupEndpoint(), uriBuilder -> uriBuilder
+						.queryParam("ttbkey", properties.getTtbKey())
+						.queryParam("ItemId", aladinItemId)
+						.queryParam("ItemIdType", ITEM_ID_TYPE)
 						.queryParam("output", OUTPUT)
 						.queryParam("Version", VERSION)
 						.build())

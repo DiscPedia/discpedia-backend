@@ -40,7 +40,7 @@
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
 | User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
-| New Releases | `GET /new-releases` | 완료 | `V1NewReleaseService`가 스케줄러로 저장된 알라딘 신보 목록을 페이지 조회 | 내부 앨범 매칭은 별도 작업 |
+| New Releases | `GET /new-releases`, `GET /new-releases/{aladinItemId}` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세는 알라딘 `ItemLookUp` 실시간 조회 | 내부 앨범 매칭은 별도 작업 |
 | Artists | `GET /artists` | 완료 | `ArtistEntity`, `ArtistRepository`, `V1ArtistService` 검색/페이지네이션 구현 | 운영 seed/import 정책은 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
@@ -152,6 +152,7 @@
 - 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
 - Album의 canonical 데이터 소스는 내부 `albums` 테이블로 확정했다. Aladin/Spotify는 기존 수집/검색 기반으로 유지하고, 운영 import 매핑 자동화는 별도 작업으로 분리한다.
 - 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세는 알라딘 `ItemLookUp` API의 `OptResult=usedList`로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용하고, 내부 앨범 매칭은 별도 작업으로 분리한다.
+- 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세는 목록의 `aladinItemId`로 알라딘 `ItemLookUp` API를 실시간 조회한다.
 - 알림 API는 수동/서비스 생성 가능한 `notifications` 테이블 기반으로 먼저 구현한다. 관심 아티스트 신보 import와 알림 자동 생성 트리거는 별도 작업으로 분리한다.
 
 ## 검증 전략
@@ -176,3 +177,4 @@
 | 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/market/albums`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
 | 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/market/albums/{albumId}/summary` 제거, `/api/v1/market/albums/{aladinItemId}` 추가 | `./gradlew test` 통과 |
 | 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
+| 2026-05-13 | 신보 상세 조회 API 추가 | `/api/v1/new-releases/{aladinItemId}`를 알라딘 `ItemLookUp` 실시간 조회 기반으로 구현 | `./gradlew test` 통과 |

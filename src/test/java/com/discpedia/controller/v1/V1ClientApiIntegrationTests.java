@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.discpedia.dto.aladin.AladinMusicReleaseItem;
+import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.AlbumStatus;
@@ -29,6 +30,7 @@ import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.NotificationRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.aladin.AladinMusicReleaseClient;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import java.time.LocalDate;
 import java.util.List;
@@ -70,6 +72,9 @@ class V1ClientApiIntegrationTests {
 
 	@MockitoBean
 	private AladinUsedMusicClient aladinUsedMusicClient;
+
+	@MockitoBean
+	private AladinMusicReleaseClient aladinMusicReleaseClient;
 
 	@Test
 	void clientApiDomainEndpointsUsePersistedData() throws Exception {
@@ -172,6 +177,36 @@ class V1ClientApiIntegrationTests {
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 10)).thenReturn(usedMusicResponse);
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20)).thenReturn(usedMusicResponse);
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(393132321L)).thenReturn(usedMusicResponse);
+		when(aladinMusicReleaseClient.fetchMusicReleaseDetail(111222333L))
+				.thenReturn(new AladinMusicReleaseResponse(List.of(new AladinMusicReleaseItem(
+						"Team Baby LP",
+						"https://example.com/new-release",
+						"검정치마",
+						"2026-05-13",
+						"신보 설명",
+						null,
+						"9790000000001",
+						111222333L,
+						39000,
+						55000,
+						"MUSIC",
+						"",
+						0,
+						"https://example.com/new-release.jpg",
+						1,
+						"음반>가요>LP",
+						"알라딘(디폴트)",
+						31,
+						false,
+						true,
+						0,
+						null,
+						null,
+						new ObjectMapper().readTree("""
+								{
+								  "subTitle": "Gatefold"
+								}
+								""")))));
 
 		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
 				.andExpect(status().isOk())
@@ -229,6 +264,16 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(111222333L))
 				.andExpect(jsonPath("$.data.items[0].title").value("Team Baby LP"))
 				.andExpect(jsonPath("$.data.items[0].mediaType").value("LP"));
+
+		mockMvc.perform(get("/api/v1/new-releases/{aladinItemId}", 111222333L).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("New release detail retrieved"))
+				.andExpect(jsonPath("$.data.aladinItemId").value(111222333L))
+				.andExpect(jsonPath("$.data.title").value("Team Baby LP"))
+				.andExpect(jsonPath("$.data.artistName").value("검정치마"))
+				.andExpect(jsonPath("$.data.mediaType").value("LP"))
+				.andExpect(jsonPath("$.data.description").value("신보 설명"))
+				.andExpect(jsonPath("$.data.subInfo.subTitle").value("Gatefold"));
 
 		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
 				.andExpect(status().isOk())

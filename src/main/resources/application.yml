@@ -44,6 +44,7 @@ spring:
 aladin:
   ttb-key: ${ALADIN_TTB_KEY:}
   music-new-releases:
+    lookup-endpoint: ${ALADIN_MUSIC_NEW_RELEASES_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
     cron: "${ALADIN_MUSIC_NEW_RELEASES_CRON:0 0 3 * * *}"
     max-results: ${ALADIN_MUSIC_NEW_RELEASES_MAX_RESULTS:50}
     max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}

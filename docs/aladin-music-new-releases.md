@@ -11,6 +11,7 @@ AI agent가 개발 중 알라딘 Open API로 음반 신보 데이터를 가져�
 ## 목적
 
 음반 신보 목록은 알라딘 **상품 리스트 API(ItemList API)** 로 가져온다.
+음반 신보 상세는 목록 응답의 `itemId`를 사용해 **상품 조회 API(ItemLookUp API)** 로 가져온다.
 
 필수 조합:
 
@@ -23,6 +24,12 @@ AI agent가 개발 중 알라딘 Open API로 음반 신보 데이터를 가져�
 
 ```http
 GET http://www.aladin.co.kr/ttb/api/ItemList.aspx
+```
+
+상세 조회:
+
+```http
+GET http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 ```
 
 브라우저에서 직접 호출하지 말고 서버에서 호출하는 것을 권장한다. `ttbkey`가 클라이언트에 노출될 수 있고, HTTP endpoint로 인한 mixed-content/CORS 문제가 생길 수 있다.
@@ -50,6 +57,12 @@ GET http://www.aladin.co.kr/ttb/api/ItemList.aspx
 
 ```http
 GET http://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=YOUR_TTB_KEY&QueryType=ItemNewAll&MaxResults=20&start=1&SearchTarget=Music&output=JS&Version=20131101
+```
+
+상세 조회 예시:
+
+```http
+GET http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=YOUR_TTB_KEY&ItemId=111222333&ItemIdType=ItemId&output=JS&Version=20131101
 ```
 
 ## JavaScript Example
@@ -139,6 +152,7 @@ https://docs.google.com/spreadsheets/d/1yF4Vi4e46qXzYAAr3JUrVyF5qsuw9NJH4lOtIV1K
 
 - `ALADIN_TTB_KEY` 같은 서버 환경 변수로 TTB key를 관리한다.
 - 매일 음반 신보 수집 cron은 `ALADIN_MUSIC_NEW_RELEASES_CRON`으로 조정한다. 기본값은 `0 0 3 * * *`이며 `Asia/Seoul` 기준이다.
+- 음반 신보 상세 조회 endpoint는 `ALADIN_MUSIC_NEW_RELEASES_LOOKUP_ENDPOINT`로 조정한다.
 - 수동 수집은 인증 후 `POST /admin/aladin/music-new-releases/import`로 실행한다.
 - API 호출에는 timeout을 둔다.
 - 실패 시 무한 재시도하지 말고 제한된 retry/backoff 정책을 둔다.

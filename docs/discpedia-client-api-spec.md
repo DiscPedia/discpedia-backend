@@ -92,6 +92,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | User | GET | `/me` | 내 프로필 조회 | Y |
 | User | PATCH | `/me` | 내 프로필 수정 | Y |
 | New Releases | GET | `/new-releases` | 저장된 알라딘 신보 목록 | Y |
+| New Releases | GET | `/new-releases/{aladinItemId}` | 알라딘 신보 상세 | Y |
 | Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
 | Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
 | Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
@@ -267,6 +268,7 @@ Response `200`: `GET /me`와 동일한 `UserProfile` 반환
 ### GET `/new-releases`
 
 스케줄러가 알라딘 음반 신보 조회를 통해 저장한 신보 목록을 최신 저장순으로 조회한다.
+상세 조회는 목록 응답의 `aladinItemId`를 사용한다.
 
 Query parameters:
 
@@ -301,6 +303,62 @@ Response `200`:
     "totalItems": 1,
     "totalPages": 1,
     "hasNext": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+### GET `/new-releases/{aladinItemId}`
+
+알라딘 음반 신보 상품 상세 정보를 조회한다.
+목록 응답의 `aladinItemId`를 path parameter로 전달하며, 서버는 알라딘 `ItemLookUp` API를 실시간 조회한다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "New release detail retrieved",
+  "data": {
+    "aladinItemId": 111222333,
+    "title": "Team Baby LP",
+    "artistName": "검정치마",
+    "mediaType": "LP",
+    "priceSales": 39000,
+    "priceStandard": 55000,
+    "coverImageUrl": "https://example.com/new-release.jpg",
+    "productUrl": "https://example.com/new-release",
+    "categoryName": "음반>가요>LP",
+    "publisher": "알라딘(디폴트)",
+    "description": "신보 설명",
+    "pubDate": "2026-05-13",
+    "isbn": null,
+    "isbn13": "9790000000001",
+    "mallType": "MUSIC",
+    "stockStatus": "",
+    "mileage": 0,
+    "salesPoint": 31,
+    "adult": false,
+    "fixedPrice": true,
+    "customerReviewRank": 0,
+    "subInfo": null
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+Response `404`:
+
+```json
+{
+  "success": false,
+  "message": "New release not found",
+  "error": {
+    "status": 404,
+    "error": "Not Found",
+    "code": "NEW_RELEASE_NOT_FOUND",
+    "path": "/api/v1/new-releases/111222333",
+    "fieldErrors": {}
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
