@@ -66,7 +66,7 @@
 - 명세의 신규 API는 `/api/v1` 하위에 구현한다. 기존 HTML 화면과 실험성 API는 필요한 경우 유지하되, 클라이언트 앱 계약과 혼동되지 않도록 패키지와 경로를 분리한다.
 - 응답 포맷은 `ApiResponse<T>`로 통일하고, 오류 응답은 명세의 `errorCode`, `fieldErrors`, `path`를 포함하도록 전역 예외 처리에서 관리한다.
 - 인증 방식은 현재 JWT access token과 refresh token rotation 구조를 유지한다. 클라이언트 명세도 JWT Bearer 기준으로 보정했으며, 자체 회원가입/로그인은 지원하지 않고 OAuth 인가 코드 로그인 성공 시 기존 사용자를 조회하거나 새 사용자를 자동 생성한다.
-- DB 스키마 변경은 Flyway migration으로만 반영하고, 엔티티와 migration의 컬럼명/제약조건을 함께 검증한다.
+- 프로젝트 초기 단계에서는 Flyway를 사용하지 않고 Hibernate `ddl-auto`로 DB 스키마를 관리하며, 엔티티의 컬럼명/제약조건을 테스트로 검증한다.
 - 테스트는 도메인 서비스 단위 테스트와 `MockMvc` 기반 컨트롤러 테스트를 함께 작성한다.
 
 ## 구현 단계
@@ -86,15 +86,15 @@
 | --- | --- | --- | --- |
 | 완료 | OAuth 로그인 결과를 클라이언트 API 계약에 맞게 정리 | `service/auth`, `controller/v1/V1AuthController` | `OAuthLoginServiceTests`, `V1AuthControllerTests`, `V1OAuthLoginApiServiceTests` |
 | 완료 | 자체 회원가입/로그인 미지원 계약 반영 | `controller/v1/V1AuthController`, `SecurityConfig` | `SecurityConfigTests`, `V1AuthControllerTests` |
-| 완료 | 사용자 프로필 필드 확장: nickname, bio, onboardingCompleted | `UserEntity`, `V5__add_client_profile_fields_to_users.sql` | `UserRepositoryTests` |
+| 완료 | 사용자 프로필 필드 확장: nickname, bio, onboardingCompleted | `UserEntity` | `UserRepositoryTests` |
 | 완료 | `GET /api/v1/me` 구현 | `V1UserController`, `V1UserService` | `V1UserServiceTests`, `SecurityConfigTests` |
 
 ### Phase 2: 아티스트와 온보딩
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | Artist 엔티티와 migration 추가 | `entity/ArtistEntity.java`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate |
-| 완료 | User-FavoriteArtist 관계 모델 추가 | `entity/UserFavoriteArtistEntity.java` | `V1ClientApiIntegrationTests`, JPA validate |
+| 완료 | Artist 엔티티 추가 | `entity/ArtistEntity.java` | `V1ClientApiIntegrationTests`, JPA 테스트 |
+| 완료 | User-FavoriteArtist 관계 모델 추가 | `entity/UserFavoriteArtistEntity.java` | `V1ClientApiIntegrationTests`, JPA 테스트 |
 | 완료 | `GET /api/v1/artists` 내부 아티스트 검색 구현 | `V1ArtistController`, `V1ArtistService` | `V1ArtistControllerTests`, `V1ClientApiIntegrationTests` |
 | 완료 | `GET/PUT /api/v1/me/favorite-artists` 구현 | `V1UserController`, `V1ArtistService` | `V1ClientApiIntegrationTests` |
 
@@ -103,7 +103,7 @@
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
 | 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 알라딘 `ItemSearch` 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `V1AladinControllerTests` |
-| 완료 | 내부 Album 모델 제거 및 알라딘 itemId 기준 전환 | `V1AladinController`, `V1AlbumService`, `ReviewEntity`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate 테스트 |
+| 완료 | 내부 Album 모델 제거 및 알라딘 itemId 기준 전환 | `V1AladinController`, `V1AlbumService`, `ReviewEntity` | `V1ClientApiIntegrationTests`, JPA 테스트 |
 | 완료 | `GET /api/v1/aladin` 알라딘 음반 검색 구현 | `V1AladinController`, `AladinAlbumClient`, `V1AlbumService` | `V1AladinControllerTests`, `RestClientAladinAlbumClientTests`, `SecurityConfigTests` |
 | 완료 | `GET /api/v1/aladin/{albumId}` 상세 구현 | `V1AladinController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
 
@@ -111,7 +111,7 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | CollectionItem 엔티티와 상태/컨디션 enum 추가 | `entity/CollectionItemEntity.java`, `V6__create_client_api_domain_tables.sql` | JPA validate 테스트 |
+| 완료 | CollectionItem 엔티티와 상태/컨디션 enum 추가 | `entity/CollectionItemEntity.java` | JPA 테스트 |
 | 완료 | 컬렉션 CRUD API 구현 | `V1CollectionController`, `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/collections/summary` 구현 | `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | 현재 추정 시세 산출 방식 결정 | 컬렉션 구매가와 알라딘 상품 판매가/정가 중 큰 값을 `currentEstimatedPrice`로 저장 | 정책 문서화, `V1ClientApiIntegrationTests` |
@@ -120,7 +120,7 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | Review 엔티티와 rating/content 제약 추가 | `entity/ReviewEntity.java`, `V6__create_client_api_domain_tables.sql` | JPA validate 테스트 |
+| 완료 | Review 엔티티와 rating/content 제약 추가 | `entity/ReviewEntity.java` | JPA 테스트 |
 | 완료 | 앨범 리뷰 목록/작성 API 구현 | `V1ReviewController`, `V1ReviewService` | `V1ClientApiIntegrationTests` |
 | 완료 | 리뷰 수정/삭제와 작성자 권한 검증 구현 | `V1ReviewController`, `V1ReviewService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/me/reviews` 구현 | `V1UserController`, `V1ReviewService` | `V1ClientApiIntegrationTests` |
@@ -156,7 +156,7 @@
 
 - 공통/컨트롤러: `MockMvc`로 status, `ApiResponse` envelope, validation 오류, 인증 오류를 검증한다.
 - 서비스: Mockito 기반 단위 테스트로 도메인 계산, 권한 검증, 외부 API mapping을 검증한다.
-- JPA: H2 MySQL 호환 모드에서 Flyway migration과 엔티티 mapping을 `ddl-auto: validate`로 검증한다.
+- JPA: H2 MySQL 호환 모드에서 엔티티 mapping을 `ddl-auto: create-drop`으로 검증한다.
 - 보안: 공개 경로와 인증 필요 경로를 `SecurityConfigTests`로 고정한다.
 - 회귀: 각 phase 완료 시 `./gradlew test`를 실행하고 결과를 이 문서의 변경 이력에 남긴다.
 

@@ -11,10 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.data.domain.PageRequest;
 
-@DataJpaTest(properties = {
-		"spring.jpa.hibernate.ddl-auto=validate",
-		"spring.flyway.enabled=true"
-})
+@DataJpaTest
 class AladinMusicReleaseRepositoryTests {
 
 	@Autowired

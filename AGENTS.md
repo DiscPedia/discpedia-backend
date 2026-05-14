@@ -9,7 +9,7 @@
 - 언어: Java 17
 - 빌드: Gradle Kotlin DSL
 - 프레임워크: Spring Boot 4.0.6
-- 주요 모듈: Spring MVC, Spring Security, OAuth2 Client, Spring Data JPA, Thymeleaf, Flyway
+- 주요 모듈: Spring MVC, Spring Security, OAuth2 Client, Spring Data JPA, Thymeleaf
 - 운영 DB: MySQL
 - 테스트 DB: H2, MySQL 호환 모드
 
@@ -31,7 +31,6 @@
 │   └── service/                      # 도메인/애플리케이션 서비스
 ├── src/main/resources/
 │   ├── application.yml               # 런타임 설정
-│   ├── db/migration/                 # Flyway SQL migration
 │   └── templates/                    # Thymeleaf 템플릿
 ├── src/test/java/com/discpedia/      # 테스트 코드
 └── src/test/resources/application.yml # 테스트 설정
@@ -71,12 +70,11 @@
 
 ## 데이터베이스 및 JPA
 
-- 스키마 변경은 `src/main/resources/db/migration/` 아래 Flyway migration으로 추가합니다.
-- migration 파일명은 `V{번호}__{설명}.sql` 형식을 따릅니다.
 - 운영 설정은 MySQL을 기준으로 합니다.
-- 테스트는 H2의 MySQL 호환 모드를 사용하며, `src/test/resources/application.yml`에서 `ddl-auto: validate`로 migration과 엔티티 매핑을 검증합니다.
+- 현재 프로젝트 초기 단계에서는 Flyway를 사용하지 않고 Hibernate `ddl-auto`로 스키마를 관리합니다.
+- 테스트는 H2의 MySQL 호환 모드를 사용하며, `src/test/resources/application.yml`에서 `ddl-auto: create-drop`으로 엔티티 매핑을 검증합니다.
 - JPA `open-in-view`는 꺼져 있습니다. lazy loading이 필요한 설계는 서비스 계층에서 트랜잭션 범위를 명확히 잡습니다.
-- 컬럼명, 제약조건명, 길이 제한은 migration과 엔티티가 일치해야 합니다.
+- 컬럼명, 제약조건명, 길이 제한은 엔티티 매핑과 테스트 기대값이 일치해야 합니다.
 
 ## 보안 및 OAuth
 
@@ -104,7 +102,7 @@
 - JUnit 5, AssertJ, Mockito, Spring Test, Spring Security Test를 사용합니다.
 - 서비스 로직은 가능한 한 Mockito 기반 단위 테스트로 빠르게 검증합니다.
 - Security/MVC 흐름은 `@SpringBootTest`와 `@AutoConfigureMockMvc` 기반 통합 테스트로 검증합니다.
-- Repository/JPA 변경은 H2 MySQL 호환 모드에서 migration과 매핑이 함께 검증되도록 테스트를 추가합니다.
+- Repository/JPA 변경은 H2 MySQL 호환 모드에서 엔티티 매핑이 함께 검증되도록 테스트를 추가합니다.
 - 버그 수정 시 재현 테스트를 먼저 추가하고, 기능 추가 시 핵심 성공/실패 경로를 함께 다룹니다.
 
 ## 문서 작업
@@ -136,7 +134,7 @@
 작업 중:
 
 - 변경 범위를 요청과 직접 관련된 파일로 제한합니다.
-- migration, entity, repository, service, controller, template, test 사이의 계약을 함께 확인합니다.
+- entity, repository, service, controller, template, test 사이의 계약을 함께 확인합니다.
 - 새 설정값이 필요하면 `.env.example`과 문서를 갱신합니다.
 
 작업 완료 전:

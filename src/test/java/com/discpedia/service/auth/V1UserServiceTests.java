@@ -9,10 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
-@DataJpaTest(properties = {
-		"spring.jpa.hibernate.ddl-auto=validate",
-		"spring.flyway.enabled=true"
-})
+@DataJpaTest
 @Import(V1UserService.class)
 class V1UserServiceTests {
 
