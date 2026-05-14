@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,9 +36,14 @@ public class V1ArtistService {
 		if (offset < 0 || offset > 1000) {
 			throw new IllegalArgumentException("offset must be between 0 and 1000");
 		}
+		String normalizedQuery = normalizeQuery(query);
+		PageRequest pageRequest = PageRequest.of(
+				offset / limit,
+				limit,
+				Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id")));
 		var page = artistRepository.search(
-				query,
-				PageRequest.of(offset / limit, limit));
+				normalizedQuery,
+				pageRequest);
 		return new ArtistSearchResponse(
 				limit,
 				offset,
@@ -76,6 +82,13 @@ public class V1ArtistService {
 
 	private static FavoriteArtistResponse toFavoriteResponse(ArtistEntity artist) {
 		return new FavoriteArtistResponse(artist.getId(), artist.getName(), artist.getInitial());
+	}
+
+	private static String normalizeQuery(String query) {
+		if (query == null || query.isBlank()) {
+			return null;
+		}
+		return query.trim();
 	}
 
 	private static V1ApiException notFound(String code, String message) {

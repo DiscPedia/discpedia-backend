@@ -109,8 +109,6 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Market | GET | `/aladin/used` | 중고 거래 음반 목록 | Y |
-| Notifications | GET | `/notifications` | 알림 목록 | Y |
-| Notifications | PATCH | `/notifications/{notificationId}/read` | 알림 읽음 처리 | Y |
 
 ## 인증 API
 
@@ -293,11 +291,11 @@ Response `200`:
 
 ### GET `/artists`
 
-DiscPedia 내부 아티스트 목록에서 아티스트를 검색한다.
+DiscPedia 내부 아티스트 목록에서 아티스트를 검색한다. `q`가 없거나 빈 값이면 전체 목록을 이름순으로 조회한다.
 
 Query parameters:
 
-- `q`: 검색어, 필수
+- `q`: 검색어, 선택. 없거나 빈 값이면 전체 목록 조회
 - `limit`: 선택, 기본 `20`, 범위 `1..50`
 - `offset`: 선택, 기본 `0`, 범위 `0..1000`
 
@@ -889,64 +887,6 @@ Response `200`:
 }
 ```
 
-## 알림 API
-
-### GET `/notifications`
-
-관심 아티스트 신보, 예약판매, 시스템 알림 목록을 조회한다.
-
-Query parameters:
-
-- `unreadOnly`: 기본 `false`
-- `page`, `size`
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Notifications retrieved",
-  "data": {
-    "items": [
-      {
-        "notificationId": 1,
-        "type": "FAVORITE_ARTIST_RELEASE",
-        "title": "한로로 신보 발매 예정",
-        "body": "자몽살구 클럽 정규 1집 발매 예정",
-        "targetType": "ALBUM",
-        "targetId": 101,
-        "read": false,
-        "createdAt": "2026-05-03T12:00:00"
-      }
-    ],
-    "page": 0,
-    "size": 20,
-    "totalItems": 1,
-    "totalPages": 1,
-    "hasNext": false
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
-### PATCH `/notifications/{notificationId}/read`
-
-알림을 읽음 처리한다.
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Notification marked as read",
-  "data": {
-    "notificationId": 1,
-    "read": true
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
 ## 클라이언트 화면별 필요 API 매핑
 
 | 화면 | 필요한 API |
@@ -963,7 +903,6 @@ Response `200`:
 | 내 리뷰 모아보기 | `GET /me/reviews` |
 | 중고 거래 음반 상세 | `GET /aladin/{albumId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
-| 알림 | `GET /notifications`, `PATCH /notifications/{notificationId}/read` |
 
 ## 우선 구현 범위
 
@@ -975,4 +914,4 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 4. `GET /aladin`, `GET /aladin/{albumId}`
 5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
-7. `GET /aladin/used`, `GET /aladin/{albumId}`, `GET /notifications`
+7. `GET /aladin/used`, `GET /aladin/{albumId}`

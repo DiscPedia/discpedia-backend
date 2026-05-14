@@ -50,19 +50,35 @@ class V1ArtistControllerTests {
 	}
 
 	@Test
-	void searchArtistsRejectsMissingQuery() throws Exception {
+	void searchArtistsReturnsDefaultListWhenQueryIsMissing() throws Exception {
+		when(artistService.searchArtists(null, 20, 0))
+				.thenReturn(new ArtistSearchResponse(
+						20,
+						0,
+						1,
+						List.of(new FavoriteArtistResponse(1L, "Adele", "A"))));
+
 		mockMvc.perform(get("/api/v1/artists"))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.offset").value(0))
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].name").value("Adele"));
 	}
 
 	@Test
-	void searchArtistsRejectsBlankQuery() throws Exception {
+	void searchArtistsReturnsDefaultListWhenQueryIsBlank() throws Exception {
+		when(artistService.searchArtists(" ", 20, 0))
+				.thenReturn(new ArtistSearchResponse(
+						20,
+						0,
+						1,
+						List.of(new FavoriteArtistResponse(1L, "Adele", "A"))));
+
 		mockMvc.perform(get("/api/v1/artists").param("q", " "))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.success").value(false))
-				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.items[0].name").value("Adele"));
 	}
 
 	@Test

@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,10 +24,10 @@ public class V1ArtistController {
 	private final V1ArtistService artistService;
 
 	@GetMapping
-	@Operation(summary = "아티스트 검색", description = "DiscPedia 내부 아티스트 목록에서 검색합니다.")
+	@Operation(summary = "아티스트 검색", description = "DiscPedia 내부 아티스트 목록에서 검색합니다. q가 없거나 빈 값이면 전체 목록을 이름순으로 조회합니다.")
 	@SecurityRequirement(name = "bearerAuth")
 	public ArtistSearchResponse artists(
-			@RequestParam @NotBlank String q,
+			@RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
 			@RequestParam(defaultValue = "0") @Min(0) @Max(1000) int offset) {
 		return artistService.searchArtists(q, limit, offset);

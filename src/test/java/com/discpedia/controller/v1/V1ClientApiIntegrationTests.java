@@ -17,13 +17,11 @@ import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.entity.ArtistEntity;
 import com.discpedia.entity.CollectionItemEntity;
-import com.discpedia.entity.NotificationEntity;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import com.discpedia.repository.ArtistRepository;
 import com.discpedia.repository.CollectionItemRepository;
-import com.discpedia.repository.NotificationRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinAlbumClient;
@@ -61,9 +59,6 @@ class V1ClientApiIntegrationTests {
 	@Autowired
 	private ReviewRepository reviewRepository;
 
-	@Autowired
-	private NotificationRepository notificationRepository;
-
 	@MockitoBean
 	private AladinUsedMusicClient aladinUsedMusicClient;
 
@@ -82,6 +77,7 @@ class V1ClientApiIntegrationTests {
 				"통합사용자",
 				"https://example.com/user.png"));
 		ArtistEntity artist = artistRepository.save(ArtistEntity.create("검정치마", "검정치마", "G"));
+		artistRepository.save(ArtistEntity.create("000 Default Artist", "000 Default Artist", "D"));
 		long aladinAlbumId = 111222333L;
 		ReviewEntity review = reviewRepository.save(ReviewEntity.create(
 				user,
@@ -108,13 +104,6 @@ class V1ClientApiIntegrationTests {
 				LocalDate.of(2026, 5, 1),
 				"알라딘",
 				"초판"));
-		NotificationEntity notification = notificationRepository.save(NotificationEntity.create(
-				user,
-				"FAVORITE_ARTIST_RELEASE",
-				"검정치마 신보",
-				"관심 아티스트 소식",
-				"ALBUM",
-				111222333L));
 		var newRelease = aladinMusicReleaseRepository.save(new AladinMusicReleaseItem(
 				"Team Baby LP",
 				"https://example.com/new-release",
@@ -276,6 +265,16 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.items[0].name").value("검정치마"))
 				.andExpect(jsonPath("$.items[0].initial").value("G"));
 
+		mockMvc.perform(get("/api/v1/artists").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.limit").value(20))
+				.andExpect(jsonPath("$.offset").value(0))
+				.andExpect(jsonPath("$.items[0].name").value("000 Default Artist"));
+
+		mockMvc.perform(get("/api/v1/artists").param("q", " ").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].name").value("000 Default Artist"));
+
 		mockMvc.perform(put("/api/v1/me/favorite-artists")
 						.with(jwtFor(user))
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
@@ -340,14 +339,6 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))
 				.andExpect(jsonPath("$.data.items[0].usedPrice").value(39000));
-
-		mockMvc.perform(get("/api/v1/notifications").with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].notificationId").value(notification.getId()));
-
-		mockMvc.perform(patch("/api/v1/notifications/{notificationId}/read", notification.getId()).with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.read").value(true));
 
 		mockMvc.perform(delete("/api/v1/reviews/{reviewId}", review.getId()).with(jwtFor(user)))
 				.andExpect(status().isOk());

@@ -12,7 +12,7 @@
 
 ## 현재 구현 범위 판단
 
-현재 저장소는 OAuth 로그인, JWT access token/refresh token, 알라딘 음반 검색/상세/신보/상품 조회 기반에 더해 `/api/v1` 클라이언트 API 도메인 모델을 구현했다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, 알라딘 음반 리뷰, 알라딘 컬렉션, 마켓, 알림)을 전제로 하며, 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
+현재 저장소는 OAuth 로그인, JWT access token/refresh token, 알라딘 음반 검색/상세/신보/상품 조회 기반에 더해 `/api/v1` 클라이언트 API 도메인 모델을 구현했다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, 알라딘 음반 리뷰, 알라딘 컬렉션, 마켓)을 전제로 하며, 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
 
 2026-05-13 기준으로 사용자-facing API는 내부 JPA 모델 기반 MVP 계약을 구현했다. 자체 회원가입/로그인은 제품 범위에서 지원하지 않으며, 회원가입은 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다. 앨범 검색/상세/리뷰 기준은 알라딘 `itemId`로 통일했다.
 
@@ -40,7 +40,7 @@
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
 | New Releases | `GET /aladin/new-releases` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세 화면은 통합 앨범 상세 API를 사용 | 상품 메타 확장은 별도 작업 |
-| Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
+| Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현, 검색어 없을 때 이름순 기본 목록 반환 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
 | Albums | `GET /aladin` | 완료 | 알라딘 `ItemSearch` 기반 음반 검색 구현, 검색 결과는 DB에 저장하지 않음 | 정확도 고도화가 필요하면 보조 검색/캐시 별도 작업 |
@@ -49,7 +49,7 @@
 | Reviews | `POST /albums/{albumId}/reviews` | 완료 | 알라딘 `itemId` 검증, 평점/content validation, 사용자-알라딘 상품 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}` | 완료 | 작성자 검증과 삭제 API 구현 | soft delete 정책 필요 시 별도 작업 |
-| Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 알림/취소 알림은 별도 작업 |
+| Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 이벤트 후속 처리는 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
 | Collections | `GET /collections/summary` | 완료 | 알라딘 상품 스냅샷 기반 컬렉션 통계/총 추정 가치 계산 구현 | 가격 산출 고도화는 별도 작업 |
@@ -60,8 +60,6 @@
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
 | Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현 | 중고 가격 정책 고도화는 별도 작업 |
 | Market | 상세 조회 | 완료 | 중고 음반 상세 화면은 `GET /aladin/{albumId}`의 `used` 정보를 사용 | 중고 가격 정책 고도화는 별도 작업 |
-| Notifications | `GET /notifications` | 완료 | `NotificationEntity`와 unreadOnly 목록 조회 구현 | 알림 생성 트리거 자동화는 별도 작업 |
-| Notifications | `PATCH /notifications/{notificationId}/read` | 완료 | 소유자 검증 기반 읽음 처리 API 구현 | 전체 읽음 처리 API는 별도 작업 |
 
 ## 구현 원칙
 
@@ -127,13 +125,12 @@
 | 완료 | 리뷰 수정/삭제와 작성자 권한 검증 구현 | `V1ReviewController`, `V1ReviewService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/me/reviews` 구현 | `V1UserController`, `V1ReviewService` | `V1ClientApiIntegrationTests` |
 
-### Phase 6: 홈, 마켓, 알림
+### Phase 6: 홈, 마켓
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
 | 완료 | `GET /api/v1/aladin/new-releases` 저장 신보 목록 구현 | `V1AladinController`, `V1NewReleaseService` | `V1ClientApiIntegrationTests` |
 | 완료 | 중고 거래 데이터 모델과 외부 소스 결정 | MVP는 알라딘 중고 음반 ItemList/ItemLookUp API 기반으로 구현 | 정책 문서화, `V1ClientApiIntegrationTests` |
-| 완료 | Notification 엔티티와 읽음 처리 API 구현 | `V1NotificationController`, `V1NotificationService` | `V1ClientApiIntegrationTests` |
 
 ## 우선순위
 
@@ -143,18 +140,17 @@
 4. 컬렉션 등록/목록/상세 API
 5. 리뷰 API
 6. 저장 신보 목록
-7. 마켓, 알림
+7. 마켓
 
 ## 주요 결정 필요 사항
 
 - 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
 - 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
-- 아티스트 검색은 내부 `artists` 테이블 기반으로 제공한다. 관심 아티스트 API도 내부 artist ID 기반으로 유지한다.
+- 아티스트 검색은 내부 `artists` 테이블 기반으로 제공한다. 검색어가 없거나 빈 값이면 이름순 기본 목록을 반환하며, 관심 아티스트 API도 내부 artist ID 기반으로 유지한다.
 - Album의 canonical 데이터 소스는 알라딘 Open API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 두지 않고, 리뷰는 `aladin_item_id`와 표시용 앨범 스냅샷을 저장한다.
 - 컬렉션의 canonical 데이터 소스는 알라딘 `ItemLookUp`의 `itemId`로 확정했다. 컬렉션은 `aladinItemId`와 상품 표시용 스냅샷을 저장한다.
 - 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션 추정 가치에 사용한다.
 - 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
-- 알림 API는 수동/서비스 생성 가능한 `notifications` 테이블 기반으로 먼저 구현한다. 관심 아티스트 신보 import와 알림 자동 생성 트리거는 별도 작업으로 분리한다.
 
 ## 검증 전략
 
@@ -174,10 +170,12 @@
 | 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |
 | 2026-05-14 | 내 프로필 수정 API 제거 | `PATCH /api/v1/me` 컨트롤러/서비스/DTO/문서 계약 제거 | `./gradlew test` 통과 |
 | 2026-05-13 | `/api/v1/artists`를 내부 아티스트 검색 응답으로 정리 | 내부 `artists` 테이블 검색 결과를 페이지 응답으로 반환하도록 변경 | `./gradlew test` 통과 |
-| 2026-05-07 | Phase 2-6 클라이언트 API 구현 완료 | Artist, FavoriteArtist, Album, CollectionItem, Review, Home, Portfolio, Market, Notification JPA 모델과 `/api/v1` 엔드포인트 구현. 샘플 컨트롤러 응답을 실제 서비스/엔티티 기반 응답으로 교체 | `./gradlew test` 통과 |
+| 2026-05-07 | Phase 2-6 클라이언트 API 구현 완료 | Artist, FavoriteArtist, Album, CollectionItem, Review, Home, Portfolio, Market JPA 모델과 `/api/v1` 엔드포인트 구현. 샘플 컨트롤러 응답을 실제 서비스/엔티티 기반 응답으로 교체 | `./gradlew test` 통과 |
 | 2026-05-07 | OAuth-only 인증 계약 반영 | 자체 signup/login API와 공개 경로를 제거하고, OAuth authorize/login 기반 자동 가입 계약으로 문서 갱신 | `./gradlew test` 통과 |
 | 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |
 | 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/aladin/used`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
+| 2026-05-14 | 알림 관련 API 제거 | `V1NotificationController`, `V1NotificationService`, 알림 DTO/엔티티/리포지토리와 문서 계약 제거 | `./gradlew test` 통과 |
+| 2026-05-14 | `/api/v1/artists` 기본 목록 조회 지원 | `q`를 optional로 바꾸고 검색어가 없거나 빈 값이면 이름순 전체 목록 페이지를 반환하도록 변경 | `./gradlew test` 통과 |
 | 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/aladin/used/{aladinItemId}/summary` 제거, `/api/v1/aladin/used/{aladinItemId}` 추가 | `./gradlew test` 통과 |
 | 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/aladin/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
 | 2026-05-13 | 신보 상세 조회 API 추가 | `/api/v1/aladin/new-releases/{aladinItemId}`를 알라딘 `ItemLookUp` 실시간 조회 기반으로 구현 | `./gradlew test` 통과 |
