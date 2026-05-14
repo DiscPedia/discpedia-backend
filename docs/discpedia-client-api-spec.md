@@ -108,7 +108,6 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | PATCH | `/collections/{collectionItemId}` | 컬렉션 수정 | Y |
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
-| Portfolio | GET | `/portfolio/report` | 포트폴리오 리포트 | Y |
 | Market | GET | `/aladin/used` | 중고 거래 음반 목록 | Y |
 | Notifications | GET | `/notifications` | 알림 목록 | Y |
 | Notifications | PATCH | `/notifications/{notificationId}/read` | 알림 읽음 처리 | Y |
@@ -845,58 +844,6 @@ Response `200`:
 }
 ```
 
-## 포트폴리오 API
-
-### GET `/portfolio/report`
-
-포트폴리오 변동 내역 화면을 조회한다.
-
-Query parameters:
-
-- `months`: 기본 `7`
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Portfolio report retrieved",
-  "data": {
-    "totalValue": 1274000,
-    "monthlyChangeAmount": 24000,
-    "monthlyChangeRate": 15.2,
-    "albumCount": 25,
-    "valueHistory": [
-      {
-        "month": "2025-10",
-        "label": "10월",
-        "value": 320000
-      },
-      {
-        "month": "2026-04",
-        "label": "4월",
-        "value": 1274000
-      }
-    ],
-    "genreDistribution": [
-      {
-        "genre": "음반>가요>LP",
-        "label": "LP",
-        "count": 8,
-        "ratio": 32.0
-      },
-      {
-        "genre": "음반>클래식>협주곡",
-        "label": "협주곡",
-        "count": 6,
-        "ratio": 24.0
-      }
-    ]
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
 ## 중고 거래 API
 
 ### GET `/aladin/used`
@@ -1014,7 +961,6 @@ Response `200`:
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
-| 포트폴리오 변동 내역 | `GET /portfolio/report` |
 | 중고 거래 음반 상세 | `GET /aladin/{albumId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
 | 알림 | `GET /notifications`, `PATCH /notifications/{notificationId}/read` |
@@ -1029,5 +975,4 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 4. `GET /aladin`, `GET /aladin/{albumId}`
 5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
-7. `GET /portfolio/report`
-8. `GET /aladin/used`, `GET /aladin/{albumId}`, `GET /notifications`
+7. `GET /aladin/used`, `GET /aladin/{albumId}`, `GET /notifications`

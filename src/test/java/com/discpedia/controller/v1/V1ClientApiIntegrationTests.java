@@ -336,14 +336,6 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.items[0].title").value("Team Baby LP"))
 				.andExpect(jsonPath("$.data.items[0].mediaType").value("LP"));
 
-		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.totalValue").value(1274000))
-				.andExpect(jsonPath("$.data.albumCount").value(25))
-				.andExpect(jsonPath("$.data.genreDistribution[0].genre").value("음반>가요>LP"))
-				.andExpect(jsonPath("$.data.genreDistribution[0].label").value("LP"))
-				.andExpect(jsonPath("$.data.genreDistribution[0].ratio").value(32.0));
-
 		mockMvc.perform(get("/api/v1/aladin/used").with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))

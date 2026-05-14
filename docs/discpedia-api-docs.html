@@ -137,7 +137,6 @@
 				{ name: "Albums" },
 				{ name: "Reviews" },
 				{ name: "Collections" },
-				{ name: "Portfolio" },
 				{ name: "Market" },
 				{ name: "Notifications" }
 			],
@@ -357,15 +356,6 @@
 						security: auth,
 						parameters: [{ name: "collectionItemId", in: "path", required: true, schema: { type: "integer", example: 1001 } }],
 						responses: { "200": emptyOk("Collection item deleted", "Collection item deleted") }
-					}
-				},
-				"/portfolio/report": {
-					get: {
-						tags: ["Portfolio"],
-						summary: "[구현 전] 포트폴리오 리포트",
-						security: auth,
-						parameters: [{ name: "months", in: "query", schema: { type: "integer", default: 7 } }],
-						responses: { "200": ok("Portfolio report retrieved", ref("PortfolioReport")) }
 					}
 				},
 				"/aladin/used": {
@@ -750,34 +740,6 @@
 							currentEstimatedPrice: { type: "integer", example: 55000 },
 							priceChangeRate: { type: "number", example: 22.0 },
 							priceChangeAmount: { type: "integer", example: 10000 }
-						}
-					},
-					PortfolioReport: {
-						type: "object",
-						properties: {
-							totalValue: { type: "integer", example: 1274000 },
-							monthlyChangeAmount: { type: "integer", example: 24000 },
-							monthlyChangeRate: { type: "number", example: 15.2 },
-							albumCount: { type: "integer", example: 25 },
-							valueHistory: { type: "array", items: ref("PortfolioValuePoint") },
-							genreDistribution: { type: "array", items: ref("PortfolioCategory") }
-						}
-					},
-					PortfolioValuePoint: {
-						type: "object",
-						properties: {
-							month: { type: "string", example: "2026-04" },
-							label: { type: "string", example: "4월" },
-							value: { type: "integer", example: 1274000 }
-						}
-					},
-					PortfolioCategory: {
-						type: "object",
-						properties: {
-							genre: { type: "string", example: "음반>가요>LP" },
-							label: { type: "string", example: "LP" },
-							count: { type: "integer", example: 8 },
-							ratio: { type: "number", example: 32.0 }
 						}
 					},
 					MarketAlbum: {
