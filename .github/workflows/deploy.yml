@@ -1,0 +1,135 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-deploy:
+    name: Build image and deploy over SSH
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Grant execute permission for Gradle
+        run: chmod +x ./gradlew
+
+      - name: Run tests
+        run: ./gradlew test
+
+      - name: Prepare image names
+        id: image
+        run: |
+          IMAGE_NAME="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          echo "name=${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "latest=${IMAGE_NAME}:latest" >> "$GITHUB_OUTPUT"
+          echo "sha=${IMAGE_NAME}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.image.outputs.latest }}
+            ${{ steps.image.outputs.sha }}
+
+      - name: Validate deployment secrets
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          test -n "$SERVER_HOST" || (echo "SERVER_HOST secret is required" && exit 1)
+          test -n "$SERVER_USER" || (echo "SERVER_USER secret is required" && exit 1)
+          test -n "$SERVER_SSH_KEY" || (echo "SERVER_SSH_KEY secret is required" && exit 1)
+          test -n "$DEPLOY_PATH" || (echo "DEPLOY_PATH secret is required" && exit 1)
+          test -n "$PROD_ENV_FILE" || (echo "PROD_ENV_FILE secret is required" && exit 1)
+
+      - name: Prepare deployment files
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+          DISCPEDIA_IMAGE: ${{ steps.image.outputs.latest }}
+        run: |
+          mkdir -p .deploy
+          cp deploy/docker-compose.prod.yml .deploy/docker-compose.yml
+          printf '%s\n' "$PROD_ENV_FILE" > .deploy/.env
+          if grep -q '^DISCPEDIA_IMAGE=' .deploy/.env; then
+            sed -i "s|^DISCPEDIA_IMAGE=.*|DISCPEDIA_IMAGE=${DISCPEDIA_IMAGE}|" .deploy/.env
+          else
+            printf '\nDISCPEDIA_IMAGE=%s\n' "$DISCPEDIA_IMAGE" >> .deploy/.env
+          fi
+          printf '%s\n' "$DEPLOY_PATH" > .deploy/deploy_path
+
+      - name: Create deployment directory
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -eu
+            mkdir -p "${{ secrets.DEPLOY_PATH }}"
+
+      - name: Upload deployment files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: ".deploy/docker-compose.yml,.deploy/.env"
+          target: ${{ secrets.DEPLOY_PATH }}
+          strip_components: 1
+
+      - name: Deploy on server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -eu
+            cd "${{ secrets.DEPLOY_PATH }}"
+            test -s .env || (echo ".env file is missing on server" && exit 1)
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker compose pull
+            docker compose up -d
+            docker image prune -f
