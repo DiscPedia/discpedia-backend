@@ -59,6 +59,7 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `KAKAO_CLIENT_SECRET`
 - `JWT_SECRET`
 - `ALADIN_TTB_KEY`
+- `APP_OPENAPI_SERVER_URL` (`https://discpedia.roundtable02.com`처럼 Swagger가 호출할 API 서버 URL)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
 `DISCPEDIA_IMAGE`는 Actions가 배포 시 현재 GHCR 이미지로 자동 덮어씁니다.

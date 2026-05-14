@@ -47,6 +47,8 @@ aladin:
     lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
+  openapi:
+    server-url: https://discpedia.roundtable02.com
   cors:
     allowed-origins: https://swagger.example.com
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS

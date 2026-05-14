@@ -272,6 +272,8 @@ class SecurityConfigTests {
 	void openApiDocsArePublic() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.servers[0].url")
+						.value("https://discpedia.roundtable02.com"))
 				.andExpect(jsonPath("$.paths['/admin/aladin/music-new-releases/import'].post.summary")
 						.value("알라딘 음반 신간 수집"));
 	}
