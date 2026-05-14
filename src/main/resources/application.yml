@@ -63,3 +63,12 @@ app:
     refresh-cookie-path: ${JWT_REFRESH_COOKIE_PATH:/}
     refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE:false}
     refresh-cookie-same-site: ${JWT_REFRESH_COOKIE_SAME_SITE:Strict}
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.discpedia: ${LOG_LEVEL_DISCPEDIA:INFO}
+    org.springframework.security: ${LOG_LEVEL_SECURITY:WARN}
+    org.hibernate.SQL: ${LOG_LEVEL_HIBERNATE_SQL:WARN}
+  pattern:
+    console: "%level %msg%n"

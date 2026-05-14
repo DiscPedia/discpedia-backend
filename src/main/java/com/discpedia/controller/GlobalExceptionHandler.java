@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -33,6 +34,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(InvalidRefreshTokenException.class)
 	ResponseEntity<?> invalidRefreshToken(HttpServletRequest request) {
+		log.warn("invalid_refresh_token path={}", request.getRequestURI());
 		ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.clear().toString());
 		if (isV1Api(request)) {
@@ -49,6 +51,21 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(V1ApiException.class)
 	ResponseEntity<?> v1ApiException(V1ApiException ex, HttpServletRequest request) {
+		if (ex.getStatus().is5xxServerError()) {
+			log.error(
+					"v1_api_exception path={} status={} errorCode={}",
+					request.getRequestURI(),
+					ex.getStatus().value(),
+					ex.getErrorCode(),
+					ex);
+		}
+		else {
+			log.warn(
+					"v1_api_exception path={} status={} errorCode={}",
+					request.getRequestURI(),
+					ex.getStatus().value(),
+					ex.getErrorCode());
+		}
 		if (isV1Api(request)) {
 			return v1Error(
 					ex.getStatus(),
@@ -66,6 +83,7 @@ public class GlobalExceptionHandler {
 			IllegalArgumentException.class
 	})
 	ResponseEntity<?> badRequest(Exception ex, HttpServletRequest request) {
+		log.warn("bad_request path={} type={}", request.getRequestURI(), ex.getClass().getSimpleName());
 		if (isV1Api(request)) {
 			return v1Error(
 					HttpStatus.BAD_REQUEST,
@@ -79,6 +97,10 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<?> methodArgumentNotValid(MethodArgumentNotValidException ex, HttpServletRequest request) {
+		log.warn(
+				"validation_failed path={} fieldErrorCount={}",
+				request.getRequestURI(),
+				ex.getBindingResult().getFieldErrorCount());
 		if (isV1Api(request)) {
 			Map<String, String> fieldErrors = new LinkedHashMap<>();
 			for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
@@ -91,6 +113,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(HandlerMethodValidationException.class)
 	ResponseEntity<?> handlerMethodValidation(HandlerMethodValidationException ex, HttpServletRequest request) {
+		log.warn("validation_failed path={} type={}", request.getRequestURI(), ex.getClass().getSimpleName());
 		if (isV1Api(request)) {
 			return v1Error(
 					HttpStatus.BAD_REQUEST,
@@ -104,6 +127,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(NoResourceFoundException.class)
 	ResponseEntity<?> noResourceFound(NoResourceFoundException ex, HttpServletRequest request) {
+		log.debug("resource_not_found path={}", request.getRequestURI());
 		if (isV1Api(request)) {
 			return v1Error(
 					HttpStatus.NOT_FOUND,
@@ -114,6 +138,36 @@ public class GlobalExceptionHandler {
 		}
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 				.body(new ApiErrorResponse("RESOURCE_NOT_FOUND", ex.getMessage()));
+	}
+
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	ResponseEntity<?> methodNotSupported(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+		log.debug("method_not_supported path={} method={}", request.getRequestURI(), ex.getMethod());
+		if (isV1Api(request)) {
+			return v1Error(
+					HttpStatus.METHOD_NOT_ALLOWED,
+					"METHOD_NOT_ALLOWED",
+					"Method not allowed",
+					request.getRequestURI(),
+					Map.of());
+		}
+		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+				.body(new ApiErrorResponse("METHOD_NOT_ALLOWED", ex.getMessage()));
+	}
+
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<?> unhandledException(Exception ex, HttpServletRequest request) {
+		log.error("unhandled_exception path={}", request.getRequestURI(), ex);
+		if (isV1Api(request)) {
+			return v1Error(
+					HttpStatus.INTERNAL_SERVER_ERROR,
+					"INTERNAL_SERVER_ERROR",
+					"Internal server error",
+					request.getRequestURI(),
+					Map.of());
+		}
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+				.body(new ApiErrorResponse("INTERNAL_SERVER_ERROR", "Internal server error"));
 	}
 
 	private static boolean isV1Api(HttpServletRequest request) {

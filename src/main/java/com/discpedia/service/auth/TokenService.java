@@ -21,6 +21,8 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -36,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TokenService {
 
+	private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 	private static final MacAlgorithm ALGORITHM = MacAlgorithm.HS256;
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -52,11 +55,15 @@ public class TokenService {
 		Instant now = Instant.now();
 		RefreshTokenEntity current = refreshTokenRepository.findByTokenHash(sha256(refreshToken))
 				.filter(token -> token.isActive(now))
-				.orElseThrow(InvalidRefreshTokenException::new);
+				.orElseThrow(() -> {
+					log.warn("refresh_token_rotate_failed reason=invalid");
+					return new InvalidRefreshTokenException();
+				});
 		UserEntity user = current.getUser();
 		user.getProvider();
 		current.markRotated(now);
 		TokenPair tokenPair = issue(user, current.getFamilyId());
+		log.info("refresh_token_rotated user={}", userId(user));
 		return new TokenRefreshResult(tokenPair, user);
 	}
 
@@ -64,7 +71,10 @@ public class TokenService {
 	public void logout(String refreshToken) {
 		refreshTokenRepository.findByTokenHash(sha256(refreshToken))
 				.filter(token -> token.getRevokedAt() == null)
-				.ifPresent(token -> token.revoke(Instant.now()));
+				.ifPresent(token -> {
+					token.revoke(Instant.now());
+					log.info("refresh_token_revoked user={}", userId(token.getUser()));
+				});
 	}
 
 	public JwtDecoder jwtDecoder() {
@@ -79,6 +89,7 @@ public class TokenService {
 				sha256(rawRefreshToken),
 				familyId,
 				refreshExpiresAt));
+		log.info("token_pair_issued user={}", userId(user));
 		return new TokenPair(
 				issueAccessToken(user),
 				new RefreshToken(rawRefreshToken, properties.getRefreshTokenTtl().toSeconds()));
@@ -141,5 +152,9 @@ public class TokenService {
 		if (value != null) {
 			claims.claim(name, value);
 		}
+	}
+
+	private static String userId(UserEntity user) {
+		return user.getId() == null ? "unknown" : user.getId().toString();
 	}
 }

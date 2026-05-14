@@ -24,8 +24,11 @@ import com.discpedia.service.v1.V1AlbumService;
 import com.discpedia.service.v1.V1ArtistService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
@@ -36,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class SecurityConfigTests {
 
 	@Autowired
@@ -221,7 +225,24 @@ class SecurityConfigTests {
 				.andExpect(jsonPath("$.data.provider").value("KAKAO"))
 				.andExpect(jsonPath("$.data.stats.collectionCount").value(0))
 				.andExpect(jsonPath("$.data.stats.wishlistCount").value(0))
-				.andExpect(jsonPath("$.data.stats.reviewCount").value(0));
+					.andExpect(jsonPath("$.data.stats.reviewCount").value(0));
+	}
+
+	@Test
+	void requestLogUsesJwtSubjectAsUser(CapturedOutput output) throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"request-log-user",
+				"user@example.com",
+				"OAuth Name",
+				"https://example.com/oauth.png"));
+
+		mockMvc.perform(get("/api/v1/me")
+						.header(RequestLoggingFilter.REQUEST_ID_HEADER, "req-user")
+						.with(jwt().jwt(jwt -> jwt.subject(user.getId().toString()))))
+				.andExpect(status().isOk());
+
+		assertThat(output).contains("[req-user] user=" + user.getId() + ": GET /api/v1/me -> 200 [");
 	}
 
 	@Test

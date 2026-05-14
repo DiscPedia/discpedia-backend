@@ -3,6 +3,8 @@ package com.discpedia.service.auth;
 import com.discpedia.exception.V1ApiException;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,6 +18,8 @@ import org.springframework.web.client.RestClient;
 
 @Component
 public class RestClientV1OAuthProviderClient implements V1OAuthProviderClient {
+
+	private static final Logger log = LoggerFactory.getLogger(RestClientV1OAuthProviderClient.class);
 
 	private final RestClient restClient;
 
@@ -40,30 +44,60 @@ public class RestClientV1OAuthProviderClient implements V1OAuthProviderClient {
 	}
 
 	private String accessToken(ClientRegistration registration, String code, String redirectUri) {
-		Map<?, ?> response = restClient.post()
-				.uri(registration.getProviderDetails().getTokenUri())
-				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
-				.body(tokenRequest(registration, code, redirectUri))
-				.retrieve()
-				.body(Map.class);
-		Object token = response == null ? null : response.get("access_token");
-		if (token == null) {
-			throw new V1ApiException(HttpStatus.BAD_GATEWAY, "OAUTH_PROVIDER_ERROR", "OAuth token response is invalid");
+		long startedAt = System.nanoTime();
+		try {
+			Map<?, ?> response = restClient.post()
+					.uri(registration.getProviderDetails().getTokenUri())
+					.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+					.body(tokenRequest(registration, code, redirectUri))
+					.retrieve()
+					.body(Map.class);
+			Object token = response == null ? null : response.get("access_token");
+			if (token == null) {
+				throw new V1ApiException(HttpStatus.BAD_GATEWAY, "OAUTH_PROVIDER_ERROR", "OAuth token response is invalid");
+			}
+			log.info(
+					"external_api_succeeded service=oauth_provider provider={} operation=token durationMs={}",
+					registration.getRegistrationId(),
+					durationMs(startedAt));
+			return token.toString();
 		}
-		return token.toString();
+		catch (RuntimeException ex) {
+			log.warn(
+					"external_api_failed service=oauth_provider provider={} operation=token durationMs={} error={}",
+					registration.getRegistrationId(),
+					durationMs(startedAt),
+					ex.getClass().getSimpleName());
+			throw ex;
+		}
 	}
 
 	@SuppressWarnings("unchecked")
 	private Map<String, Object> userInfo(ClientRegistration registration, String accessToken) {
-		Map<?, ?> response = restClient.get()
-				.uri(registration.getProviderDetails().getUserInfoEndpoint().getUri())
-				.headers(headers -> headers.setBearerAuth(accessToken))
-				.retrieve()
-				.body(Map.class);
-		if (response == null) {
-			throw new V1ApiException(HttpStatus.BAD_GATEWAY, "OAUTH_PROVIDER_ERROR", "OAuth provider profile is invalid");
+		long startedAt = System.nanoTime();
+		try {
+			Map<?, ?> response = restClient.get()
+					.uri(registration.getProviderDetails().getUserInfoEndpoint().getUri())
+					.headers(headers -> headers.setBearerAuth(accessToken))
+					.retrieve()
+					.body(Map.class);
+			if (response == null) {
+				throw new V1ApiException(HttpStatus.BAD_GATEWAY, "OAUTH_PROVIDER_ERROR", "OAuth provider profile is invalid");
+			}
+			log.info(
+					"external_api_succeeded service=oauth_provider provider={} operation=userinfo durationMs={}",
+					registration.getRegistrationId(),
+					durationMs(startedAt));
+			return (Map<String, Object>) response;
 		}
-		return (Map<String, Object>) response;
+		catch (RuntimeException ex) {
+			log.warn(
+					"external_api_failed service=oauth_provider provider={} operation=userinfo durationMs={} error={}",
+					registration.getRegistrationId(),
+					durationMs(startedAt),
+					ex.getClass().getSimpleName());
+			throw ex;
+		}
 	}
 
 	private static MultiValueMap<String, String> tokenRequest(
@@ -77,5 +111,9 @@ public class RestClientV1OAuthProviderClient implements V1OAuthProviderClient {
 		form.add("client_id", registration.getClientId());
 		form.add("client_secret", registration.getClientSecret());
 		return form;
+	}
+
+	private static long durationMs(long startedAt) {
+		return (System.nanoTime() - startedAt) / 1_000_000;
 	}
 }

@@ -17,11 +17,24 @@ public class AladinMusicReleaseScheduler {
 
 	@Scheduled(cron = "${aladin.music-new-releases.cron:0 0 3 * * *}", zone = "Asia/Seoul")
 	public void importNewReleases() {
-		AladinMusicReleaseImportResult result = importService.importNewReleases();
-		log.info(
-				"aladin_music_new_releases_imported fetchedCount={} savedCount={} stoppedByExistingItem={}",
-				result.fetchedCount(),
-				result.savedCount(),
-				result.stoppedByExistingItem());
+		long startedAt = System.nanoTime();
+		log.info("aladin_music_new_releases_import_started");
+		try {
+			AladinMusicReleaseImportResult result = importService.importNewReleases();
+			log.info(
+					"aladin_music_new_releases_imported fetchedCount={} savedCount={} stoppedByExistingItem={} durationMs={}",
+					result.fetchedCount(),
+					result.savedCount(),
+					result.stoppedByExistingItem(),
+					durationMs(startedAt));
+		}
+		catch (RuntimeException ex) {
+			log.error("aladin_music_new_releases_import_failed durationMs={}", durationMs(startedAt), ex);
+			throw ex;
+		}
+	}
+
+	private static long durationMs(long startedAt) {
+		return (System.nanoTime() - startedAt) / 1_000_000;
 	}
 }
