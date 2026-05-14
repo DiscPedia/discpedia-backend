@@ -21,8 +21,8 @@ import lombok.NoArgsConstructor;
 @Table(
 		name = "reviews",
 		uniqueConstraints = @UniqueConstraint(
-				name = "uk_reviews_user_spotify_album",
-				columnNames = {"user_id", "spotify_album_id"}))
+				name = "uk_reviews_user_aladin_item",
+				columnNames = {"user_id", "aladin_item_id"}))
 public class ReviewEntity {
 
 	@Id
@@ -33,8 +33,8 @@ public class ReviewEntity {
 	@JoinColumn(name = "user_id", nullable = false)
 	private UserEntity user;
 
-	@Column(name = "spotify_album_id", nullable = false, length = 80)
-	private String spotifyAlbumId;
+	@Column(name = "aladin_item_id", nullable = false)
+	private Long aladinItemId;
 
 	@Column(name = "album_title", nullable = false, length = 300)
 	private String albumTitle;
@@ -65,14 +65,14 @@ public class ReviewEntity {
 
 	private ReviewEntity(
 			UserEntity user,
-			String spotifyAlbumId,
+			Long aladinItemId,
 			String albumTitle,
 			String albumArtistName,
 			String albumCoverImageUrl,
 			double rating,
 			String content) {
 		this.user = user;
-		this.spotifyAlbumId = spotifyAlbumId;
+		this.aladinItemId = aladinItemId;
 		this.albumTitle = albumTitle;
 		this.albumArtistName = albumArtistName;
 		this.albumCoverImageUrl = albumCoverImageUrl;
@@ -84,13 +84,13 @@ public class ReviewEntity {
 
 	public static ReviewEntity create(
 			UserEntity user,
-			String spotifyAlbumId,
+			Long aladinItemId,
 			String albumTitle,
 			String albumArtistName,
 			String albumCoverImageUrl,
 			double rating,
 			String content) {
-		return new ReviewEntity(user, spotifyAlbumId, albumTitle, albumArtistName, albumCoverImageUrl, rating, content);
+		return new ReviewEntity(user, aladinItemId, albumTitle, albumArtistName, albumCoverImageUrl, rating, content);
 	}
 
 	public void update(double rating, String content) {

@@ -3,7 +3,6 @@ package com.discpedia.controller;
 import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.exception.InvalidRefreshTokenException;
-import com.discpedia.exception.SpotifyApiException;
 import com.discpedia.exception.V1ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -115,36 +114,6 @@ public class GlobalExceptionHandler {
 		}
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 				.body(new ApiErrorResponse("RESOURCE_NOT_FOUND", ex.getMessage()));
-	}
-
-	@ExceptionHandler(SpotifyApiException.class)
-	ResponseEntity<?> spotifyApiException(SpotifyApiException ex, HttpServletRequest request) {
-		HttpStatus status = ex.getStatusCode().is4xxClientError()
-				? HttpStatus.BAD_GATEWAY
-				: HttpStatus.SERVICE_UNAVAILABLE;
-		if (ex.getCause() == null) {
-			log.warn(
-					"spotify_api_exception_mapped upstreamStatus={} responseStatus={} message={}",
-					ex.getStatusCode().value(),
-					status.value(),
-					ex.getMessage(),
-					ex);
-		} else {
-			log.warn(
-					"spotify_api_exception_mapped upstreamStatus={} responseStatus={} message={}",
-					ex.getStatusCode().value(),
-					status.value(),
-					ex.getMessage());
-		}
-		if (isV1Api(request)) {
-			return v1Error(
-					status,
-					"SPOTIFY_API_ERROR",
-					ex.getMessage(),
-					request.getRequestURI(),
-					Map.of());
-		}
-		return ResponseEntity.status(status).body(new ApiErrorResponse("SPOTIFY_API_ERROR", ex.getMessage()));
 	}
 
 	private static boolean isV1Api(HttpServletRequest request) {

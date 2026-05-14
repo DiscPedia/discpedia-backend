@@ -15,6 +15,13 @@ public final class V1ArtistDtos {
 			@Schema(example = "Z") String initial) {
 	}
 
+	public record ArtistSearchResponse(
+			@Schema(example = "20") int limit,
+			@Schema(example = "0") int offset,
+			@Schema(example = "1") long total,
+			List<FavoriteArtistResponse> items) {
+	}
+
 	public record UpdateFavoriteArtistsRequest(
 			@NotNull @Schema(example = "[1, 4]") List<Long> artistIds,
 			@Schema(example = "true") boolean completeOnboarding) {

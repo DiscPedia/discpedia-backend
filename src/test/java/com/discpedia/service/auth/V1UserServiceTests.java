@@ -2,7 +2,6 @@ package com.discpedia.service.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.discpedia.dto.v1.V1UserDtos.UpdateProfileRequest;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -44,21 +43,4 @@ class V1UserServiceTests {
 		assertThat(profile.stats().reviewCount()).isZero();
 	}
 
-	@Test
-	void updatesAuthenticatedUserProfilePartially() {
-		UserEntity user = userRepository.save(UserEntity.oauth(
-				"google",
-				"google-sub-1",
-				"user@example.com",
-				"OAuth Name",
-				"https://example.com/oauth.png"));
-
-		var profile = userService.updateProfile(
-				user.getId(),
-				new UpdateProfileRequest("레코드콜렉터", "인디 록 매니아", null));
-
-		assertThat(profile.nickname()).isEqualTo("레코드콜렉터");
-		assertThat(profile.bio()).isEqualTo("인디 록 매니아");
-		assertThat(profile.profileImageUrl()).isEqualTo("https://example.com/oauth.png");
-	}
 }

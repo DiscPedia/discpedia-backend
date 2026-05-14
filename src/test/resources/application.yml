@@ -42,12 +42,9 @@ aladin:
   used-music:
     lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
     timeout: 5s
-
-spotify:
-  client-id: test-spotify-client-id
-  client-secret: test-spotify-client-secret
-  default-market: KR
-  timeout: 5s
+  albums:
+    search-endpoint: http://www.aladin.co.kr/ttb/api/ItemSearch.aspx
+    lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
   jwt:

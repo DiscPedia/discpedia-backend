@@ -181,16 +181,9 @@
 						summary: "내 프로필 조회",
 						security: auth,
 						responses: { "200": ok("My profile retrieved", ref("UserProfile")) }
-					},
-					patch: {
-						tags: ["User"],
-						summary: "내 프로필 수정",
-						security: auth,
-						requestBody: { required: true, content: json(ref("UpdateProfileRequest")) },
-						responses: { "200": ok("My profile updated", ref("UserProfile")) }
 					}
 				},
-				"/new-releases": {
+				"/aladin/new-releases": {
 					get: {
 						tags: ["New Releases"],
 						summary: "저장된 알라딘 신보 목록",
@@ -206,11 +199,10 @@
 						security: auth,
 						parameters: [
 							{ name: "q", in: "query", required: true, schema: { type: "string", example: "iu" } },
-							{ name: "market", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$", example: "KR" } },
 							{ name: "limit", in: "query", schema: { type: "integer", default: 20, minimum: 1, maximum: 50 } },
 							{ name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0, maximum: 1000 } }
 						],
-						responses: { "200": rawOk("Spotify artists retrieved", ref("SpotifyArtistSearchResponse")) }
+						responses: { "200": rawOk("Artists retrieved", ref("ArtistSearchResponse")) }
 					}
 				},
 				"/me/favorite-artists": {
@@ -228,26 +220,26 @@
 						responses: { "200": ok("Favorite artists updated", ref("UpdateFavoriteArtistsResponse")) }
 					}
 				},
-				"/albums": {
+				"/aladin": {
 					get: {
 						tags: ["Albums"],
-						summary: "Spotify 앨범 검색",
+						summary: "알라딘 음반 검색",
 						security: auth,
 						parameters: [
 							{ name: "q", in: "query", required: true, schema: { type: "string", example: "iu" } },
-							{ name: "market", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$", example: "KR" } },
-							{ name: "limit", in: "query", schema: { type: "integer", default: 5, minimum: 1, maximum: 10 } },
-							{ name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0, maximum: 1000 } }
+							{ name: "artist", in: "query", schema: { type: "string", example: "검정치마" } },
+							{ name: "limit", in: "query", schema: { type: "integer", default: 5, minimum: 1, maximum: 50 } },
+							{ name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0, maximum: 199 } }
 						],
-						responses: { "200": rawOk("Spotify albums retrieved", ref("SpotifyAlbumSearchResponse")) }
+						responses: { "200": rawOk("Albums retrieved", ref("AlbumSearchResponse")) }
 					}
 				},
-				"/albums/{albumId}": {
+				"/aladin/{albumId}": {
 					get: {
 						tags: ["Albums"],
 						summary: "음반 상세 조회",
 						security: auth,
-						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } }],
+						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 393132321 } }],
 						responses: { "200": ok("Album detail retrieved", ref("AlbumDetail")) }
 					}
 				},
@@ -257,7 +249,7 @@
 						summary: "음반 리뷰 목록",
 						security: auth,
 						parameters: [
-							{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } },
+							{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 393132321 } },
 							{ name: "sort", in: "query", schema: ref("ReviewSort") },
 							...commonPageParams.filter((param) => param.name !== "sort")
 						],
@@ -267,7 +259,7 @@
 						tags: ["Reviews"],
 						summary: "리뷰 작성",
 						security: auth,
-						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "string", example: "album-1" } }],
+						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 393132321 } }],
 						requestBody: { required: true, content: json(ref("ReviewRequest")) },
 						responses: { "201": ok("Review created", ref("ReviewCreated")) }
 					}
@@ -370,13 +362,13 @@
 				"/portfolio/report": {
 					get: {
 						tags: ["Portfolio"],
-						summary: "포트폴리오 리포트",
+						summary: "[구현 전] 포트폴리오 리포트",
 						security: auth,
 						parameters: [{ name: "months", in: "query", schema: { type: "integer", default: 7 } }],
 						responses: { "200": ok("Portfolio report retrieved", ref("PortfolioReport")) }
 					}
 				},
-				"/market/albums": {
+				"/aladin/used": {
 					get: {
 						tags: ["Market"],
 						summary: "알라딘 최신 중고 음반 목록",
@@ -385,15 +377,6 @@
 							...commonPageParams.filter((param) => param.name !== "sort")
 						],
 						responses: { "200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))) }
-					}
-				},
-				"/market/albums/{aladinItemId}": {
-					get: {
-						tags: ["Market"],
-						summary: "알라딘 중고 음반 상세",
-						security: auth,
-						parameters: [{ name: "aladinItemId", in: "path", required: true, schema: { type: "integer", example: 393132321 } }],
-						responses: { "200": ok("Market album detail retrieved", ref("MarketAlbumDetail")) }
 					}
 				},
 				"/notifications": {
@@ -489,14 +472,6 @@
 							}
 						}
 					},
-					UpdateProfileRequest: {
-						type: "object",
-						properties: {
-							nickname: { type: "string", maxLength: 50, example: "레코드콜렉터" },
-							bio: { type: "string", maxLength: 500, example: "인디 록 매니아" },
-							profileImageUrl: { type: "string", format: "uri", example: "https://cdn.example.com/profile/alice.png" }
-						}
-					},
 					NewRelease: {
 						type: "object",
 						properties: {
@@ -514,29 +489,13 @@
 							publisher: { type: "string", example: "알라딘(디폴트)" }
 						}
 					},
-					SpotifyArtistSearchResponse: {
+					ArtistSearchResponse: {
 						type: "object",
 						properties: {
 							limit: { type: "integer", example: 20 },
 							offset: { type: "integer", example: 0 },
 							total: { type: "integer", example: 1 },
-							next: { type: ["string", "null"], format: "uri", example: null },
-							previous: { type: ["string", "null"], format: "uri", example: null },
-							items: { type: "array", items: ref("SpotifyArtistDetail") }
-						}
-					},
-					SpotifyArtistDetail: {
-						type: "object",
-						properties: {
-							id: { type: "string", example: "artist-1" },
-							name: { type: "string", example: "IU" },
-							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/artist/artist-1" },
-							href: { type: "string", format: "uri", example: "https://api.spotify.com/v1/artists/artist-1" },
-							uri: { type: "string", example: "spotify:artist:artist-1" },
-							images: { type: "array", items: ref("SpotifyImage") },
-							genres: { type: "array", items: { type: "string" }, example: ["k-pop"] },
-							popularity: { type: ["integer", "null"], example: 85 },
-							followersTotal: { type: ["integer", "null"], example: 1234567 }
+							items: { type: "array", items: ref("FavoriteArtist") }
 						}
 					},
 					FavoriteArtist: {
@@ -562,63 +521,67 @@
 							onboardingCompleted: { type: "boolean", example: true }
 						}
 					},
-					SpotifyAlbumSearchResponse: {
+					AlbumSearchResponse: {
 						type: "object",
 						properties: {
 							limit: { type: "integer", example: 5 },
 							offset: { type: "integer", example: 0 },
 							total: { type: "integer", example: 1 },
-							next: { type: ["string", "null"], format: "uri", example: null },
-							previous: { type: ["string", "null"], format: "uri", example: null },
-							items: { type: "array", items: ref("SpotifyAlbum") }
+							items: { type: "array", items: ref("Album") }
 						}
 					},
-					SpotifyAlbum: {
+					Album: {
 						type: "object",
 						properties: {
-							id: { type: "string", example: "album-1" },
-							name: { type: "string", example: "OK Computer" },
-							albumType: { type: "string", example: "album" },
-							totalTracks: { type: "integer", example: 12 },
-							releaseDate: { type: "string", example: "1997-05-28" },
-							releaseDatePrecision: { type: "string", example: "day" },
-							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/album/album-1" },
-							uri: { type: "string", example: "spotify:album:album-1" },
-							images: { type: "array", items: ref("SpotifyImage") },
-							artists: { type: "array", items: ref("SpotifyArtist") }
-						}
-					},
-					SpotifyImage: {
-						type: "object",
-						properties: {
-							url: { type: "string", format: "uri", example: "https://i.scdn.co/image/example" },
-							height: { type: ["integer", "null"], example: 640 },
-							width: { type: ["integer", "null"], example: 640 }
-						}
-					},
-					SpotifyArtist: {
-						type: "object",
-						properties: {
-							id: { type: "string", example: "artist-1" },
-							name: { type: "string", example: "Radiohead" },
-							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/artist/artist-1" },
-							uri: { type: "string", example: "spotify:artist:artist-1" }
+							aladinItemId: { type: "integer", example: 393132321 },
+							title: { type: "string", example: "Team Baby LP" },
+							artistName: { type: "string", example: "검정치마" },
+							mediaType: ref("MediaType"),
+							releaseDate: { type: "string", example: "2026-05-13" },
+							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/team-baby.jpg" },
+							productUrl: { type: "string", format: "uri", example: "https://example.com/product" },
+							publisher: { type: "string", example: "알라딘(디폴트)" },
+							categoryName: { type: "string", example: "음반>가요>LP" },
+							priceSales: { type: "integer", example: 39000 },
+							priceStandard: { type: "integer", example: 55000 }
 						}
 					},
 					AlbumDetail: {
 						type: "object",
 						properties: {
-							albumId: { type: "string", example: "album-1" },
-							name: { type: "string", example: "OK Computer" },
-							albumType: { type: "string", example: "album" },
-							totalTracks: { type: "integer", example: 12 },
-							releaseDate: { type: "string", example: "1997-05-28" },
-							releaseDatePrecision: { type: "string", example: "day" },
-							spotifyUrl: { type: "string", format: "uri", example: "https://open.spotify.com/album/album-1" },
-							uri: { type: "string", example: "spotify:album:album-1" },
-							images: { type: "array", items: ref("SpotifyImage") },
-							artists: { type: "array", items: ref("SpotifyArtist") },
+							aladinItemId: { type: "integer", example: 393132321 },
+							title: { type: "string", example: "Team Baby LP" },
+							artistName: { type: "string", example: "검정치마" },
+							mediaType: ref("MediaType"),
+							releaseDate: { type: "string", example: "2026-05-13" },
+							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/team-baby.jpg" },
+							productUrl: { type: "string", format: "uri", example: "https://example.com/product" },
+							publisher: { type: "string", example: "알라딘(디폴트)" },
+							categoryName: { type: "string", example: "음반>가요>LP" },
+							priceSales: { type: "integer", example: 39000 },
+							priceStandard: { type: "integer", example: 55000 },
+							description: { type: "string", example: "상품 설명" },
+							isbn: { type: ["string", "null"], example: "U123" },
+							isbn13: { type: ["string", "null"], example: "9790000000001" },
+							mallType: { type: "string", example: "MUSIC" },
+							stockStatus: { type: ["string", "null"], example: "" },
+							mileage: { type: "integer", example: 0 },
+							salesPoint: { type: "integer", example: 31 },
+							adult: { type: "boolean", example: false },
+							fixedPrice: { type: "boolean", example: true },
+							customerReviewRank: { type: "integer", example: 0 },
+							subInfo: { type: ["object", "null"] },
+							used: ref("AlbumUsedInfo"),
 							reviewSummary: ref("ReviewSummary")
+						}
+					},
+					AlbumUsedInfo: {
+						type: "object",
+						properties: {
+							usedPrice: { type: "integer", example: 39000 },
+							originalPrice: { type: "integer", example: 55000 },
+							usedType: { type: ["string", "null"], example: "userUsed" },
+							subInfo: { type: ["object", "null"], additionalProperties: true }
 						}
 					},
 					ReviewSummary: {
@@ -662,7 +625,7 @@
 						type: "object",
 						properties: {
 							reviewId: { type: "integer", example: 10 },
-							albumId: { type: "string", example: "album-1" },
+							albumId: { type: "integer", example: 393132321 },
 							rating: { type: "number", example: 4.5 },
 							content: { type: "string", example: "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다." },
 							createdAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" }
@@ -689,10 +652,10 @@
 					AlbumBrief: {
 						type: "object",
 						properties: {
-							albumId: { type: "string", example: "album-1" },
-							title: { type: "string", example: "OK Computer" },
-							artistName: { type: "string", example: "Radiohead" },
-							coverImageUrl: { type: "string", format: "uri", example: "https://i.scdn.co/image/cover" }
+							albumId: { type: "integer", example: 393132321 },
+							title: { type: "string", example: "Team Baby LP" },
+							artistName: { type: "string", example: "검정치마" },
+							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/team-baby.jpg" }
 						}
 					},
 					CollectionSummary: {
@@ -831,33 +794,6 @@
 							usedType: { type: "string", example: "userUsed" },
 							categoryName: { type: "string", example: "중고샵>음반>LP>팝" },
 							publisher: { type: "string", example: "알라딘(디폴트)" }
-						}
-					},
-					MarketAlbumDetail: {
-						type: "object",
-						properties: {
-							aladinItemId: { type: "integer", example: 393132321 },
-							title: { type: "string", example: "Team Baby LP" },
-							artistName: { type: "string", example: "검정치마" },
-							mediaType: ref("MediaType"),
-							usedPrice: { type: "integer", example: 39000 },
-							originalPrice: { type: "integer", example: 55000 },
-							coverImageUrl: { type: "string", format: "uri", example: "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg" },
-							productUrl: { type: "string", format: "uri", example: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321" },
-							usedType: { type: "string", example: "userUsed" },
-							categoryName: { type: "string", example: "중고샵>음반>LP>가요" },
-							publisher: { type: "string", example: "알라딘(디폴트)" },
-							description: { type: "string", example: "상세 설명" },
-							pubDate: { type: "string", example: "2017-05-30" },
-							isbn: { type: "string", example: "U123" },
-							isbn13: { type: "string", example: "" },
-							mallType: { type: "string", example: "USED" },
-							stockStatus: { type: "string", example: "" },
-							mileage: { type: "integer", example: 0 },
-							salesPoint: { type: "integer", example: 31 },
-							adult: { type: "boolean", example: false },
-							customerReviewRank: { type: "integer", example: 0 },
-							subInfo: { type: "object", additionalProperties: true }
 						}
 					},
 					Notification: {

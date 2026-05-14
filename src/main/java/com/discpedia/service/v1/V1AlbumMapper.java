@@ -16,7 +16,7 @@ final class V1AlbumMapper {
 
 	static AlbumBriefResponse toBrief(ReviewEntity review) {
 		return new AlbumBriefResponse(
-				review.getSpotifyAlbumId(),
+				review.getAladinItemId(),
 				review.getAlbumTitle(),
 				review.getAlbumArtistName(),
 				review.getAlbumCoverImageUrl());

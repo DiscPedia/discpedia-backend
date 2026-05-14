@@ -13,8 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
-	@Query("select r from ReviewEntity r join fetch r.user where r.spotifyAlbumId = :spotifyAlbumId")
-	Page<ReviewEntity> findBySpotifyAlbumIdWithUser(@Param("spotifyAlbumId") String spotifyAlbumId, Pageable pageable);
+	@Query("select r from ReviewEntity r join fetch r.user where r.aladinItemId = :aladinItemId")
+	Page<ReviewEntity> findByAladinItemIdWithUser(@Param("aladinItemId") Long aladinItemId, Pageable pageable);
 
 	@Query("select r from ReviewEntity r where r.user.id = :userId")
 	Page<ReviewEntity> findByUserId(@Param("userId") Long userId, Pageable pageable);
@@ -23,18 +23,18 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 	@Query("select r from ReviewEntity r where r.id = :reviewId")
 	Optional<ReviewEntity> findByIdForUpdate(@Param("reviewId") Long reviewId);
 
-	Optional<ReviewEntity> findByUserIdAndSpotifyAlbumId(Long userId, String spotifyAlbumId);
+	Optional<ReviewEntity> findByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
-	boolean existsByUserIdAndSpotifyAlbumId(Long userId, String spotifyAlbumId);
+	boolean existsByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
 	long countByUserId(Long userId);
 
-	@Query("select avg(r.rating) from ReviewEntity r where r.spotifyAlbumId = :spotifyAlbumId")
-	Double averageRatingBySpotifyAlbumId(@Param("spotifyAlbumId") String spotifyAlbumId);
+	@Query("select avg(r.rating) from ReviewEntity r where r.aladinItemId = :aladinItemId")
+	Double averageRatingByAladinItemId(@Param("aladinItemId") Long aladinItemId);
 
-	long countBySpotifyAlbumId(String spotifyAlbumId);
+	long countByAladinItemId(Long aladinItemId);
 
-	List<ReviewEntity> findBySpotifyAlbumId(String spotifyAlbumId);
+	List<ReviewEntity> findByAladinItemId(Long aladinItemId);
 
 	@Query("select r from ReviewEntity r join fetch r.user order by r.likeCount desc, r.createdAt desc")
 	List<ReviewEntity> findTrending(Pageable pageable);

@@ -45,7 +45,7 @@ CREATE TABLE collection_items (
 CREATE TABLE reviews (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    spotify_album_id VARCHAR(80) NOT NULL,
+    aladin_item_id BIGINT NOT NULL,
     album_title VARCHAR(300) NOT NULL,
     album_artist_name VARCHAR(300) NOT NULL,
     album_cover_image_url VARCHAR(1000),
@@ -56,7 +56,7 @@ CREATE TABLE reviews (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT uk_reviews_user_spotify_album UNIQUE (user_id, spotify_album_id),
+    CONSTRAINT uk_reviews_user_aladin_item UNIQUE (user_id, aladin_item_id),
     CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
@@ -77,5 +77,5 @@ CREATE TABLE notifications (
 
 CREATE INDEX idx_collection_items_user ON collection_items (user_id, status);
 CREATE INDEX idx_collection_items_aladin_item ON collection_items (user_id, aladin_item_id);
-CREATE INDEX idx_reviews_spotify_album ON reviews (spotify_album_id, created_at);
+CREATE INDEX idx_reviews_aladin_item ON reviews (aladin_item_id, created_at);
 CREATE INDEX idx_notifications_user_read ON notifications (user_id, read_flag, created_at);

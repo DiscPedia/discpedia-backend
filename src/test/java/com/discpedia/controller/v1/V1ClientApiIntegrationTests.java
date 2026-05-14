@@ -14,35 +14,27 @@ import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
-import com.discpedia.dto.spotify.SpotifyAlbumResponse;
-import com.discpedia.dto.spotify.SpotifyArtistResponse;
-import com.discpedia.dto.spotify.SpotifyArtistDetailResponse;
-import com.discpedia.dto.spotify.SpotifyArtistSearchResponse;
-import com.discpedia.dto.spotify.SpotifyImageResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.entity.ArtistEntity;
 import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.entity.NotificationEntity;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.UserEntity;
-import com.discpedia.exception.SpotifyApiException;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import com.discpedia.repository.ArtistRepository;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.NotificationRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.aladin.AladinAlbumClient;
 import com.discpedia.service.aladin.AladinMusicReleaseClient;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
-import com.discpedia.service.spotify.SpotifyAlbumService;
-import com.discpedia.service.spotify.SpotifyArtistService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -79,10 +71,7 @@ class V1ClientApiIntegrationTests {
 	private AladinMusicReleaseClient aladinMusicReleaseClient;
 
 	@MockitoBean
-	private SpotifyAlbumService spotifyAlbumService;
-
-	@MockitoBean
-	private SpotifyArtistService spotifyArtistService;
+	private AladinAlbumClient aladinAlbumClient;
 
 	@Test
 	void clientApiDomainEndpointsUsePersistedData() throws Exception {
@@ -93,10 +82,10 @@ class V1ClientApiIntegrationTests {
 				"통합사용자",
 				"https://example.com/user.png"));
 		ArtistEntity artist = artistRepository.save(ArtistEntity.create("검정치마", "검정치마", "G"));
-		String spotifyAlbumId = "spotify-album-team-baby";
+		long aladinAlbumId = 111222333L;
 		ReviewEntity review = reviewRepository.save(ReviewEntity.create(
 				user,
-				spotifyAlbumId,
+				aladinAlbumId,
 				"Team Baby",
 				"검정치마",
 				"https://example.com/team-baby.jpg",
@@ -186,9 +175,44 @@ class V1ClientApiIntegrationTests {
 								  }
 								}
 								"""))));
+		AladinUsedMusicResponse albumUsedMusicResponse = new AladinUsedMusicResponse(
+				1,
+				1,
+				1,
+				List.of(new AladinUsedMusicItem(
+						"[중고] Team Baby LP",
+						"https://example.com/used",
+						"검정치마",
+						"2026-05-13",
+						"",
+						"U123",
+						"",
+						aladinAlbumId,
+						39000,
+						55000,
+						"USED",
+						"",
+						0,
+						"https://example.com/used.jpg",
+						1,
+						"중고샵>음반>LP>가요",
+						"알라딘(디폴트)",
+						0,
+						false,
+						0,
+						new ObjectMapper().readTree("""
+								{
+								  "usedType": "userUsed",
+								  "usedList": {
+								    "userUsed": {
+								      "minPrice": 39000
+								    }
+								  }
+								}
+								"""))));
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 10)).thenReturn(usedMusicResponse);
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20)).thenReturn(usedMusicResponse);
-		when(aladinUsedMusicClient.fetchUsedMusicDetail(393132321L)).thenReturn(usedMusicResponse);
+		when(aladinUsedMusicClient.fetchUsedMusicDetail(aladinAlbumId)).thenReturn(albumUsedMusicResponse);
 		when(aladinMusicReleaseClient.fetchMusicReleaseDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of(new AladinMusicReleaseItem(
 						"Team Baby LP",
@@ -219,45 +243,38 @@ class V1ClientApiIntegrationTests {
 								  "subTitle": "Gatefold"
 								}
 								""")))));
-		when(spotifyAlbumService.getAlbum(spotifyAlbumId, null))
-				.thenReturn(new SpotifyAlbumResponse(
-						spotifyAlbumId,
-						"Team Baby",
-						"album",
-						12,
-						"2017-05-30",
-						"day",
-						"https://open.spotify.com/album/" + spotifyAlbumId,
-						"spotify:album:" + spotifyAlbumId,
-						List.of(new SpotifyImageResponse("https://example.com/team-baby.jpg", 640, 640)),
-						List.of(new SpotifyArtistResponse(
-								"spotify-artist-team-baby",
-								"검정치마",
-								"https://open.spotify.com/artist/spotify-artist-team-baby",
-								"spotify:artist:spotify-artist-team-baby"))));
-		when(spotifyArtistService.searchArtists("검정치마", null, 20, 0))
-				.thenReturn(new SpotifyArtistSearchResponse(
-						20,
+		when(aladinAlbumClient.fetchAlbumDetail(aladinAlbumId))
+				.thenReturn(new AladinMusicReleaseResponse(List.of(new AladinMusicReleaseItem(
+						"Team Baby LP",
+						"https://example.com/new-release",
+						"검정치마",
+						"2026-05-13",
+						"신보 설명",
+						null,
+						"9790000000001",
+						aladinAlbumId,
+						39000,
+						55000,
+						"MUSIC",
+						"",
 						0,
+						"https://example.com/new-release.jpg",
 						1,
+						"음반>가요>LP",
+						"알라딘(디폴트)",
+						31,
+						false,
+						true,
+						0,
 						null,
 						null,
-						List.of(new SpotifyArtistDetailResponse(
-								"spotify-artist-1",
-								"검정치마",
-								"https://open.spotify.com/artist/spotify-artist-1",
-								"https://api.spotify.com/v1/artists/spotify-artist-1",
-								"spotify:artist:spotify-artist-1",
-								List.of(new SpotifyImageResponse("https://i.scdn.co/image/artist", 640, 640)),
-								List.of("k-indie"),
-								70,
-								100000))));
+						null))));
 
 		mockMvc.perform(get("/api/v1/artists").param("q", "검정치마").with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.items[0].id").value("spotify-artist-1"))
+				.andExpect(jsonPath("$.items[0].artistId").value(artist.getId()))
 				.andExpect(jsonPath("$.items[0].name").value("검정치마"))
-				.andExpect(jsonPath("$.items[0].spotifyUrl").value("https://open.spotify.com/artist/spotify-artist-1"));
+				.andExpect(jsonPath("$.items[0].initial").value("G"));
 
 		mockMvc.perform(put("/api/v1/me/favorite-artists")
 						.with(jwtFor(user))
@@ -271,10 +288,12 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.onboardingCompleted").value(true));
 
-		mockMvc.perform(get("/api/v1/albums/{albumId}", spotifyAlbumId).with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/aladin/{albumId}", aladinAlbumId).with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.albumId").value(spotifyAlbumId))
-				.andExpect(jsonPath("$.data.name").value("Team Baby"))
+				.andExpect(jsonPath("$.data.aladinItemId").value(aladinAlbumId))
+				.andExpect(jsonPath("$.data.title").value("Team Baby LP"))
+				.andExpect(jsonPath("$.data.used.usedPrice").value(39000))
+				.andExpect(jsonPath("$.data.used.usedType").value("userUsed"))
 				.andExpect(jsonPath("$.data.reviewSummary.ratingCount").value(1));
 
 		mockMvc.perform(get("/api/v1/collections/summary").with(jwtFor(user)))
@@ -286,7 +305,7 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.collectionItemId").value(item.getId()))
 				.andExpect(jsonPath("$.data.album.aladinItemId").value(111222333L));
 
-		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", spotifyAlbumId).with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", aladinAlbumId).with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()))
 				.andExpect(jsonPath("$.data.items[0].likeCount").value(0))
@@ -307,9 +326,9 @@ class V1ClientApiIntegrationTests {
 		mockMvc.perform(get("/api/v1/me/reviews").with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()))
-				.andExpect(jsonPath("$.data.items[0].album.albumId").value(spotifyAlbumId));
+				.andExpect(jsonPath("$.data.items[0].album.albumId").value(aladinAlbumId));
 
-		mockMvc.perform(get("/api/v1/new-releases").with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/aladin/new-releases").with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.message").value("New releases retrieved"))
 				.andExpect(jsonPath("$.data.items[0].newReleaseId").value(newRelease.getId()))
@@ -317,35 +336,18 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.items[0].title").value("Team Baby LP"))
 				.andExpect(jsonPath("$.data.items[0].mediaType").value("LP"));
 
-		mockMvc.perform(get("/api/v1/new-releases/{aladinItemId}", 111222333L).with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.message").value("New release detail retrieved"))
-				.andExpect(jsonPath("$.data.aladinItemId").value(111222333L))
-				.andExpect(jsonPath("$.data.title").value("Team Baby LP"))
-				.andExpect(jsonPath("$.data.artistName").value("검정치마"))
-				.andExpect(jsonPath("$.data.mediaType").value("LP"))
-				.andExpect(jsonPath("$.data.description").value("신보 설명"))
-				.andExpect(jsonPath("$.data.subInfo.subTitle").value("Gatefold"));
-
 		mockMvc.perform(get("/api/v1/portfolio/report").with(jwtFor(user)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.totalValue").value(45000))
-				.andExpect(jsonPath("$.data.albumCount").value(1))
+				.andExpect(jsonPath("$.data.totalValue").value(1274000))
+				.andExpect(jsonPath("$.data.albumCount").value(25))
 				.andExpect(jsonPath("$.data.genreDistribution[0].genre").value("음반>가요>LP"))
 				.andExpect(jsonPath("$.data.genreDistribution[0].label").value("LP"))
-				.andExpect(jsonPath("$.data.genreDistribution[0].ratio").value(100.0));
+				.andExpect(jsonPath("$.data.genreDistribution[0].ratio").value(32.0));
 
-		mockMvc.perform(get("/api/v1/market/albums").with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/aladin/used").with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))
 				.andExpect(jsonPath("$.data.items[0].usedPrice").value(39000));
-
-		mockMvc.perform(get("/api/v1/market/albums/{aladinItemId}", 393132321L).with(jwtFor(user)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.message").value("Market album detail retrieved"))
-				.andExpect(jsonPath("$.data.aladinItemId").value(393132321L))
-				.andExpect(jsonPath("$.data.usedPrice").value(39000))
-				.andExpect(jsonPath("$.data.subInfo.usedType").value("userUsed"));
 
 		mockMvc.perform(get("/api/v1/notifications").with(jwtFor(user)))
 				.andExpect(status().isOk())
@@ -368,10 +370,10 @@ class V1ClientApiIntegrationTests {
 				"좋아요사용자",
 				"https://example.com/like-user.png"));
 		ArtistEntity artist = artistRepository.save(ArtistEntity.create("새소년", "Se So Neon", "S"));
-		String spotifyAlbumId = "spotify-album-nonadaptation";
+		long aladinAlbumId = 222111000L;
 		ReviewEntity review = reviewRepository.save(ReviewEntity.create(
 				user,
-				spotifyAlbumId,
+				aladinAlbumId,
 				"비적응",
 				artist.getName(),
 				"https://example.com/nonadaptation.jpg",
@@ -389,7 +391,7 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.likeCount").value(1))
 				.andExpect(jsonPath("$.data.likedByMe").value(true));
 
-		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", spotifyAlbumId).with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", aladinAlbumId).with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].reviewId").value(review.getId()))
 				.andExpect(jsonPath("$.data.items[0].likeCount").value(1))
@@ -405,7 +407,7 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.likeCount").value(0))
 				.andExpect(jsonPath("$.data.likedByMe").value(false));
 
-		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", spotifyAlbumId).with(jwtFor(user)))
+		mockMvc.perform(get("/api/v1/albums/{albumId}/reviews", aladinAlbumId).with(jwtFor(user)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].likeCount").value(0))
 				.andExpect(jsonPath("$.data.items[0].likedByMe").value(false));
@@ -472,33 +474,43 @@ class V1ClientApiIntegrationTests {
 	}
 
 	@Test
-	void createsReviewForSpotifyAlbumAndRejectsDuplicateOrMissingAlbum() throws Exception {
+	void createsReviewForAladinAlbumAndRejectsDuplicateOrMissingAlbum() throws Exception {
 		UserEntity user = userRepository.save(UserEntity.oauth(
 				"kakao",
 				"review-create-user",
 				"review-create@example.com",
 				"리뷰사용자",
 				null));
-		when(spotifyAlbumService.getAlbum("spotify-album-review", null))
-				.thenReturn(new SpotifyAlbumResponse(
-						"spotify-album-review",
-						"OK Computer",
-						"album",
-						12,
+		when(aladinAlbumClient.fetchAlbumDetail(333444555L))
+				.thenReturn(new AladinMusicReleaseResponse(List.of(new AladinMusicReleaseItem(
+						"OK Computer CD",
+						"https://example.com/ok-computer",
+						"Radiohead",
 						"1997-05-28",
-						"day",
-						"https://open.spotify.com/album/spotify-album-review",
-						"spotify:album:spotify-album-review",
-						List.of(new SpotifyImageResponse("https://example.com/ok-computer.jpg", 640, 640)),
-						List.of(new SpotifyArtistResponse(
-								"spotify-artist-radiohead",
-								"Radiohead",
-								"https://open.spotify.com/artist/spotify-artist-radiohead",
-								"spotify:artist:spotify-artist-radiohead"))));
-		when(spotifyAlbumService.getAlbum("missing-spotify-album", null))
-				.thenThrow(new SpotifyApiException(HttpStatus.NOT_FOUND, "Spotify album not found"));
+						"상품 설명",
+						null,
+						"9790000000003",
+						333444555L,
+						19000,
+						22000,
+						"MUSIC",
+						"",
+						0,
+						"https://example.com/ok-computer.jpg",
+						1,
+						"음반>록>CD",
+						"알라딘(디폴트)",
+						31,
+						false,
+						true,
+						0,
+						null,
+						null,
+						null))));
+		when(aladinAlbumClient.fetchAlbumDetail(999888777L))
+				.thenReturn(new AladinMusicReleaseResponse(List.of()));
 
-		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", "spotify-album-review")
+		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", 333444555L)
 						.with(jwtFor(user))
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
 						.content("""
@@ -508,9 +520,9 @@ class V1ClientApiIntegrationTests {
 								}
 								"""))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.data.albumId").value("spotify-album-review"));
+				.andExpect(jsonPath("$.data.albumId").value(333444555L));
 
-		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", "spotify-album-review")
+		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", 333444555L)
 						.with(jwtFor(user))
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
 						.content("""
@@ -522,7 +534,7 @@ class V1ClientApiIntegrationTests {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.data.errorCode").value("REVIEW_ALREADY_EXISTS"));
 
-		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", "missing-spotify-album")
+		mockMvc.perform(post("/api/v1/albums/{albumId}/reviews", 999888777L)
 						.with(jwtFor(user))
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
 						.content("""

@@ -52,12 +52,9 @@ aladin:
   used-music:
     lookup-endpoint: ${ALADIN_USED_MUSIC_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
     timeout: ${ALADIN_USED_MUSIC_TIMEOUT:5s}
-
-spotify:
-  client-id: ${SPOTIFY_CLIENT_ID:}
-  client-secret: ${SPOTIFY_CLIENT_SECRET:}
-  default-market: ${SPOTIFY_DEFAULT_MARKET:KR}
-  timeout: ${SPOTIFY_TIMEOUT:5s}
+  albums:
+    search-endpoint: ${ALADIN_ALBUM_SEARCH_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemSearch.aspx}
+    lookup-endpoint: ${ALADIN_ALBUM_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
 
 app:
   jwt:

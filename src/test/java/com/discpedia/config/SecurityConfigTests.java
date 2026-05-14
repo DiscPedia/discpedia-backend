@@ -15,13 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.discpedia.dto.aladin.AladinMusicReleaseImportResult;
 import com.discpedia.dto.auth.AccessToken;
 import com.discpedia.dto.auth.AuthTokenResponse;
-import com.discpedia.dto.spotify.SpotifyAlbumSearchResponse;
-import com.discpedia.dto.spotify.SpotifyArtistSearchResponse;
+import com.discpedia.dto.v1.V1AlbumDtos.AlbumSearchResponse;
+import com.discpedia.dto.v1.V1ArtistDtos.ArtistSearchResponse;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinMusicReleaseImportService;
-import com.discpedia.service.spotify.SpotifyAlbumService;
-import com.discpedia.service.spotify.SpotifyArtistService;
+import com.discpedia.service.v1.V1AlbumService;
+import com.discpedia.service.v1.V1ArtistService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,10 +45,10 @@ class SecurityConfigTests {
 	private AladinMusicReleaseImportService importService;
 
 	@MockitoBean
-	private SpotifyAlbumService albumService;
+	private V1AlbumService albumService;
 
 	@MockitoBean
-	private SpotifyArtistService artistService;
+	private V1ArtistService artistService;
 
 	@Autowired
 	private UserRepository userRepository;
@@ -129,7 +129,7 @@ class SecurityConfigTests {
 
 	@Test
 	void albumsRedirectsToLoginWhenAnonymous() throws Exception {
-		mockMvc.perform(get("/api/v1/albums").param("q", "iu"))
+		mockMvc.perform(get("/api/v1/aladin").param("q", "iu"))
 				.andExpect(status().isUnauthorized());
 	}
 
@@ -225,10 +225,10 @@ class SecurityConfigTests {
 	}
 
 	@Test
-	void v1MePatchUpdatesAuthenticatedUserProfile() throws Exception {
+	void v1MePatchIsRemoved() throws Exception {
 		UserEntity user = userRepository.save(UserEntity.oauth(
 				"google",
-				"v1-me-patch-user",
+				"v1-me-patch-removed-user",
 				"user@example.com",
 				"OAuth Name",
 				"https://example.com/oauth.png"));
@@ -242,11 +242,7 @@ class SecurityConfigTests {
 								  "bio": "인디 록 매니아"
 								}
 								"""))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.success").value(true))
-				.andExpect(jsonPath("$.data.nickname").value("레코드콜렉터"))
-				.andExpect(jsonPath("$.data.bio").value("인디 록 매니아"))
-				.andExpect(jsonPath("$.data.profileImageUrl").value("https://example.com/oauth.png"));
+				.andExpect(status().isMethodNotAllowed());
 	}
 
 	@Test
@@ -273,9 +269,9 @@ class SecurityConfigTests {
 	@Test
 	void albumsAllowsAuthenticatedUser() throws Exception {
 		when(albumService.searchAlbums("iu", null, 5, 0))
-				.thenReturn(new SpotifyAlbumSearchResponse(5, 0, 0, null, null, List.of()));
+				.thenReturn(new AlbumSearchResponse(5, 0, 0, List.of()));
 
-		mockMvc.perform(get("/api/v1/albums")
+		mockMvc.perform(get("/api/v1/aladin")
 						.param("q", "iu")
 						.with(jwt().jwt(jwt -> jwt.subject("1"))))
 				.andExpect(status().isOk())
@@ -285,8 +281,8 @@ class SecurityConfigTests {
 
 	@Test
 	void artistsAllowsAuthenticatedUser() throws Exception {
-		when(artistService.searchArtists("iu", null, 20, 0))
-				.thenReturn(new SpotifyArtistSearchResponse(20, 0, 0, null, null, List.of()));
+		when(artistService.searchArtists("iu", 20, 0))
+				.thenReturn(new ArtistSearchResponse(20, 0, 0, List.of()));
 
 		mockMvc.perform(get("/api/v1/artists")
 						.param("q", "iu")

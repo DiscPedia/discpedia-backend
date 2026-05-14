@@ -36,28 +36,28 @@ public class V1ReviewController {
 
 	private final V1ReviewService reviewService;
 
-	@GetMapping("/albums/{albumId}/reviews")
+	@GetMapping("/albums/{aladinItemId}/reviews")
 	@Operation(summary = "음반 리뷰 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<ReviewResponse>> reviews(
 			@AuthenticationPrincipal Jwt jwt,
-			@PathVariable String albumId,
+			@PathVariable Long aladinItemId,
 			@RequestParam(defaultValue = "LATEST") ReviewSort sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ApiResponse.ok("Reviews retrieved", reviewService.reviews(userId(jwt), albumId, sort, page, size));
+		return ApiResponse.ok("Reviews retrieved", reviewService.reviews(userId(jwt), aladinItemId, sort, page, size));
 	}
 
-	@PostMapping("/albums/{albumId}/reviews")
+	@PostMapping("/albums/{aladinItemId}/reviews")
 	@Operation(summary = "리뷰 작성")
 	@SecurityRequirement(name = "bearerAuth")
 	public ResponseEntity<ApiResponse<ReviewMutationResponse>> createReview(
 			@AuthenticationPrincipal Jwt jwt,
-			@PathVariable String albumId,
+			@PathVariable Long aladinItemId,
 			@Valid @RequestBody CreateReviewRequest request) {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)
-				.body(ApiResponse.ok("Review created", reviewService.create(userId(jwt), albumId, request)));
+				.body(ApiResponse.ok("Review created", reviewService.create(userId(jwt), aladinItemId, request)));
 	}
 
 	@PatchMapping("/reviews/{reviewId}")

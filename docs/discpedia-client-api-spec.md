@@ -89,14 +89,12 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
 | User | GET | `/me` | 내 프로필 조회 | Y |
-| User | PATCH | `/me` | 내 프로필 수정 | Y |
-| New Releases | GET | `/new-releases` | 저장된 알라딘 신보 목록 | Y |
-| New Releases | GET | `/new-releases/{aladinItemId}` | 알라딘 신보 상세 | Y |
+| New Releases | GET | `/aladin/new-releases` | 저장된 알라딘 신보 목록 | Y |
 | Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
 | Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
 | Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
-| Albums | GET | `/albums` | 음반 검색/목록 | Y |
-| Albums | GET | `/albums/{albumId}` | 음반 상세 조회 | Y |
+| Albums | GET | `/aladin` | 음반 검색/목록 | Y |
+| Albums | GET | `/aladin/{albumId}` | 음반 상세 조회 | Y |
 | Reviews | GET | `/albums/{albumId}/reviews` | 음반 리뷰 목록 | Y |
 | Reviews | POST | `/albums/{albumId}/reviews` | 리뷰 작성 | Y |
 | Reviews | PATCH | `/reviews/{reviewId}` | 리뷰 수정 | Y |
@@ -111,8 +109,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Portfolio | GET | `/portfolio/report` | 포트폴리오 리포트 | Y |
-| Market | GET | `/market/albums` | 중고 거래 음반 목록 | Y |
-| Market | GET | `/market/albums/{aladinItemId}` | 중고 거래 음반 상세 | Y |
+| Market | GET | `/aladin/used` | 중고 거래 음반 목록 | Y |
 | Notifications | GET | `/notifications` | 알림 목록 | Y |
 | Notifications | PATCH | `/notifications/{notificationId}/read` | 알림 읽음 처리 | Y |
 
@@ -248,25 +245,9 @@ Response `200`:
 }
 ```
 
-### PATCH `/me`
-
-내 프로필을 수정한다.
-
-Request:
-
-```json
-{
-  "nickname": "레코드콜렉터",
-  "bio": "인디 록 매니아",
-  "profileImageUrl": "https://cdn.example.com/profile/alice.png"
-}
-```
-
-Response `200`: `GET /me`와 동일한 `UserProfile` 반환
-
 ## 신보 API
 
-### GET `/new-releases`
+### GET `/aladin/new-releases`
 
 스케줄러가 알라딘 음반 신보 조회를 통해 저장한 신보 목록을 최신 저장순으로 조회한다.
 상세 조회는 목록 응답의 `aladinItemId`를 사용한다.
@@ -309,72 +290,15 @@ Response `200`:
 }
 ```
 
-### GET `/new-releases/{aladinItemId}`
-
-알라딘 음반 신보 상품 상세 정보를 조회한다.
-목록 응답의 `aladinItemId`를 path parameter로 전달하며, 서버는 알라딘 `ItemLookUp` API를 실시간 조회한다.
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "New release detail retrieved",
-  "data": {
-    "aladinItemId": 111222333,
-    "title": "Team Baby LP",
-    "artistName": "검정치마",
-    "mediaType": "LP",
-    "priceSales": 39000,
-    "priceStandard": 55000,
-    "coverImageUrl": "https://example.com/new-release.jpg",
-    "productUrl": "https://example.com/new-release",
-    "categoryName": "음반>가요>LP",
-    "publisher": "알라딘(디폴트)",
-    "description": "신보 설명",
-    "pubDate": "2026-05-13",
-    "isbn": null,
-    "isbn13": "9790000000001",
-    "mallType": "MUSIC",
-    "stockStatus": "",
-    "mileage": 0,
-    "salesPoint": 31,
-    "adult": false,
-    "fixedPrice": true,
-    "customerReviewRank": 0,
-    "subInfo": null
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
-Response `404`:
-
-```json
-{
-  "success": false,
-  "message": "New release not found",
-  "error": {
-    "status": 404,
-    "error": "Not Found",
-    "code": "NEW_RELEASE_NOT_FOUND",
-    "path": "/api/v1/new-releases/111222333",
-    "fieldErrors": {}
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
 ## 아티스트 API
 
 ### GET `/artists`
 
-Spotify 카탈로그에서 아티스트를 검색한다. 검색 결과는 DiscPedia DB에 저장하지 않는다.
+DiscPedia 내부 아티스트 목록에서 아티스트를 검색한다.
 
 Query parameters:
 
 - `q`: 검색어, 필수
-- `market`: 선택, ISO 3166-1 alpha-2 국가 코드. 예: `KR`, `US`
 - `limit`: 선택, 기본 `20`, 범위 `1..50`
 - `offset`: 선택, 기본 `0`, 범위 `0..1000`
 
@@ -385,19 +309,11 @@ Response `200`:
   "limit": 20,
   "offset": 0,
   "total": 1,
-  "next": null,
-  "previous": null,
   "items": [
     {
-      "id": "artist-1",
+      "artistId": 1,
       "name": "IU",
-      "spotifyUrl": "https://open.spotify.com/artist/artist-1",
-      "href": "https://api.spotify.com/v1/artists/artist-1",
-      "uri": "spotify:artist:artist-1",
-      "images": [],
-      "genres": ["k-pop"],
-      "popularity": 85,
-      "followersTotal": 1234567
+      "initial": "I"
     }
   ]
 }
@@ -469,16 +385,16 @@ Response `200`:
 
 ## 음반 API
 
-### GET `/albums`
+### GET `/aladin`
 
-Spotify 카탈로그에서 앨범을 검색한다. DiscPedia에서 앨범 검색 결과는 Spotify에서 조회되는 앨범을 의미하며, 검색 결과는 DB에 저장하지 않는다.
+알라딘 음반 상품을 검색한다. DiscPedia 앨범의 canonical id는 알라딘 `itemId`이며, 검색 결과는 DB에 저장하지 않는다.
 
 Query parameters:
 
 - `q`: 검색어, 필수
-- `market`: 선택, ISO 3166-1 alpha-2 국가 코드. 예: `KR`, `US`
-- `limit`: 선택, 기본 `5`, 범위 `1..10`
-- `offset`: 선택, 기본 `0`, 범위 `0..1000`
+- `artist`: 선택, 가수명. 제공되면 서버가 `q + " " + artist`로 합쳐 알라딘 `QueryType=Keyword` 검색을 수행한다.
+- `limit`: 선택, 기본 `5`, 범위 `1..50`
+- `offset`: 선택, 기본 `0`, 범위 `0..199`
 
 Response `200`:
 
@@ -487,28 +403,28 @@ Response `200`:
   "limit": 5,
   "offset": 0,
   "total": 1,
-  "next": null,
-  "previous": null,
   "items": [
     {
-      "id": "album-1",
-      "name": "OK Computer",
-      "albumType": "album",
-      "totalTracks": 12,
-      "releaseDate": "1997-05-28",
-      "releaseDatePrecision": "day",
-      "spotifyUrl": "https://open.spotify.com/album/album-1",
-      "uri": "spotify:album:album-1",
-      "images": [],
-      "artists": []
+      "aladinItemId": 393132321,
+      "title": "Team Baby LP",
+      "artistName": "검정치마",
+      "mediaType": "LP",
+      "releaseDate": "2026-05-13",
+      "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
+      "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+      "publisher": "알라딘(디폴트)",
+      "categoryName": "음반>가요>LP",
+      "priceSales": 39000,
+      "priceStandard": 55000
     }
   ]
 }
 ```
 
-### GET `/albums/{albumId}`
+### GET `/aladin/{albumId}`
 
-Spotify 앨범 상세 화면을 조회한다. `{albumId}`는 DiscPedia 내부 ID가 아니라 Spotify album ID 문자열이다.
+알라딘 음반 상품 상세 화면을 조회한다. `{albumId}`는 알라딘 `itemId` 숫자이다.
+응답은 상품 기본 정보, 알라딘 중고 정보, DiscPedia 리뷰 요약을 항상 함께 반환한다.
 
 Response `200`:
 
@@ -517,16 +433,43 @@ Response `200`:
   "success": true,
   "message": "Album detail retrieved",
   "data": {
-    "albumId": "album-1",
-    "name": "OK Computer",
-    "albumType": "album",
-    "totalTracks": 12,
-    "releaseDate": "1997-05-28",
-    "releaseDatePrecision": "day",
-    "spotifyUrl": "https://open.spotify.com/album/album-1",
-    "uri": "spotify:album:album-1",
-    "images": [],
-    "artists": [],
+    "aladinItemId": 393132321,
+    "title": "Team Baby LP",
+    "artistName": "검정치마",
+    "mediaType": "LP",
+    "releaseDate": "2026-05-13",
+    "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
+    "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
+    "publisher": "알라딘(디폴트)",
+    "categoryName": "음반>가요>LP",
+    "priceSales": 39000,
+    "priceStandard": 55000,
+    "description": "상품 설명",
+    "isbn": "U123",
+    "isbn13": "9790000000001",
+    "mallType": "MUSIC",
+    "stockStatus": "",
+    "mileage": 0,
+    "salesPoint": 31,
+    "adult": false,
+    "fixedPrice": true,
+    "customerReviewRank": 0,
+    "subInfo": {},
+    "used": {
+      "usedPrice": 39000,
+      "originalPrice": 55000,
+      "usedType": "userUsed",
+      "subInfo": {
+        "usedType": "userUsed",
+        "usedList": {
+          "userUsed": {
+            "itemCount": 1,
+            "minPrice": 39000,
+            "link": "https://www.aladin.co.kr/shop/UsedShop/wuseditemall.aspx?ItemId=393132321"
+          }
+        }
+      }
+    },
     "reviewSummary": {
       "averageRating": 4.5,
       "ratingCount": 3,
@@ -547,7 +490,7 @@ Response `200`:
 
 ### GET `/albums/{albumId}/reviews`
 
-Spotify 앨범 ID 기준으로 리뷰 목록을 조회한다.
+알라딘 `itemId` 기준으로 리뷰 목록을 조회한다.
 
 Query parameters:
 
@@ -589,7 +532,7 @@ Response `200`:
 
 ### POST `/albums/{albumId}/reviews`
 
-Spotify 앨범 ID 기준으로 리뷰를 작성한다. 서버는 Spotify 앨범 상세 조회 성공 여부로 대상 앨범 존재를 검증한다.
+알라딘 `itemId` 기준으로 리뷰를 작성한다. 서버는 알라딘 상품 상세 조회 성공 여부로 대상 음반 존재를 검증한다.
 
 Request:
 
@@ -608,7 +551,7 @@ Response `201`:
   "message": "Review created",
   "data": {
     "reviewId": 10,
-    "albumId": "album-1",
+    "albumId": 393132321,
     "rating": 4.5,
     "content": "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.",
     "createdAt": "2026-05-03T12:00:00"
@@ -956,7 +899,7 @@ Response `200`:
 
 ## 중고 거래 API
 
-### GET `/market/albums`
+### GET `/aladin/used`
 
 홈 화면의 `중고 거래 음반` 목록 또는 중고 거래 탐색 화면에 사용한다.
 알라딘 `ItemList` API의 `QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music` 조합으로 최신 등록순 중고 음반 상품을 조회한다.
@@ -994,54 +937,6 @@ Response `200`:
     "totalItems": 10,
     "totalPages": 1,
     "hasNext": false
-  },
-  "timestamp": "2026-05-03T12:00:00Z"
-}
-```
-
-### GET `/market/albums/{aladinItemId}`
-
-알라딘 중고 음반 상품 상세 정보를 조회한다.
-목록 응답의 `aladinItemId`를 path parameter로 전달한다.
-
-Response `200`:
-
-```json
-{
-  "success": true,
-  "message": "Market album detail retrieved",
-  "data": {
-    "aladinItemId": 393132321,
-    "title": "Team Baby LP",
-    "artistName": "검정치마",
-    "mediaType": "LP",
-    "usedPrice": 39000,
-    "originalPrice": 55000,
-    "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
-    "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
-    "usedType": "userUsed",
-    "categoryName": "중고샵>음반>LP>가요",
-    "publisher": "알라딘(디폴트)",
-    "description": "상세 설명",
-    "pubDate": "2017-05-30",
-    "isbn": "U123",
-    "isbn13": "",
-    "mallType": "USED",
-    "stockStatus": "",
-    "mileage": 0,
-    "salesPoint": 31,
-    "adult": false,
-    "customerReviewRank": 0,
-    "subInfo": {
-      "usedType": "userUsed",
-      "usedList": {
-        "userUsed": {
-          "itemCount": 1,
-          "minPrice": 39000,
-          "link": "https://www.aladin.co.kr/shop/UsedShop/wuseditemall.aspx?ItemId=393132321"
-        }
-      }
-    }
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
@@ -1111,16 +1006,16 @@ Response `200`:
 | --- | --- |
 | 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh` |
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
-| 홈 | `GET /new-releases` |
-| 탐색/검색 | `GET /albums` |
-| 음반 상세 | `GET /albums/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
+| 홈 | `GET /aladin/new-releases` |
+| 탐색/검색 | `GET /aladin` |
+| 음반 상세 | `GET /aladin/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
-| 컬렉션 등록 | `GET /new-releases`, `GET /new-releases/{aladinItemId}`, `POST /collections` |
+| 컬렉션 등록 | `GET /aladin/new-releases`, `GET /aladin/{albumId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
 | 포트폴리오 변동 내역 | `GET /portfolio/report` |
-| 중고 거래 음반 상세 | `GET /market/albums/{aladinItemId}` |
+| 중고 거래 음반 상세 | `GET /aladin/{albumId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
 | 알림 | `GET /notifications`, `PATCH /notifications/{notificationId}/read` |
 
@@ -1130,9 +1025,9 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 
 1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
 2. `GET /artists`, `PUT /me/favorite-artists`
-3. `GET /new-releases`
-4. `GET /albums`, `GET /albums/{albumId}`
-5. `GET /collections/summary`, `GET /collections`, `GET /new-releases/{aladinItemId}`, `POST /collections`, `GET /collections/{collectionItemId}`
+3. `GET /aladin/new-releases`
+4. `GET /aladin`, `GET /aladin/{albumId}`
+5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
 7. `GET /portfolio/report`
-8. `GET /market/albums`, `GET /market/albums/{aladinItemId}`, `GET /notifications`
+8. `GET /aladin/used`, `GET /aladin/{albumId}`, `GET /notifications`

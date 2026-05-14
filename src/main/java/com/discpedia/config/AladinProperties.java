@@ -16,6 +16,8 @@ public class AladinProperties {
 
 	private MusicNewReleases musicNewReleases = new MusicNewReleases();
 
+	private Albums albums = new Albums();
+
 	private UsedMusic usedMusic = new UsedMusic();
 
 	@Getter
@@ -31,6 +33,15 @@ public class AladinProperties {
 		private int maxItems = 1000;
 
 		private Duration timeout = Duration.ofSeconds(5);
+	}
+
+	@Getter
+	@Setter
+	public static class Albums {
+
+		private String searchEndpoint = "http://www.aladin.co.kr/ttb/api/ItemSearch.aspx";
+
+		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
 	}
 
 	@Getter

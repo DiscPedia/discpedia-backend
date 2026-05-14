@@ -12,9 +12,9 @@
 
 ## 현재 구현 범위 판단
 
-현재 저장소는 OAuth 로그인, JWT access token/refresh token, Spotify 앨범 검색/상세, Aladin 신보/상품 조회 기반에 더해 `/api/v1` 클라이언트 API 도메인 모델을 구현했다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, Spotify 앨범 리뷰, 알라딘 컬렉션, 포트폴리오, 마켓, 알림)을 전제로 하며, 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
+현재 저장소는 OAuth 로그인, JWT access token/refresh token, 알라딘 음반 검색/상세/신보/상품 조회 기반에 더해 `/api/v1` 클라이언트 API 도메인 모델을 구현했다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, 알라딘 음반 리뷰, 알라딘 컬렉션, 포트폴리오, 마켓, 알림)을 전제로 하며, 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
 
-2026-05-07 기준으로 사용자-facing API는 내부 JPA 모델 기반 MVP 계약을 구현했다. 자체 회원가입/로그인은 제품 범위에서 지원하지 않으며, 회원가입은 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다. Spotify/Aladin 실시간 검색 API는 기존 실험성 API로 유지한다.
+2026-05-13 기준으로 사용자-facing API는 내부 JPA 모델 기반 MVP 계약을 구현했다. 자체 회원가입/로그인은 제품 범위에서 지원하지 않으며, 회원가입은 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다. 앨범 검색/상세/리뷰 기준은 알라딘 `itemId`로 통일했다.
 
 ## 진행 상태 범례
 
@@ -39,15 +39,14 @@
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
-| User | `PATCH /me` | 완료 | nickname, bio, profileImageUrl 부분 수정 API 구현 | 이미지 업로드 정책 확정 시 URL 검증 강화 |
-| New Releases | `GET /new-releases`, `GET /new-releases/{aladinItemId}` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세는 알라딘 `ItemLookUp` 실시간 조회 | 상품 메타 확장은 별도 작업 |
-| Artists | `GET /artists` | 완료 | Spotify Search API 기반 아티스트 검색 구현, 검색 결과는 DB에 저장하지 않음 | Spotify artist ID 기반 관심 아티스트 저장은 별도 작업 |
+| New Releases | `GET /aladin/new-releases` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세 화면은 통합 앨범 상세 API를 사용 | 상품 메타 확장은 별도 작업 |
+| Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
-| Albums | `GET /albums` | 완료 | Spotify Search API 기반 앨범 검색 구현, 검색 결과는 DB에 저장하지 않음 | 내부 카탈로그 import/migration은 현재 범위 제외 |
-| Albums | `GET /albums/{albumId}` | 완료 | Spotify album ID 기반 상세 조회와 DiscPedia 리뷰 요약 결합 구현 | Spotify 상세 응답 확장은 별도 작업 |
-| Reviews | `GET /albums/{albumId}/reviews` | 완료 | `spotify_album_id` 기반 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
-| Reviews | `POST /albums/{albumId}/reviews` | 완료 | Spotify album ID 검증, 평점/content validation, 사용자-Spotify 앨범 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
+| Albums | `GET /aladin` | 완료 | 알라딘 `ItemSearch` 기반 음반 검색 구현, 검색 결과는 DB에 저장하지 않음 | 정확도 고도화가 필요하면 보조 검색/캐시 별도 작업 |
+| Albums | `GET /aladin/{albumId}` | 완료 | 알라딘 `itemId` 기반 상세 조회에 DiscPedia 리뷰 요약과 알라딘 중고 정보를 항상 결합 | 알라딘 상세 부가정보 확장은 별도 작업 |
+| Reviews | `GET /albums/{albumId}/reviews` | 완료 | `aladin_item_id` 기반 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
+| Reviews | `POST /albums/{albumId}/reviews` | 완료 | 알라딘 `itemId` 검증, 평점/content validation, 사용자-알라딘 상품 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}` | 완료 | 작성자 검증과 삭제 API 구현 | soft delete 정책 필요 시 별도 작업 |
 | Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 알림/취소 알림은 별도 작업 |
@@ -59,9 +58,9 @@
 | Collections | `GET /collections/{collectionItemId}` | 완료 | 알라딘 상품 스냅샷 상세 조회와 소유자 검증 구현 | 이미지/부가 메타 확장은 별도 작업 |
 | Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 알라딘 itemId 교체는 금지 정책으로 구현 |
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
-| Portfolio | `GET /portfolio/report` | 완료 | 컬렉션 기반 총 가치, 월별 가치, 알라딘 categoryName 분포 산출 구현 | 실제 월별 시계열 저장은 별도 작업 |
-| Market | `GET /market/albums` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현 | 중고 가격 정책 고도화는 별도 작업 |
-| Market | `GET /market/albums/{aladinItemId}` | 완료 | 알라딘 `ItemLookUp` API의 `OptResult=usedList` 기반 중고 음반 상세 조회 구현 | 중고 가격 정책 고도화는 별도 작업 |
+| Portfolio | `GET /portfolio/report` | 구현 전 | 컨트롤러 명세용 샘플 응답만 유지하고 서비스/계산 로직 제거 | 컬렉션 기반 포트폴리오 계산은 별도 구현 필요 |
+| Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현 | 중고 가격 정책 고도화는 별도 작업 |
+| Market | 상세 조회 | 완료 | 중고 음반 상세 화면은 `GET /aladin/{albumId}`의 `used` 정보를 사용 | 중고 가격 정책 고도화는 별도 작업 |
 | Notifications | `GET /notifications` | 완료 | `NotificationEntity`와 unreadOnly 목록 조회 구현 | 알림 생성 트리거 자동화는 별도 작업 |
 | Notifications | `PATCH /notifications/{notificationId}/read` | 완료 | 소유자 검증 기반 읽음 처리 API 구현 | 전체 읽음 처리 API는 별도 작업 |
 
@@ -91,7 +90,7 @@
 | 완료 | OAuth 로그인 결과를 클라이언트 API 계약에 맞게 정리 | `service/auth`, `controller/v1/V1AuthController` | `OAuthLoginServiceTests`, `V1AuthControllerTests`, `V1OAuthLoginApiServiceTests` |
 | 완료 | 자체 회원가입/로그인 미지원 계약 반영 | `controller/v1/V1AuthController`, `SecurityConfig` | `SecurityConfigTests`, `V1AuthControllerTests` |
 | 완료 | 사용자 프로필 필드 확장: nickname, bio, onboardingCompleted | `UserEntity`, `V5__add_client_profile_fields_to_users.sql` | `UserRepositoryTests` |
-| 완료 | `GET /api/v1/me`, `PATCH /api/v1/me` 구현 | `V1UserController`, `V1UserService` | `V1UserServiceTests`, `SecurityConfigTests` |
+| 완료 | `GET /api/v1/me` 구현 | `V1UserController`, `V1UserService` | `V1UserServiceTests`, `SecurityConfigTests` |
 
 ### Phase 2: 아티스트와 온보딩
 
@@ -99,17 +98,17 @@
 | --- | --- | --- | --- |
 | 완료 | Artist 엔티티와 migration 추가 | `entity/ArtistEntity.java`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate |
 | 완료 | User-FavoriteArtist 관계 모델 추가 | `entity/UserFavoriteArtistEntity.java` | `V1ClientApiIntegrationTests`, JPA validate |
-| 완료 | `GET /api/v1/artists` Spotify 아티스트 검색 구현 | `V1ArtistController`, `SpotifyArtistService` | `V1ArtistControllerTests`, `RestClientSpotifyArtistClientTests`, `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/artists` 내부 아티스트 검색 구현 | `V1ArtistController`, `V1ArtistService` | `V1ArtistControllerTests`, `V1ClientApiIntegrationTests` |
 | 완료 | `GET/PUT /api/v1/me/favorite-artists` 구현 | `V1UserController`, `V1ArtistService` | `V1ClientApiIntegrationTests` |
 
 ### Phase 3: 음반 카탈로그
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 Spotify Search API 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `V1AlbumControllerTests` |
-| 완료 | 내부 Album 모델 제거 및 Spotify album ID 기준 전환 | `V1AlbumController`, `V1AlbumService`, `ReviewEntity`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate 테스트 |
-| 완료 | `GET /api/v1/albums` Spotify 앨범 검색 구현 | `V1AlbumController`, `SpotifyAlbumService` | `V1AlbumControllerTests`, `SecurityConfigTests` |
-| 완료 | `GET /api/v1/albums/{albumId}` 상세 구현 | `V1AlbumController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
+| 완료 | 앨범 검색 데이터 소스 정책 결정 | 앨범 검색은 알라딘 `ItemSearch` 결과를 사용하고 DB에 저장하지 않음 | 정책 문서화, `V1AladinControllerTests` |
+| 완료 | 내부 Album 모델 제거 및 알라딘 itemId 기준 전환 | `V1AladinController`, `V1AlbumService`, `ReviewEntity`, `V6__create_client_api_domain_tables.sql` | `V1ClientApiIntegrationTests`, JPA validate 테스트 |
+| 완료 | `GET /api/v1/aladin` 알라딘 음반 검색 구현 | `V1AladinController`, `AladinAlbumClient`, `V1AlbumService` | `V1AladinControllerTests`, `RestClientAladinAlbumClientTests`, `SecurityConfigTests` |
+| 완료 | `GET /api/v1/aladin/{albumId}` 상세 구현 | `V1AladinController`, `V1AlbumService` | `V1ClientApiIntegrationTests` |
 
 ### Phase 4: 컬렉션과 시세
 
@@ -133,8 +132,8 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | `GET /api/v1/new-releases` 저장 신보 목록 구현 | `V1NewReleaseController`, `V1NewReleaseService` | `V1ClientApiIntegrationTests` |
-| 완료 | `GET /api/v1/portfolio/report` 구현 | `V1PortfolioController`, `V1PortfolioService` | `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/aladin/new-releases` 저장 신보 목록 구현 | `V1AladinController`, `V1NewReleaseService` | `V1ClientApiIntegrationTests` |
+| 구현 전 | `GET /api/v1/portfolio/report` 컨트롤러 명세 유지 | `V1PortfolioController` | `V1ClientApiIntegrationTests` |
 | 완료 | 중고 거래 데이터 모델과 외부 소스 결정 | MVP는 알라딘 중고 음반 ItemList/ItemLookUp API 기반으로 구현 | 정책 문서화, `V1ClientApiIntegrationTests` |
 | 완료 | Notification 엔티티와 읽음 처리 API 구현 | `V1NotificationController`, `V1NotificationService` | `V1ClientApiIntegrationTests` |
 
@@ -142,7 +141,7 @@
 
 1. 공통 응답, 오류 포맷, 인증 정책 정렬
 2. `GET /api/v1/me`와 관심 아티스트 온보딩 API
-3. Spotify 앨범 목록/상세 API
+3. 알라딘 앨범 목록/상세 API
 4. 컬렉션 등록/목록/상세 API
 5. 리뷰 API
 6. 저장 신보 목록
@@ -152,11 +151,11 @@
 
 - 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
 - 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
-- 아티스트 검색은 Spotify Search API 결과를 실시간 반환하고 DB에 저장하지 않는다. 기존 관심 아티스트 API는 내부 artist ID 기반으로 유지하며, Spotify artist ID 기반 저장은 별도 작업으로 분리한다.
-- Album의 canonical 데이터 소스는 Spotify API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 제거하고, 리뷰는 `spotify_album_id`와 표시용 앨범 스냅샷을 저장한다.
+- 아티스트 검색은 내부 `artists` 테이블 기반으로 제공한다. 관심 아티스트 API도 내부 artist ID 기반으로 유지한다.
+- Album의 canonical 데이터 소스는 알라딘 Open API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 두지 않고, 리뷰는 `aladin_item_id`와 표시용 앨범 스냅샷을 저장한다.
 - 컬렉션의 canonical 데이터 소스는 알라딘 `ItemLookUp`의 `itemId`로 확정했다. 컬렉션은 `aladinItemId`와 상품 표시용 스냅샷을 저장하고, 포트폴리오 분포는 알라딘 `categoryName` 기준으로 계산한다.
-- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세는 알라딘 `ItemLookUp` API의 `OptResult=usedList`로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용한다.
-- 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세는 목록의 `aladinItemId`로 알라딘 `ItemLookUp` API를 실시간 조회한다.
+- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션/포트폴리오 추정 가치에만 사용한다.
+- 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
 - 알림 API는 수동/서비스 생성 가능한 `notifications` 테이블 기반으로 먼저 구현한다. 관심 아티스트 신보 import와 알림 자동 생성 트리거는 별도 작업으로 분리한다.
 
 ## 검증 전략
@@ -174,14 +173,18 @@
 | 2026-05-03 | 클라이언트 API 명세 기준 최초 구현 계획 작성 | 현재 구현 범위 분석 및 endpoint별 상태 표기 | 문서 변경만 수행, 테스트 미실행 |
 | 2026-05-03 | `/api/v1` Swagger 전달용 컨트롤러/DTO 껍데기 추가 | 서비스/엔티티 없이 샘플 `ApiResponse<T>`를 반환하는 `V1*Controller`와 DTO 추가 | `./gradlew test` 통과 |
 | 2026-05-04 | Phase 0 API 기반 정렬 착수 및 완료 | `/api/v1` 공개/보호 경로 정책, v1 오류 envelope, JWT Bearer 인증 명세 보정 완료 | `./gradlew test` 통과 |
-| 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET/PATCH /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |
-| 2026-05-13 | `/api/v1/artists`를 Spotify Search API 기반 응답으로 전환 | 내부 DB 검색/페이지 응답 대신 Spotify artist 검색 결과를 저장 없이 반환하도록 변경 | `./gradlew test` 통과 |
+| 2026-05-05 | Phase 1 OAuth + JWT 사용자 API 구현 | OAuth authorize/login, v1 logout, 사용자 프로필 필드, `GET /api/v1/me` 완료. 자체 signup/login은 보류 API로 확정 | `./gradlew test` 통과 |
+| 2026-05-14 | 내 프로필 수정 API 제거 | `PATCH /api/v1/me` 컨트롤러/서비스/DTO/문서 계약 제거 | `./gradlew test` 통과 |
+| 2026-05-13 | `/api/v1/artists`를 내부 아티스트 검색 응답으로 정리 | 내부 `artists` 테이블 검색 결과를 페이지 응답으로 반환하도록 변경 | `./gradlew test` 통과 |
 | 2026-05-07 | Phase 2-6 클라이언트 API 구현 완료 | Artist, FavoriteArtist, Album, CollectionItem, Review, Home, Portfolio, Market, Notification JPA 모델과 `/api/v1` 엔드포인트 구현. 샘플 컨트롤러 응답을 실제 서비스/엔티티 기반 응답으로 교체 | `./gradlew test` 통과 |
 | 2026-05-07 | OAuth-only 인증 계약 반영 | 자체 signup/login API와 공개 경로를 제거하고, OAuth authorize/login 기반 자동 가입 계약으로 문서 갱신 | `./gradlew test` 통과 |
 | 2026-05-11 | refresh/logout API 경로 정렬 | `/api/v1/auth/refresh` 추가, `/api/v1/auth/logout` 공개 refresh-cookie cleanup API로 정렬, v1 refresh 실패 응답 envelope 적용 | `./gradlew test --tests com.discpedia.controller.v1.V1AuthControllerTests --tests com.discpedia.config.SecurityConfigTests` 통과 |
-| 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/market/albums`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
-| 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/market/albums/{aladinItemId}/summary` 제거, `/api/v1/market/albums/{aladinItemId}` 추가 | `./gradlew test` 통과 |
-| 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
-| 2026-05-13 | 신보 상세 조회 API 추가 | `/api/v1/new-releases/{aladinItemId}`를 알라딘 `ItemLookUp` 실시간 조회 기반으로 구현 | `./gradlew test` 통과 |
-| 2026-05-13 | 앨범 컨트롤러 통합 | `AlbumController`의 Spotify 앨범 검색 엔드포인트를 `V1AlbumController`로 통합하고 테스트를 `V1AlbumControllerTests`로 이동 | `./gradlew test` 통과 |
-| 2026-05-13 | 내부 앨범 엔티티 제거 및 기준키 전환 | 앨범 상세/리뷰는 Spotify album ID 기준, 컬렉션/포트폴리오는 알라딘 `aladinItemId` 상품 스냅샷 기준으로 변경 | `./gradlew test` 통과 |
+| 2026-05-13 | 중고 음반 최신 등록순 목록을 알라딘 API 기반으로 변경 | `/api/v1/aladin/used`와 홈 `usedMarketAlbums`를 알라딘 최신 중고 음반 상품 응답으로 전환 | `./gradlew test` 통과 |
+| 2026-05-13 | 중고 거래 요약 API를 알라딘 상품 상세 API로 대체 | `/api/v1/aladin/used/{aladinItemId}/summary` 제거, `/api/v1/aladin/used/{aladinItemId}` 추가 | `./gradlew test` 통과 |
+| 2026-05-13 | 홈 통합 피드 제거 및 저장 신보 목록 API 추가 | `/api/v1/home` 제거, `/api/v1/aladin/new-releases`를 알라딘 신보 저장 테이블 기반 페이지 응답으로 구현 | `./gradlew test` 통과 |
+| 2026-05-13 | 신보 상세 조회 API 추가 | `/api/v1/aladin/new-releases/{aladinItemId}`를 알라딘 `ItemLookUp` 실시간 조회 기반으로 구현 | `./gradlew test` 통과 |
+| 2026-05-14 | 알라딘 상세 API 통합 | 신보 상세와 중고 상세 별도 API를 제거하고 `/api/v1/aladin/{albumId}`가 상품 상세, 중고 정보, 리뷰 요약을 항상 반환하도록 통합 | `./gradlew test` 통과 |
+| 2026-05-14 | 알라딘 목록 경로 및 컨트롤러 통합 | 알라딘 검색/상세/신보 목록/중고 목록을 `V1AladinController`와 `/api/v1/aladin` 하위 경로로 통합 | `./gradlew test` 통과 |
+| 2026-05-13 | 앨범 컨트롤러 통합 | 앨범 검색 엔드포인트를 `V1AlbumController`로 통합하고 테스트를 `V1AlbumControllerTests`로 이동 | `./gradlew test` 통과 |
+| 2026-05-13 | 내부 앨범 엔티티 제거 및 기준키 전환 | 앨범 상세/리뷰/컬렉션/포트폴리오 기준을 알라딘 `aladinItemId` 상품 스냅샷 기준으로 변경 | `./gradlew test` 통과 |
+| 2026-05-13 | 알라딘 음반 API 전환 | 앨범 검색/상세/리뷰 기준을 알라딘 `itemId`로 통일하고 이전 외부 음반 API 설정/서비스/DTO/테스트를 제거 | `./gradlew test` 통과 |

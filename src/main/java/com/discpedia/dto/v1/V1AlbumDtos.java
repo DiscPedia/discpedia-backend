@@ -1,28 +1,69 @@
 package com.discpedia.dto.v1;
 
-import com.discpedia.dto.spotify.SpotifyArtistResponse;
-import com.discpedia.dto.spotify.SpotifyImageResponse;
+import com.discpedia.dto.v1.ApiEnums.MediaType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 
 public final class V1AlbumDtos {
 
 	private V1AlbumDtos() {
 	}
 
+	public record AlbumSearchResponse(
+			@Schema(example = "10") int limit,
+			@Schema(example = "0") int offset,
+			@Schema(example = "42") int total,
+			List<AlbumResponse> items) {
+	}
+
+	public record AlbumResponse(
+			@Schema(example = "393132321") Long aladinItemId,
+			@Schema(example = "Team Baby LP") String title,
+			@Schema(example = "검정치마") String artistName,
+			MediaType mediaType,
+			@Schema(example = "2026-05-13") String releaseDate,
+			@Schema(example = "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg") String coverImageUrl,
+			@Schema(example = "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321") String productUrl,
+			@Schema(example = "알라딘(디폴트)") String publisher,
+			@Schema(example = "음반>가요>LP") String categoryName,
+			@Schema(example = "39000") int priceSales,
+			@Schema(example = "55000") int priceStandard) {
+	}
+
 	public record AlbumDetailResponse(
-			@Schema(example = "4m2880jivSbbyEGAKfITCa") String albumId,
-			@Schema(example = "OK Computer") String name,
-			@Schema(example = "album") String albumType,
-			@Schema(example = "12") int totalTracks,
-			@Schema(example = "1997-05-28") String releaseDate,
-			@Schema(example = "day") String releaseDatePrecision,
-			@Schema(example = "https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa") String spotifyUrl,
-			@Schema(example = "spotify:album:4m2880jivSbbyEGAKfITCa") String uri,
-			List<SpotifyImageResponse> images,
-			List<SpotifyArtistResponse> artists,
+			@Schema(example = "393132321") Long aladinItemId,
+			@Schema(example = "Team Baby LP") String title,
+			@Schema(example = "검정치마") String artistName,
+			MediaType mediaType,
+			@Schema(example = "2026-05-13") String releaseDate,
+			@Schema(example = "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg") String coverImageUrl,
+			@Schema(example = "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321") String productUrl,
+			@Schema(example = "알라딘(디폴트)") String publisher,
+			@Schema(example = "음반>가요>LP") String categoryName,
+			@Schema(example = "39000") int priceSales,
+			@Schema(example = "55000") int priceStandard,
+			@Schema(example = "상품 설명") String description,
+			@Schema(example = "U123") String isbn,
+			@Schema(example = "9790000000001") String isbn13,
+			@Schema(example = "MUSIC") String mallType,
+			@Schema(example = "") String stockStatus,
+			@Schema(example = "0") int mileage,
+			@Schema(example = "31") int salesPoint,
+			@Schema(example = "false") Boolean adult,
+			@Schema(example = "true") Boolean fixedPrice,
+			@Schema(example = "0") int customerReviewRank,
+			JsonNode subInfo,
+			AlbumUsedInfoResponse used,
 			ReviewSummaryResponse reviewSummary) {
+	}
+
+	public record AlbumUsedInfoResponse(
+			@Schema(example = "39000") int usedPrice,
+			@Schema(example = "55000") int originalPrice,
+			@Schema(example = "userUsed") String usedType,
+			JsonNode subInfo) {
 	}
 
 	public record ReviewSummaryResponse(
@@ -33,9 +74,9 @@ public final class V1AlbumDtos {
 	}
 
 	public record AlbumBriefResponse(
-			@Schema(example = "4m2880jivSbbyEGAKfITCa") String albumId,
-			@Schema(example = "OK Computer") String title,
-			@Schema(example = "Radiohead") String artistName,
-			@Schema(example = "https://i.scdn.co/image/cover") String coverImageUrl) {
+			@Schema(example = "393132321") Long albumId,
+			@Schema(example = "Team Baby LP") String title,
+			@Schema(example = "검정치마") String artistName,
+			@Schema(example = "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg") String coverImageUrl) {
 	}
 }

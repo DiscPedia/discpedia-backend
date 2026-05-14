@@ -1,7 +1,6 @@
 package com.discpedia.service.auth;
 
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
-import com.discpedia.dto.v1.V1UserDtos.UpdateProfileRequest;
 import com.discpedia.dto.v1.V1UserDtos.UserProfileResponse;
 import com.discpedia.dto.v1.V1UserDtos.UserStatsResponse;
 import com.discpedia.entity.UserEntity;
@@ -25,13 +24,6 @@ public class V1UserService {
 	@Transactional(readOnly = true)
 	public UserProfileResponse getProfile(Long userId) {
 		return toResponse(findUser(userId));
-	}
-
-	@Transactional
-	public UserProfileResponse updateProfile(Long userId, UpdateProfileRequest request) {
-		UserEntity user = findUser(userId);
-		user.updateClientProfile(request.nickname(), request.bio(), request.profileImageUrl());
-		return toResponse(user);
 	}
 
 	private UserEntity findUser(Long userId) {

@@ -6,7 +6,6 @@ import com.discpedia.dto.v1.V1ArtistDtos.FavoriteArtistResponse;
 import com.discpedia.dto.v1.V1ArtistDtos.UpdateFavoriteArtistsRequest;
 import com.discpedia.dto.v1.V1ArtistDtos.UpdateFavoriteArtistsResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.MyReviewResponse;
-import com.discpedia.dto.v1.V1UserDtos.UpdateProfileRequest;
 import com.discpedia.dto.v1.V1UserDtos.UserProfileResponse;
 import com.discpedia.service.auth.V1UserService;
 import com.discpedia.service.v1.V1ArtistService;
@@ -20,7 +19,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,15 +40,6 @@ public class V1UserController {
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<UserProfileResponse> me(@AuthenticationPrincipal Jwt jwt) {
 		return ApiResponse.ok("My profile retrieved", userService.getProfile(userId(jwt)));
-	}
-
-	@PatchMapping
-	@Operation(summary = "내 프로필 수정")
-	@SecurityRequirement(name = "bearerAuth")
-	public ApiResponse<UserProfileResponse> updateMe(
-			@AuthenticationPrincipal Jwt jwt,
-			@Valid @RequestBody UpdateProfileRequest request) {
-		return ApiResponse.ok("My profile retrieved", userService.updateProfile(userId(jwt), request));
 	}
 
 	@GetMapping("/favorite-artists")
