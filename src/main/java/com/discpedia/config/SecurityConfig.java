@@ -25,6 +25,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 public class SecurityConfig {
@@ -34,9 +37,11 @@ public class SecurityConfig {
 			HttpSecurity http,
 			OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService,
 			OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService,
+			CorsConfigurationSource corsConfigurationSource,
 			OAuth2JwtAuthenticationSuccessHandler authenticationSuccessHandler) throws Exception {
 		http
 				.csrf(AbstractHttpConfigurer::disable)
+				.cors(cors -> cors.configurationSource(corsConfigurationSource))
 				.httpBasic(AbstractHttpConfigurer::disable)
 				.formLogin(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -70,6 +75,22 @@ public class SecurityConfig {
 	}
 
 	@Bean
+	CorsConfigurationSource corsConfigurationSource(CorsProperties corsProperties) {
+		CorsConfiguration configuration = new CorsConfiguration();
+		configuration.setAllowedOrigins(nonBlankValues(corsProperties.getAllowedOrigins()));
+		configuration.setAllowedOriginPatterns(nonBlankValues(corsProperties.getAllowedOriginPatterns()));
+		configuration.setAllowedMethods(nonBlankValues(corsProperties.getAllowedMethods()));
+		configuration.setAllowedHeaders(nonBlankValues(corsProperties.getAllowedHeaders()));
+		configuration.setExposedHeaders(nonBlankValues(corsProperties.getExposedHeaders()));
+		configuration.setAllowCredentials(corsProperties.isAllowCredentials());
+		configuration.setMaxAge(corsProperties.getMaxAge());
+
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", configuration);
+		return source;
+	}
+
+	@Bean
 	JwtDecoder jwtDecoder(TokenService tokenService) {
 		return tokenService.jwtDecoder();
 	}
@@ -97,5 +118,23 @@ public class SecurityConfig {
 				.map(role -> new SimpleGrantedAuthority("ROLE_" + role))
 				.map(GrantedAuthority.class::cast)
 				.toList();
+	}
+
+	private static List<String> nonBlankValues(List<String> values) {
+		if (values == null) {
+			return List.of();
+		}
+		return values.stream()
+				.flatMap(value -> splitCommaSeparated(value).stream())
+				.map(String::trim)
+				.filter(value -> !value.isBlank())
+				.toList();
+	}
+
+	private static List<String> splitCommaSeparated(String value) {
+		if (value == null) {
+			return List.of();
+		}
+		return List.of(value.split(","));
 	}
 }

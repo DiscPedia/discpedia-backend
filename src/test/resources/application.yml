@@ -47,6 +47,13 @@ aladin:
     lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
+  cors:
+    allowed-origins: https://swagger.example.com
+    allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+    allowed-headers: Authorization,Content-Type
+    exposed-headers: Authorization
+    max-age: 1h
+    allow-credentials: true
   jwt:
     secret: test-jwt-secret-key-for-discpedia-1234567890
     access-token-ttl: 1h
