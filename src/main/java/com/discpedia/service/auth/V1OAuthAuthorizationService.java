@@ -1,5 +1,6 @@
 package com.discpedia.service.auth;
 
+import com.discpedia.config.OAuthClientProperties;
 import com.discpedia.dto.auth.V1OAuthAuthorizeResult;
 import com.discpedia.exception.V1ApiException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,12 +16,15 @@ public class V1OAuthAuthorizationService {
 
 	private final ClientRegistrationRepository clientRegistrationRepository;
 	private final V1OAuthStateService stateService;
+	private final OAuthClientProperties oauthClientProperties;
 
 	public V1OAuthAuthorizationService(
 			ClientRegistrationRepository clientRegistrationRepository,
-			V1OAuthStateService stateService) {
+			V1OAuthStateService stateService,
+			OAuthClientProperties oauthClientProperties) {
 		this.clientRegistrationRepository = clientRegistrationRepository;
 		this.stateService = stateService;
+		this.oauthClientProperties = oauthClientProperties;
 	}
 
 	public V1OAuthAuthorizeResult authorize(String provider, HttpServletRequest request) {
@@ -49,11 +53,12 @@ public class V1OAuthAuthorizationService {
 	}
 
 	String redirectUri(ClientRegistration registration, HttpServletRequest request) {
-		String baseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
+		String requestBaseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
 				.replacePath("")
 				.replaceQuery(null)
 				.build()
 				.toUriString();
+		String baseUrl = redirectBaseUrl(requestBaseUrl);
 		return registration.getRedirectUri()
 				.replace("{baseUrl}", baseUrl)
 				.replace("{registrationId}", registration.getRegistrationId())
@@ -61,6 +66,14 @@ public class V1OAuthAuthorizationService {
 				.replace("{baseHost}", request.getServerName())
 				.replace("{basePort}", port(request))
 				.replace("{basePath}", request.getContextPath());
+	}
+
+	private String redirectBaseUrl(String requestBaseUrl) {
+		String configuredBaseUrl = oauthClientProperties.getRedirectBaseUrl();
+		if (configuredBaseUrl == null || configuredBaseUrl.isBlank()) {
+			return requestBaseUrl;
+		}
+		return configuredBaseUrl.strip().replaceAll("/+$", "");
 	}
 
 	private static String port(HttpServletRequest request) {

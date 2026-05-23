@@ -49,6 +49,8 @@ aladin:
 app:
   openapi:
     server-url: https://discpedia.roundtable02.com
+  oauth:
+    redirect-base-url:
   cors:
     allowed-origins: https://swagger.example.com
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
