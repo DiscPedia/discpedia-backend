@@ -4,6 +4,9 @@ import com.discpedia.config.OAuthClientProperties;
 import com.discpedia.dto.auth.V1OAuthAuthorizeResult;
 import com.discpedia.exception.V1ApiException;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.stream.Stream;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -58,7 +61,7 @@ public class V1OAuthAuthorizationService {
 				.replaceQuery(null)
 				.build()
 				.toUriString();
-		String baseUrl = redirectBaseUrl(requestBaseUrl);
+		String baseUrl = redirectBaseUrl(request, requestBaseUrl);
 		return registration.getRedirectUri()
 				.replace("{baseUrl}", baseUrl)
 				.replace("{registrationId}", registration.getRegistrationId())
@@ -68,12 +71,49 @@ public class V1OAuthAuthorizationService {
 				.replace("{basePath}", request.getContextPath());
 	}
 
-	private String redirectBaseUrl(String requestBaseUrl) {
-		String configuredBaseUrl = oauthClientProperties.getRedirectBaseUrl();
-		if (configuredBaseUrl == null || configuredBaseUrl.isBlank()) {
+	private String redirectBaseUrl(HttpServletRequest request, String requestBaseUrl) {
+		List<String> configuredBaseUrls = configuredRedirectBaseUrls();
+		if (configuredBaseUrls.isEmpty()) {
 			return requestBaseUrl;
 		}
-		return configuredBaseUrl.strip().replaceAll("/+$", "");
+		String origin = normalizeBaseUrl(request.getHeader(HttpHeaders.ORIGIN));
+		if (!origin.isBlank() && configuredBaseUrls.contains(origin)) {
+			return origin;
+		}
+		return configuredBaseUrls.get(0);
+	}
+
+	private List<String> configuredRedirectBaseUrls() {
+		return concat(oauthClientProperties.getRedirectBaseUrls(), oauthClientProperties.getRedirectBaseUrl())
+				.stream()
+				.flatMap(value -> splitCommaSeparated(value).stream())
+				.map(V1OAuthAuthorizationService::normalizeBaseUrl)
+				.filter(value -> !value.isBlank())
+				.distinct()
+				.toList();
+	}
+
+	private static List<String> concat(List<String> values, String value) {
+		List<String> safeValues = values == null ? List.of() : values;
+		if (value == null) {
+			return safeValues;
+		}
+		return Stream.concat(safeValues.stream(), Stream.of(value))
+				.toList();
+	}
+
+	private static List<String> splitCommaSeparated(String value) {
+		if (value == null) {
+			return List.of();
+		}
+		return List.of(value.split(","));
+	}
+
+	private static String normalizeBaseUrl(String value) {
+		if (value == null || value.isBlank()) {
+			return "";
+		}
+		return value.strip().replaceAll("/+$", "");
 	}
 
 	private static String port(HttpServletRequest request) {

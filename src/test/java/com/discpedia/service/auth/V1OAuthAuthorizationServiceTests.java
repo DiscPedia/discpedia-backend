@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.discpedia.config.JwtProperties;
 import com.discpedia.config.OAuthClientProperties;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -29,6 +30,43 @@ class V1OAuthAuthorizationServiceTests {
 
 		assertThat(result.redirectUri()).isEqualTo("http://localhost:5173/login/oauth2/code/kakao");
 		assertThat(result.authorizationUrl()).contains("redirect_uri=http://localhost:5173/login/oauth2/code/kakao");
+	}
+
+	@Test
+	void authorizeUsesMatchingOriginFromConfiguredRedirectBaseUrls() {
+		OAuthClientProperties properties = new OAuthClientProperties();
+		properties.setRedirectBaseUrls(List.of(
+				"http://localhost:5173",
+				"https://discpedia-frontend.vercel.app"));
+		V1OAuthAuthorizationService service = new V1OAuthAuthorizationService(
+				new InMemoryClientRegistrationRepository(kakaoRegistration()),
+				stateService,
+				properties);
+		MockHttpServletRequest request = request("https", "discpedia.roundtable02.com", 443);
+		request.addHeader("Origin", "https://discpedia-frontend.vercel.app");
+
+		var result = service.authorize("kakao", request);
+
+		assertThat(result.redirectUri()).isEqualTo("https://discpedia-frontend.vercel.app/login/oauth2/code/kakao");
+		assertThat(result.authorizationUrl()).contains("redirect_uri=https://discpedia-frontend.vercel.app/login/oauth2/code/kakao");
+	}
+
+	@Test
+	void authorizeFallsBackToFirstConfiguredRedirectBaseUrlWhenOriginIsNotAllowed() {
+		OAuthClientProperties properties = new OAuthClientProperties();
+		properties.setRedirectBaseUrls(List.of(
+				"http://localhost:5173",
+				"https://discpedia-frontend.vercel.app"));
+		V1OAuthAuthorizationService service = new V1OAuthAuthorizationService(
+				new InMemoryClientRegistrationRepository(kakaoRegistration()),
+				stateService,
+				properties);
+		MockHttpServletRequest request = request("https", "discpedia.roundtable02.com", 443);
+		request.addHeader("Origin", "https://unknown.example.com");
+
+		var result = service.authorize("kakao", request);
+
+		assertThat(result.redirectUri()).isEqualTo("http://localhost:5173/login/oauth2/code/kakao");
 	}
 
 	@Test

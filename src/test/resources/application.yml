@@ -51,6 +51,7 @@ app:
     server-url: https://discpedia.roundtable02.com
   oauth:
     redirect-base-url:
+    redirect-base-urls:
   cors:
     allowed-origins: https://swagger.example.com
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS

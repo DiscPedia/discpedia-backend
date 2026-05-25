@@ -60,7 +60,7 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `JWT_SECRET`
 - `ALADIN_TTB_KEY`
 - `APP_OPENAPI_SERVER_URL` (`https://discpedia.roundtable02.com`처럼 Swagger가 호출할 API 서버 URL)
-- `APP_OAUTH_REDIRECT_BASE_URL` (`https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL. 로컬 개발 시 `http://localhost:5173`)
+- `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
 `DISCPEDIA_IMAGE`는 Actions가 배포 시 현재 GHCR 이미지로 자동 덮어씁니다.
