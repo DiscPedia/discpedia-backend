@@ -52,6 +52,25 @@ class V1OAuthAuthorizationServiceTests {
 	}
 
 	@Test
+	void authorizeReplacesActionPlaceholderForGoogleDefaultRedirectUri() {
+		OAuthClientProperties properties = new OAuthClientProperties();
+		properties.setRedirectBaseUrls(List.of(
+				"http://localhost:5173",
+				"https://discpedia-frontend.vercel.app"));
+		V1OAuthAuthorizationService service = new V1OAuthAuthorizationService(
+				new InMemoryClientRegistrationRepository(googleRegistration()),
+				stateService,
+				properties);
+		MockHttpServletRequest request = request("https", "discpedia.roundtable02.com", 443);
+		request.addHeader("Origin", "https://discpedia-frontend.vercel.app");
+
+		var result = service.authorize("google", request);
+
+		assertThat(result.redirectUri()).isEqualTo("https://discpedia-frontend.vercel.app/login/oauth2/code/google");
+		assertThat(result.authorizationUrl()).contains("redirect_uri=https://discpedia-frontend.vercel.app/login/oauth2/code/google");
+	}
+
+	@Test
 	void authorizeFallsBackToFirstConfiguredRedirectBaseUrlWhenOriginIsNotAllowed() {
 		OAuthClientProperties properties = new OAuthClientProperties();
 		properties.setRedirectBaseUrls(List.of(
@@ -118,6 +137,21 @@ class V1OAuthAuthorizationServiceTests {
 				.userInfoUri("https://kapi.kakao.com/v2/user/me")
 				.userNameAttributeName("id")
 				.scope("profile_nickname", "profile_image", "account_email")
+				.build();
+	}
+
+	private static ClientRegistration googleRegistration() {
+		return ClientRegistration.withRegistrationId("google")
+				.clientId("test-google-client-id")
+				.clientSecret("test-google-client-secret")
+				.clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+				.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+				.redirectUri("{baseUrl}/{action}/oauth2/code/{registrationId}")
+				.authorizationUri("https://accounts.google.com/o/oauth2/v2/auth")
+				.tokenUri("https://oauth2.googleapis.com/token")
+				.userInfoUri("https://openidconnect.googleapis.com/v1/userinfo")
+				.userNameAttributeName("sub")
+				.scope("openid", "profile", "email")
 				.build();
 	}
 

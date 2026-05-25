@@ -64,6 +64,7 @@ public class V1OAuthAuthorizationService {
 		String baseUrl = redirectBaseUrl(request, requestBaseUrl);
 		return registration.getRedirectUri()
 				.replace("{baseUrl}", baseUrl)
+				.replace("{action}", "login")
 				.replace("{registrationId}", registration.getRegistrationId())
 				.replace("{baseScheme}", request.getScheme())
 				.replace("{baseHost}", request.getServerName())
