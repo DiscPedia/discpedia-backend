@@ -122,6 +122,14 @@ public class V1CollectionService {
 		collectionItemRepository.delete(item);
 	}
 
+	@Transactional
+	public void deleteWishlist(Long userId, Long aladinItemId) {
+		collectionItemRepository.deleteByUserIdAndAladinItemIdAndStatus(
+				userId,
+				aladinItemId,
+				CollectionStatus.WISHLIST);
+	}
+
 	private CollectionItemEntity findOwned(Long id, Long userId) {
 		return collectionItemRepository.findOwnedDetail(id, userId)
 				.orElseThrow(() -> notFound("COLLECTION_ITEM_NOT_FOUND", "Collection item not found"));

@@ -55,6 +55,7 @@
 | Collections | `GET /collections/summary` | 완료 | 알라딘 상품 스냅샷 기반 컬렉션 통계/총 추정 가치 계산 구현 | 가격 산출 고도화는 별도 작업 |
 | Collections | `GET /collections` | 완료 | 알라딘 itemId 기반 컬렉션 목록, 필터, 페이지네이션 구현 | 정렬 필드 whitelist 확장은 별도 작업 |
 | Collections | `POST /collections` | 완료 | 알라딘 `ItemLookUp` 스냅샷 등록 API와 구매 정보 validation 구현 | 중복 등록 정책은 제품 결정 시 보강 |
+| Collections | `DELETE /albums/{albumId}/wishlist` | 완료 | `V1WishlistController`가 알라딘 itemId 기준 `WISHLIST` 컬렉션 항목만 멱등 삭제 | 위시리스트 저장 전용 API가 필요하면 별도 작업 |
 | Collections | `GET /collections/{collectionItemId}` | 완료 | 알라딘 상품 스냅샷 상세 조회와 소유자 검증 구현 | 이미지/부가 메타 확장은 별도 작업 |
 | Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 알라딘 itemId 교체는 금지 정책으로 구현 |
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
@@ -114,6 +115,7 @@
 | 완료 | CollectionItem 엔티티와 상태/컨디션 enum 추가 | `entity/CollectionItemEntity.java` | JPA 테스트 |
 | 완료 | 컬렉션 CRUD API 구현 | `V1CollectionController`, `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/collections/summary` 구현 | `V1CollectionService` | `V1ClientApiIntegrationTests` |
+| 완료 | `DELETE /api/v1/albums/{albumId}/wishlist` 구현 | `V1WishlistController`, `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | 현재 추정 시세 산출 방식 결정 | 컬렉션 구매가와 알라딘 상품 판매가/정가 중 큰 값을 `currentEstimatedPrice`로 저장 | 정책 문서화, `V1ClientApiIntegrationTests` |
 
 ### Phase 5: 리뷰
@@ -149,6 +151,7 @@
 - 아티스트 검색은 내부 `artists` 테이블 기반으로 제공한다. 검색어가 없거나 빈 값이면 이름순 기본 목록을 반환하며, 관심 아티스트 API도 내부 artist ID 기반으로 유지한다.
 - Album의 canonical 데이터 소스는 알라딘 Open API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 두지 않고, 리뷰는 `aladin_item_id`와 표시용 앨범 스냅샷을 저장한다.
 - 컬렉션의 canonical 데이터 소스는 알라딘 `ItemLookUp`의 `itemId`로 확정했다. 컬렉션은 `aladinItemId`와 상품 표시용 스냅샷을 저장한다.
+- 앨범 기준 위시리스트 취소는 알라딘 `itemId`와 사용자 ID로 `WISHLIST` 상태 컬렉션 항목만 삭제한다. 저장되어 있지 않은 음반에 대한 취소 요청은 멱등 성공으로 처리하며, `OWNED` 상태 항목은 유지한다.
 - 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션 추정 가치에 사용한다.
 - 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
 
@@ -185,3 +188,4 @@
 | 2026-05-13 | 내부 앨범 엔티티 제거 및 기준키 전환 | 앨범 상세/리뷰/컬렉션/포트폴리오 기준을 알라딘 `aladinItemId` 상품 스냅샷 기준으로 변경 | `./gradlew test` 통과 |
 | 2026-05-14 | 포트폴리오 리포트 API 제거 | 구현 전 샘플 API인 `GET /api/v1/portfolio/report` 컨트롤러, DTO, 테스트, 명세 문서 항목 제거 | `./gradlew test` 통과 |
 | 2026-05-13 | 알라딘 음반 API 전환 | 앨범 검색/상세/리뷰 기준을 알라딘 `itemId`로 통일하고 이전 외부 음반 API 설정/서비스/DTO/테스트를 제거 | `./gradlew test` 통과 |
+| 2026-06-03 | 앨범 기준 위시리스트 저장 취소 API 추가 | `DELETE /api/v1/albums/{albumId}/wishlist`를 추가하고 `WISHLIST` 컬렉션 항목만 멱등 삭제하도록 구현 | `./gradlew test --tests com.discpedia.controller.v1.V1ClientApiIntegrationTests.deletesWishlistItemByAladinAlbumIdIdempotently` 통과 |

@@ -334,6 +334,16 @@
 						responses: { "201": ok("Collection item created", ref("CollectionItemCreated")) }
 					}
 				},
+				"/albums/{albumId}/wishlist": {
+					delete: {
+						tags: ["Collections"],
+						summary: "음반 위시리스트 저장 취소",
+						description: "알라딘 itemId 기준 WISHLIST 컬렉션 항목만 삭제합니다. 저장되어 있지 않은 음반에 호출해도 성공하며, OWNED 상태 항목은 유지합니다.",
+						security: auth,
+						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 111222333 } }],
+						responses: { "200": emptyOk("Album wishlist deleted", "Album wishlist deleted") }
+					}
+				},
 				"/collections/{collectionItemId}": {
 					get: {
 						tags: ["Collections"],

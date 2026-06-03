@@ -34,6 +34,8 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 
 	Optional<CollectionItemEntity> findByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
+	long deleteByUserIdAndAladinItemIdAndStatus(Long userId, Long aladinItemId, CollectionStatus status);
+
 	@Query("select c from CollectionItemEntity c order by c.updatedAt desc")
 	List<CollectionItemEntity> findRecent(Pageable pageable);
 

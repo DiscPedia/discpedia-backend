@@ -457,6 +457,63 @@ class V1ClientApiIntegrationTests {
 	}
 
 	@Test
+	void deletesWishlistItemByAladinAlbumIdIdempotently() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"wishlist-delete-user",
+				"wishlist-delete@example.com",
+				"위시리스트사용자",
+				null));
+		collectionItemRepository.save(CollectionItemEntity.create(
+				user,
+				555666777L,
+				"Wish Album LP",
+				"Wish Artist",
+				"2026-06-01",
+				MediaType.LP,
+				"음반>가요>LP",
+				"https://example.com/wish.jpg",
+				55000,
+				39000,
+				com.discpedia.dto.v1.ApiEnums.CollectionStatus.WISHLIST,
+				com.discpedia.dto.v1.ApiEnums.AlbumCondition.NEW,
+				0,
+				null,
+				null,
+				null));
+		collectionItemRepository.save(CollectionItemEntity.create(
+				user,
+				555666777L,
+				"Wish Album LP",
+				"Wish Artist",
+				"2026-06-01",
+				MediaType.LP,
+				"음반>가요>LP",
+				"https://example.com/owned.jpg",
+				55000,
+				39000,
+				com.discpedia.dto.v1.ApiEnums.CollectionStatus.OWNED,
+				com.discpedia.dto.v1.ApiEnums.AlbumCondition.SEALED,
+				39000,
+				LocalDate.of(2026, 6, 2),
+				"알라딘",
+				null));
+
+		mockMvc.perform(delete("/api/v1/albums/{albumId}/wishlist", 555666777L).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Album wishlist deleted"));
+
+		mockMvc.perform(get("/api/v1/collections/summary").with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.counts.total").value(1))
+				.andExpect(jsonPath("$.data.counts.wishlist").value(0));
+
+		mockMvc.perform(delete("/api/v1/albums/{albumId}/wishlist", 555666777L).with(jwtFor(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Album wishlist deleted"));
+	}
+
+	@Test
 	void createsReviewForAladinAlbumAndRejectsDuplicateOrMissingAlbum() throws Exception {
 		UserEntity user = userRepository.save(UserEntity.oauth(
 				"kakao",

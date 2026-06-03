@@ -95,6 +95,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
 | Albums | GET | `/aladin` | 음반 검색/목록 | Y |
 | Albums | GET | `/aladin/{albumId}` | 음반 상세 조회 | Y |
+| Wishlists | DELETE | `/albums/{albumId}/wishlist` | 음반 위시리스트 저장 취소 | Y |
 | Reviews | GET | `/albums/{albumId}/reviews` | 음반 리뷰 목록 | Y |
 | Reviews | POST | `/albums/{albumId}/reviews` | 리뷰 작성 | Y |
 | Reviews | PATCH | `/reviews/{reviewId}` | 리뷰 수정 | Y |
@@ -666,6 +667,24 @@ Response `200`:
 
 ## 컬렉션 API
 
+위시리스트는 컬렉션 항목의 `status = WISHLIST`로 표현한다.
+
+### DELETE `/albums/{albumId}/wishlist`
+
+특정 알라딘 음반 상품의 위시리스트 저장을 취소한다. `{albumId}`는 알라딘 `itemId` 숫자이다.
+해당 사용자의 `WISHLIST` 상태 컬렉션 항목만 삭제하며, 이미 저장되어 있지 않은 음반에 호출해도 성공한다. 같은 음반을 `OWNED` 상태로 보유 중인 컬렉션 항목은 삭제하지 않는다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Album wishlist deleted",
+  "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
 ### GET `/collections/summary`
 
 컬렉션 탭 상단의 총 가치와 보유 통계를 조회한다.
@@ -895,7 +914,7 @@ Response `200`:
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
 | 홈 | `GET /aladin/new-releases` |
 | 탐색/검색 | `GET /aladin` |
-| 음반 상세 | `GET /aladin/{albumId}`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
+| 음반 상세 | `GET /aladin/{albumId}`, `DELETE /albums/{albumId}/wishlist`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
 | 컬렉션 등록 | `GET /aladin/new-releases`, `GET /aladin/{albumId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
@@ -912,6 +931,6 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 2. `GET /artists`, `PUT /me/favorite-artists`
 3. `GET /aladin/new-releases`
 4. `GET /aladin`, `GET /aladin/{albumId}`
-5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `GET /collections/{collectionItemId}`
+5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `DELETE /albums/{albumId}/wishlist`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
 7. `GET /aladin/used`, `GET /aladin/{albumId}`
