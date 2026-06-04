@@ -43,7 +43,7 @@ public class V1UserService {
 				user.getProvider().toUpperCase(),
 				user.isOnboardingCompleted(),
 				new UserStatsResponse(
-						(int) collectionItemRepository.countByUserId(user.getId()),
+						(int) collectionItemRepository.countByUserIdAndStatus(user.getId(), CollectionStatus.OWNED),
 						(int) collectionItemRepository.countByUserIdAndStatus(user.getId(), CollectionStatus.WISHLIST),
 						(int) reviewRepository.countByUserId(user.getId())));
 	}

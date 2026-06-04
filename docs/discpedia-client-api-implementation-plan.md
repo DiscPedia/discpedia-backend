@@ -189,3 +189,4 @@
 | 2026-05-14 | 포트폴리오 리포트 API 제거 | 구현 전 샘플 API인 `GET /api/v1/portfolio/report` 컨트롤러, DTO, 테스트, 명세 문서 항목 제거 | `./gradlew test` 통과 |
 | 2026-05-13 | 알라딘 음반 API 전환 | 앨범 검색/상세/리뷰 기준을 알라딘 `itemId`로 통일하고 이전 외부 음반 API 설정/서비스/DTO/테스트를 제거 | `./gradlew test` 통과 |
 | 2026-06-03 | 앨범 기준 위시리스트 저장 취소 API 추가 | `DELETE /api/v1/albums/{albumId}/wishlist`를 추가하고 `WISHLIST` 컬렉션 항목만 멱등 삭제하도록 구현 | `./gradlew test --tests com.discpedia.controller.v1.V1ClientApiIntegrationTests.deletesWishlistItemByAladinAlbumIdIdempotently` 통과 |
+| 2026-06-04 | 내 프로필 컬렉션 카운트 기준 수정 | `GET /api/v1/me`의 `collectionCount`가 `WISHLIST` 항목을 제외하고 `OWNED` 항목만 집계하도록 수정 | `./gradlew test` 통과 |
