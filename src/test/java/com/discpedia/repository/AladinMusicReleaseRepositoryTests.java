@@ -58,6 +58,38 @@ class AladinMusicReleaseRepositoryTests {
 		assertThat(page.getContent()).containsExactly(sameTimeSecond, sameTimeFirst, older);
 	}
 
+	@Test
+	void findsNewReleasesByTypeAndCategoryIds() {
+		AladinMusicReleaseEntity indieLp = repository.save(entity(
+				"Indie LP",
+				"isbn-indie",
+				1L,
+				AladinMusicReleaseType.LP,
+				6752,
+				Instant.parse("2026-05-13T00:00:00Z")));
+		repository.save(entity(
+				"HipHop LP",
+				"isbn-hiphop",
+				2L,
+				AladinMusicReleaseType.LP,
+				5923,
+				Instant.parse("2026-05-14T00:00:00Z")));
+		repository.save(entity(
+				"Indie CD",
+				"isbn-indie-cd",
+				3L,
+				AladinMusicReleaseType.CD,
+				6752,
+				Instant.parse("2026-05-15T00:00:00Z")));
+
+		var page = repository.findAllByTypeAndCategoryIdInOrderByCreatedAtDescIdDesc(
+				AladinMusicReleaseType.LP,
+				java.util.List.of(6752, 5925),
+				PageRequest.of(0, 10));
+
+		assertThat(page.getContent()).containsExactly(indieLp);
+	}
+
 	private static AladinMusicReleaseItem item(String title, String isbn13, Long itemId) {
 		return new AladinMusicReleaseItem(
 				title,
@@ -87,9 +119,19 @@ class AladinMusicReleaseRepositoryTests {
 	}
 
 	private static AladinMusicReleaseEntity entity(String title, String isbn13, Long itemId, Instant createdAt) {
+		return entity(title, isbn13, itemId, AladinMusicReleaseType.CD, null, createdAt);
+	}
+
+	private static AladinMusicReleaseEntity entity(
+			String title,
+			String isbn13,
+			Long itemId,
+			AladinMusicReleaseType type,
+			Integer categoryId,
+			Instant createdAt) {
 		return AladinMusicReleaseEntity.builder()
 				.title(title)
-				.type(AladinMusicReleaseType.CD)
+				.type(type)
 				.link("https://example.com/" + title)
 				.author("Artist")
 				.pubDate("2026-05-13")
@@ -99,6 +141,7 @@ class AladinMusicReleaseRepositoryTests {
 				.priceSales(10000)
 				.priceStandard(12000)
 				.cover("https://example.com/cover.jpg")
+				.categoryId(categoryId)
 				.categoryName("Music")
 				.publisher("Publisher")
 				.latestItem(false)

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.entity.AladinMusicReleaseEntity;
 import com.discpedia.entity.AladinMusicReleaseType;
 import com.discpedia.repository.AladinMusicReleaseRepository;
@@ -44,6 +45,33 @@ class V1NewReleaseServiceTests {
 		assertThat(response.totalItems()).isZero();
 		assertThat(response.totalPages()).isZero();
 		assertThat(response.hasNext()).isFalse();
+	}
+
+	@Test
+	void filtersStoredReleasesByMediaTypeAndGenreCategoryIds() {
+		AladinMusicReleaseEntity release = AladinMusicReleaseEntity.builder()
+				.id(1L)
+				.title("Indie Rock LP")
+				.type(AladinMusicReleaseType.LP)
+				.author("Artist")
+				.itemId(111222333L)
+				.categoryId(6752)
+				.categoryName("음반>가요>록/모던록/얼터너티브")
+				.latestItem(true)
+				.createdAt(Instant.parse("2026-05-13T00:00:00Z"))
+				.build();
+		when(repository.findAllByTypeAndCategoryIdInOrderByCreatedAtDescIdDesc(
+						AladinMusicReleaseType.LP,
+						MusicGenre.INDIE_ROCK.categoryIds(),
+						PageRequest.of(0, 20)))
+				.thenReturn(new PageImpl<>(List.of(release), PageRequest.of(0, 20), 1));
+
+		var response = service.newReleases(MediaType.LP, MusicGenre.INDIE_ROCK, 0, 20);
+
+		assertThat(response.items()).singleElement().satisfies(item -> {
+			assertThat(item.mediaType()).isEqualTo(MediaType.LP);
+			assertThat(item.categoryName()).isEqualTo("음반>가요>록/모던록/얼터너티브");
+		});
 	}
 
 	@Test

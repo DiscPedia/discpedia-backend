@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,113 @@ class V1MarketServiceTests {
 		assertThat(response.items().get(0).usedPrice()).isZero();
 		assertThat(response.items().get(0).originalPrice()).isZero();
 		assertThat(response.items().get(0).usedType()).isNull();
+	}
+
+	@Test
+	void scansAdditionalUsedMusicPagesWhenFilteringByMediaTypeOnly() throws Exception {
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 1)).thenReturn(new AladinUsedMusicResponse(
+				2,
+				1,
+				1,
+				List.of(item(
+						"[중고] Classic CD",
+						100L,
+						"Artist",
+						10000,
+						20000,
+						"중고샵>음반>CD>클래식",
+						"알라딘(디폴트)",
+						null))));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(2, 1)).thenReturn(new AladinUsedMusicResponse(
+				2,
+				2,
+				1,
+				List.of(item(
+						"[중고] Rock LP",
+						200L,
+						"Artist",
+						12000,
+						25000,
+						"중고샵>음반>LP>록",
+						"알라딘(디폴트)",
+						null))));
+
+		var response = service.marketAlbums(MediaType.LP, null, 0, 1);
+
+		assertThat(response.items()).singleElement().satisfies(item -> {
+			assertThat(item.aladinItemId()).isEqualTo(200L);
+			assertThat(item.mediaType()).isEqualTo(MediaType.LP);
+		});
+		assertThat(response.hasNext()).isFalse();
+	}
+
+	@Test
+	void filtersUsedMusicByGenreCategoryIdsAndMediaTypeWithDeduplication() throws Exception {
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 6752)).thenReturn(new AladinUsedMusicResponse(
+				2,
+				1,
+				20,
+				List.of(
+						item(
+								"[중고] Indie Rock LP",
+								111L,
+								"Artist",
+								10000,
+								20000,
+								"중고샵>음반>LP>록/모던록/얼터너티브",
+								"알라딘(디폴트)",
+								"""
+										{
+											"usedType": "userUsed"
+										}
+										"""),
+						item(
+								"[중고] Indie Rock CD",
+								222L,
+								"Artist",
+								9000,
+								18000,
+								"중고샵>음반>CD>록/모던록/얼터너티브",
+								"알라딘(디폴트)",
+								null))));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 5925)).thenReturn(new AladinUsedMusicResponse(
+				1,
+				1,
+				20,
+				List.of(item(
+						"[중고] Indie Rock LP",
+						111L,
+						"Artist",
+						10000,
+						20000,
+						"중고샵>음반>LP>인디음악",
+						"알라딘(디폴트)",
+						null))));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 5922)).thenReturn(new AladinUsedMusicResponse(
+				0,
+				1,
+				20,
+				List.of()));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 9282)).thenReturn(new AladinUsedMusicResponse(
+				0,
+				1,
+				20,
+				List.of()));
+		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 6287)).thenReturn(new AladinUsedMusicResponse(
+				0,
+				1,
+				20,
+				List.of()));
+
+		var response = service.marketAlbums(MediaType.LP, MusicGenre.INDIE_ROCK, 0, 20);
+
+		assertThat(response.items()).singleElement().satisfies(item -> {
+			assertThat(item.aladinItemId()).isEqualTo(111L);
+			assertThat(item.mediaType()).isEqualTo(MediaType.LP);
+		});
+		assertThat(response.totalItems()).isEqualTo(1);
 	}
 
 	private static AladinUsedMusicItem item(

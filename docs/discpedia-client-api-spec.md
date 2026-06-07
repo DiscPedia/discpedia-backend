@@ -252,8 +252,12 @@ Response `200`:
 
 Query parameters:
 
+- `mediaType`: 선택. `LP`, `CD`, `ETC`
+- `genre`: 선택. 내부 정규화 장르. `INDIE_ROCK`, `K_POP`, `JAZZ`, `CLASSIC`, `POP`, `HIPHOP_RNB`, `ELECTRONIC`, `OST`, `NEW_AGE`, `WORLD`, `ETC`
 - `page`: 기본 `0`
 - `size`: 기본 `20`, `1~50` 범위로 보정
+
+`genre`는 알라딘 `categoryId` 여러 개를 DiscPedia 장르 하나로 묶어 필터링한다. 원본 `categoryId`, `categoryName`은 알라딘 응답/저장값을 유지한다.
 
 Response `200`:
 
@@ -871,8 +875,13 @@ Response `200`:
 
 Query parameters:
 
+- `mediaType`: 선택. `LP`, `CD`, `ETC`
+- `genre`: 선택. 내부 정규화 장르. `INDIE_ROCK`, `K_POP`, `JAZZ`, `CLASSIC`, `POP`, `HIPHOP_RNB`, `ELECTRONIC`, `OST`, `NEW_AGE`, `WORLD`, `ETC`
 - `page`: 0부터 시작하는 페이지 번호. 알라딘 API의 `start`는 `page + 1`로 변환한다.
 - `size`: 페이지 크기. 1~50 범위로 보정해 알라딘 API의 `MaxResults`로 전달한다.
+
+`genre`가 제공되면 서버가 장르에 매핑된 알라딘 `CategoryId` 목록을 조회하고 `aladinItemId` 기준으로 중복을 제거한다. 알라딘 카테고리별 페이지를 합치는 구조이므로 `totalItems`는 합쳐진 유니크 결과 기준이다.
+`mediaType`만 제공되면 알라딘 중고 최신 목록을 최대 5페이지까지 스캔해 LP/CD를 서버에서 분류한다. 이때 `totalItems`는 스캔 범위 안에서 필터링된 결과 수이다.
 
 Response `200`:
 

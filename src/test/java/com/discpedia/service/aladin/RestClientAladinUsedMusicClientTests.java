@@ -55,6 +55,33 @@ class RestClientAladinUsedMusicClientTests {
 	}
 
 	@Test
+	void fetchesLatestUsedMusicWithCategoryIdWhenProvided() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		AladinProperties properties = new AladinProperties();
+		properties.setTtbKey("test-ttb-key");
+		properties.getUsedMusic().setEndpoint("http://www.aladin.co.kr/ttb/api/ItemList.aspx");
+		RestClientAladinUsedMusicClient client = new RestClientAladinUsedMusicClient(builder.build(), properties);
+
+		server.expect(requestTo("http://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=test-ttb-key&QueryType=ItemNewAll&MaxResults=20&start=1&SearchTarget=Used&SubSearchTarget=Music&CategoryId=6752&output=JS&Version=20131101"))
+				.andExpect(method(HttpMethod.GET))
+				.andExpect(queryParam("CategoryId", "6752"))
+				.andRespond(withSuccess("""
+						{
+							"totalResults": 0,
+							"startIndex": 1,
+							"itemsPerPage": 20,
+							"item": []
+						}
+						""", MediaType.APPLICATION_JSON));
+
+		AladinUsedMusicResponse response = client.fetchLatestUsedMusic(1, 20, 6752);
+
+		assertThat(response.items()).isEmpty();
+		server.verify();
+	}
+
+	@Test
 	void fetchesUsedMusicDetailWithLookupApiParameters() {
 		RestClient.Builder builder = RestClient.builder();
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

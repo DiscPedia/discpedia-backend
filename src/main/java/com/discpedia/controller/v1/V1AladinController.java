@@ -1,6 +1,8 @@
 package com.discpedia.controller.v1;
 
 import com.discpedia.dto.v1.ApiResponse;
+import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumDetailResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumSearchResponse;
@@ -58,18 +60,22 @@ public class V1AladinController {
 	@Operation(summary = "알라딘 저장 신보 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<NewReleaseResponse>> newReleases(
+			@RequestParam(required = false) MediaType mediaType,
+			@RequestParam(required = false) MusicGenre genre,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ApiResponse.ok("New releases retrieved", newReleaseService.newReleases(page, size));
+		return ApiResponse.ok("New releases retrieved", newReleaseService.newReleases(mediaType, genre, page, size));
 	}
 
 	@GetMapping("/used")
 	@Operation(summary = "알라딘 최신 중고 음반 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<MarketAlbumResponse>> usedAlbums(
+			@RequestParam(required = false) MediaType mediaType,
+			@RequestParam(required = false) MusicGenre genre,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ApiResponse.ok("Market albums retrieved", marketService.marketAlbums(page, size));
+		return ApiResponse.ok("Market albums retrieved", marketService.marketAlbums(mediaType, genre, page, size));
 	}
 
 	private static Long userId(Jwt jwt) {

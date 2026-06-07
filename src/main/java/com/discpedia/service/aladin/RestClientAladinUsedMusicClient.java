@@ -39,20 +39,26 @@ public class RestClientAladinUsedMusicClient implements AladinUsedMusicClient {
 	}
 
 	@Override
-	public AladinUsedMusicResponse fetchLatestUsedMusic(int start, int maxResults) {
+	public AladinUsedMusicResponse fetchLatestUsedMusic(int start, int maxResults, Integer categoryId) {
 		long startedAt = System.nanoTime();
 		try {
 			AladinUsedMusicResponse response = restClient.get()
-					.uri(properties.getUsedMusic().getEndpoint(), uriBuilder -> uriBuilder
-							.queryParam("ttbkey", properties.getTtbKey())
-							.queryParam("QueryType", QUERY_TYPE)
-							.queryParam("MaxResults", maxResults)
-							.queryParam("start", start)
-							.queryParam("SearchTarget", SEARCH_TARGET)
-							.queryParam("SubSearchTarget", SUB_SEARCH_TARGET)
-							.queryParam("output", OUTPUT)
-							.queryParam("Version", VERSION)
-							.build())
+					.uri(properties.getUsedMusic().getEndpoint(), uriBuilder -> {
+						uriBuilder
+								.queryParam("ttbkey", properties.getTtbKey())
+								.queryParam("QueryType", QUERY_TYPE)
+								.queryParam("MaxResults", maxResults)
+								.queryParam("start", start)
+								.queryParam("SearchTarget", SEARCH_TARGET)
+								.queryParam("SubSearchTarget", SUB_SEARCH_TARGET);
+						if (categoryId != null) {
+							uriBuilder.queryParam("CategoryId", categoryId);
+						}
+						return uriBuilder
+								.queryParam("output", OUTPUT)
+								.queryParam("Version", VERSION)
+								.build();
+					})
 					.retrieve()
 					.body(AladinUsedMusicResponse.class);
 			log.info("external_api_succeeded service=aladin operation=used_music_latest durationMs={}", durationMs(startedAt));

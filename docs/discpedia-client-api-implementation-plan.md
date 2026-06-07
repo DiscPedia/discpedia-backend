@@ -39,7 +39,7 @@
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
-| New Releases | `GET /aladin/new-releases` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고, 상세 화면은 통합 앨범 상세 API를 사용 | 상품 메타 확장은 별도 작업 |
+| New Releases | `GET /aladin/new-releases` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고 `mediaType`, `genre` 필터를 지원. 상세 화면은 통합 앨범 상세 API를 사용 | 상품 메타 확장은 별도 작업 |
 | Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현, 검색어 없을 때 이름순 기본 목록 반환 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
@@ -59,7 +59,7 @@
 | Collections | `GET /collections/{collectionItemId}` | 완료 | 알라딘 상품 스냅샷 상세 조회와 소유자 검증 구현 | 이미지/부가 메타 확장은 별도 작업 |
 | Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 알라딘 itemId 교체는 금지 정책으로 구현 |
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
-| Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현 | 중고 가격 정책 고도화는 별도 작업 |
+| Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현. `mediaType`, `genre` 필터 지원 | 중고 가격 정책 고도화는 별도 작업 |
 | Market | 상세 조회 | 완료 | 중고 음반 상세 화면은 `GET /aladin/{albumId}`의 `used` 정보를 사용 | 중고 가격 정책 고도화는 별도 작업 |
 
 ## 구현 원칙
@@ -131,8 +131,8 @@
 
 | 진행 | 작업 | 대상 파일 | 검증 |
 | --- | --- | --- | --- |
-| 완료 | `GET /api/v1/aladin/new-releases` 저장 신보 목록 구현 | `V1AladinController`, `V1NewReleaseService` | `V1ClientApiIntegrationTests` |
-| 완료 | 중고 거래 데이터 모델과 외부 소스 결정 | MVP는 알라딘 중고 음반 ItemList/ItemLookUp API 기반으로 구현 | 정책 문서화, `V1ClientApiIntegrationTests` |
+| 완료 | `GET /api/v1/aladin/new-releases` 저장 신보 목록 및 필터 구현 | `V1AladinController`, `V1NewReleaseService`, `AladinMusicReleaseRepository` | `V1AladinControllerTests`, `V1NewReleaseServiceTests`, `AladinMusicReleaseRepositoryTests` |
+| 완료 | 중고 거래 데이터 모델, 외부 소스, 필터 구현 | MVP는 알라딘 중고 음반 ItemList/ItemLookUp API 기반으로 구현하고 `mediaType`, `genre` 필터는 서버에서 정규화 | 정책 문서화, `V1MarketServiceTests`, `RestClientAladinUsedMusicClientTests` |
 
 ## 우선순위
 
@@ -154,6 +154,8 @@
 - 앨범 기준 위시리스트 취소는 알라딘 `itemId`와 사용자 ID로 `WISHLIST` 상태 컬렉션 항목만 삭제한다. 저장되어 있지 않은 음반에 대한 취소 요청은 멱등 성공으로 처리하며, `OWNED` 상태 항목은 유지한다.
 - 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션 추정 가치에 사용한다.
 - 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
+- 음반 목록 필터는 알라딘 원본 카테고리를 클라이언트에 직접 노출하지 않고 DiscPedia 내부 `MusicGenre`로 정규화한다. 하나의 장르는 여러 알라딘 `CategoryId`를 포함할 수 있으며, 원본 `categoryId`, `categoryName`은 저장/응답 스냅샷에 유지한다.
+- 중고 목록의 `mediaType` 단독 필터는 알라딘이 LP/CD 전용 목록 API를 제공하지 않는 전제에서 최신 목록을 최대 5페이지까지 스캔해 서버에서 분류한다. 깊은 페이지 또는 전체 count 정확도가 필요하면 중고 목록 캐시/저장 모델을 별도 도입한다.
 
 ## 검증 전략
 
@@ -190,3 +192,4 @@
 | 2026-05-13 | 알라딘 음반 API 전환 | 앨범 검색/상세/리뷰 기준을 알라딘 `itemId`로 통일하고 이전 외부 음반 API 설정/서비스/DTO/테스트를 제거 | `./gradlew test` 통과 |
 | 2026-06-03 | 앨범 기준 위시리스트 저장 취소 API 추가 | `DELETE /api/v1/albums/{albumId}/wishlist`를 추가하고 `WISHLIST` 컬렉션 항목만 멱등 삭제하도록 구현 | `./gradlew test --tests com.discpedia.controller.v1.V1ClientApiIntegrationTests.deletesWishlistItemByAladinAlbumIdIdempotently` 통과 |
 | 2026-06-04 | 내 프로필 컬렉션 카운트 기준 수정 | `GET /api/v1/me`의 `collectionCount`가 `WISHLIST` 항목을 제외하고 `OWNED` 항목만 집계하도록 수정 | `./gradlew test` 통과 |
+| 2026-06-07 | 신보/중고 음반 목록 필터 추가 | `GET /api/v1/aladin/new-releases`, `GET /api/v1/aladin/used`에 `mediaType`, `genre` 쿼리 필터 추가. 알라딘 `CategoryId`는 내부 `MusicGenre`로 정규화 | `./gradlew test` 통과 |

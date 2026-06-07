@@ -43,9 +43,9 @@ class V1ControllerSkeletonTests {
 	void newReleasesDelegatesToService() {
 		V1AladinController controller = new V1AladinController(albumService, newReleaseService, marketService);
 		PageResponse<NewReleaseResponse> page = new PageResponse<>(List.of(), 0, 20, 0, 0, false);
-		when(newReleaseService.newReleases(0, 20)).thenReturn(page);
+		when(newReleaseService.newReleases(null, null, 0, 20)).thenReturn(page);
 
-		ApiResponse<PageResponse<NewReleaseResponse>> response = controller.newReleases(0, 20);
+		ApiResponse<PageResponse<NewReleaseResponse>> response = controller.newReleases(null, null, 0, 20);
 
 		assertThat(response.success()).isTrue();
 		assertThat(response.data()).isSameAs(page);

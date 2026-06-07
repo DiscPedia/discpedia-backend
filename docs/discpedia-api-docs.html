@@ -186,7 +186,11 @@
 						tags: ["New Releases"],
 						summary: "저장된 알라딘 신보 목록",
 						security: auth,
-						parameters: commonPageParams.filter((param) => param.name !== "sort"),
+						parameters: [
+							{ name: "mediaType", in: "query", schema: ref("MediaType") },
+							{ name: "genre", in: "query", schema: ref("MusicGenre") },
+							...commonPageParams.filter((param) => param.name !== "sort")
+						],
 						responses: { "200": ok("New releases retrieved", pageOf(ref("NewRelease"))) }
 					}
 				},
@@ -374,6 +378,8 @@
 						summary: "알라딘 최신 중고 음반 목록",
 						security: auth,
 						parameters: [
+							{ name: "mediaType", in: "query", schema: ref("MediaType") },
+							{ name: "genre", in: "query", schema: ref("MusicGenre") },
 							...commonPageParams.filter((param) => param.name !== "sort")
 						],
 						responses: { "200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))) }
@@ -386,6 +392,7 @@
 				},
 				schemas: {
 					MediaType: { type: "string", enum: ["LP", "CD", "ETC"] },
+					MusicGenre: { type: "string", enum: ["INDIE_ROCK", "K_POP", "JAZZ", "CLASSIC", "POP", "HIPHOP_RNB", "ELECTRONIC", "OST", "NEW_AGE", "WORLD", "ETC"] },
 					CollectionStatus: { type: "string", enum: ["OWNED", "WISHLIST"] },
 					Condition: { type: "string", enum: ["NEW", "SEALED", "USED"] },
 					ReviewSort: { type: "string", enum: ["LATEST", "RATING_DESC", "RATING_ASC"] },

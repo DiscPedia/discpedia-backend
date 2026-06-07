@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.discpedia.config.JwtProperties;
 import com.discpedia.config.RefreshTokenCookieFactory;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumSearchResponse;
@@ -149,7 +150,7 @@ class V1AladinControllerTests {
 
 	@Test
 	void newReleasesReturnsStoredAladinReleases() throws Exception {
-		when(v1NewReleaseService.newReleases(0, 20))
+		when(v1NewReleaseService.newReleases(null, null, 0, 20))
 				.thenReturn(new PageResponse<>(
 						List.of(new NewReleaseResponse(
 								1L,
@@ -177,8 +178,22 @@ class V1AladinControllerTests {
 	}
 
 	@Test
+	void newReleasesPassesMediaTypeAndGenreFilters() throws Exception {
+		when(v1NewReleaseService.newReleases(MediaType.LP, MusicGenre.INDIE_ROCK, 0, 20))
+				.thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
+
+		mockMvc.perform(get("/api/v1/aladin/new-releases")
+						.param("mediaType", "LP")
+						.param("genre", "INDIE_ROCK"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("New releases retrieved"));
+
+		verify(v1NewReleaseService).newReleases(MediaType.LP, MusicGenre.INDIE_ROCK, 0, 20);
+	}
+
+	@Test
 	void usedAlbumsReturnsLatestUsedAladinAlbums() throws Exception {
-		when(v1MarketService.marketAlbums(0, 20))
+		when(v1MarketService.marketAlbums(null, null, 0, 20))
 				.thenReturn(new PageResponse<>(
 						List.of(new MarketAlbumResponse(
 								393132321L,
@@ -203,6 +218,20 @@ class V1AladinControllerTests {
 				.andExpect(jsonPath("$.message").value("Market albums retrieved"))
 				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(393132321L))
 				.andExpect(jsonPath("$.data.items[0].usedPrice").value(39000));
+	}
+
+	@Test
+	void usedAlbumsPassesMediaTypeAndGenreFilters() throws Exception {
+		when(v1MarketService.marketAlbums(MediaType.CD, MusicGenre.CLASSIC, 0, 20))
+				.thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0, false));
+
+		mockMvc.perform(get("/api/v1/aladin/used")
+						.param("mediaType", "CD")
+						.param("genre", "CLASSIC"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Market albums retrieved"));
+
+		verify(v1MarketService).marketAlbums(MediaType.CD, MusicGenre.CLASSIC, 0, 20);
 	}
 
 	private static Jwt jwt() {
