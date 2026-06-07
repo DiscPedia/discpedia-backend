@@ -605,6 +605,31 @@ class V1ClientApiIntegrationTests {
 				.andExpect(jsonPath("$.data.errorCode").value("REVIEW_NOT_FOUND"));
 	}
 
+	@Test
+	void aladinListEndpointsReturnBadRequestForInvalidEnumFilters() throws Exception {
+		UserEntity user = userRepository.save(UserEntity.oauth(
+				"kakao",
+				"invalid-filter-user",
+				"invalid-filter-user@example.com",
+				"필터오류사용자",
+				null));
+
+		mockMvc.perform(get("/api/v1/aladin/new-releases")
+						.param("mediaType", "바이닐")
+						.param("genre", "클래식")
+						.with(jwtFor(user)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
+
+		mockMvc.perform(get("/api/v1/aladin/used")
+						.param("genre", "클래식")
+						.with(jwtFor(user)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
+	}
+
 	private static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtFor(UserEntity user) {
 		return jwt().jwt(jwt -> jwt.subject(user.getId().toString()));
 	}

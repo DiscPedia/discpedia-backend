@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -80,6 +81,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler({
 			ConstraintViolationException.class,
 			MissingServletRequestParameterException.class,
+			MethodArgumentTypeMismatchException.class,
 			IllegalArgumentException.class
 	})
 	ResponseEntity<?> badRequest(Exception ex, HttpServletRequest request) {

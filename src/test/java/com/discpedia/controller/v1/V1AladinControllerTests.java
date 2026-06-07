@@ -192,6 +192,16 @@ class V1AladinControllerTests {
 	}
 
 	@Test
+	void newReleasesRejectsInvalidEnumFiltersAsBadRequest() throws Exception {
+		mockMvc.perform(get("/api/v1/aladin/new-releases")
+						.param("mediaType", "바이닐")
+						.param("genre", "클래식"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
+	}
+
+	@Test
 	void usedAlbumsReturnsLatestUsedAladinAlbums() throws Exception {
 		when(v1MarketService.marketAlbums(null, null, 0, 20))
 				.thenReturn(new PageResponse<>(
@@ -232,6 +242,14 @@ class V1AladinControllerTests {
 				.andExpect(jsonPath("$.message").value("Market albums retrieved"));
 
 		verify(v1MarketService).marketAlbums(MediaType.CD, MusicGenre.CLASSIC, 0, 20);
+	}
+
+	@Test
+	void usedAlbumsRejectsInvalidEnumFiltersAsBadRequest() throws Exception {
+		mockMvc.perform(get("/api/v1/aladin/used").param("genre", "클래식"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.data.errorCode").value("BAD_REQUEST"));
 	}
 
 	private static Jwt jwt() {
