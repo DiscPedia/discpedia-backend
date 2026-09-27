@@ -4,6 +4,8 @@
 
 이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
 
+P2(2학기) 기능으로 추가·변경되는 API는 `docs/discpedia-p2-api-spec.md`를 함께 적용한다.
+
 ## 공통 규칙
 
 ### Base URL

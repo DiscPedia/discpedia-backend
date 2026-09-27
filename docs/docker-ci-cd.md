@@ -30,8 +30,8 @@ docker compose up --build
 1. `./gradlew test`
 2. Docker 이미지 빌드
 3. GHCR에 `latest`, commit SHA 태그 푸시
-4. SSH 서버에 compose 파일과 `.env` 업로드
-5. 서버에서 `docker compose pull && docker compose up -d`
+4. SSH 서버에 compose 파일 업로드
+5. 서버에 보관된 `.env`를 사용해 `docker compose pull && docker compose up -d`
 
 이미지 이름은 `ghcr.io/<owner>/<repo>` 형식이며, Actions에서 저장소 이름을 소문자로 변환해 사용합니다.
 
@@ -46,9 +46,8 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 | `SERVER_USER` | SSH 사용자 |
 | `SERVER_SSH_KEY` | SSH private key |
 | `DEPLOY_PATH` | 서버 배포 경로. 예: `/opt/discpedia` |
-| `PROD_ENV_FILE` | 서버에 배치할 production `.env` 전체 내용 |
 
-`PROD_ENV_FILE`은 `deploy/.env.prod.example`을 기준으로 작성합니다. 최소한 다음 값은 운영 값으로 바꿔야 합니다.
+운영 `.env`는 `deploy/.env.prod.example`을 참고해 서버의 `DEPLOY_PATH/.env`에 직접 만듭니다. GitHub Actions는 이 파일을 업로드하거나 덮어쓰지 않습니다. 최소한 다음 값은 운영 값으로 바꿔야 합니다.
 
 - `MYSQL_ROOT_PASSWORD`
 - `DB_USERNAME`
@@ -63,7 +62,7 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
-`DISCPEDIA_IMAGE`는 Actions가 배포 시 현재 GHCR 이미지로 자동 덮어씁니다.
+`DISCPEDIA_IMAGE`는 `ghcr.io/<owner>/<repo>:latest`로 설정합니다. Actions 배포 중에는 현재 저장소의 이미지 주소를 환경 변수로 전달하며, 서버의 `.env`를 수정하지 않습니다. GitHub Secrets에 남아 있는 기존 `PROD_ENV_FILE`은 서버 `.env`를 준비한 뒤 삭제할 수 있습니다.
 
 ## 서버 최초 준비
 
@@ -74,7 +73,14 @@ docker --version
 docker compose version
 sudo mkdir -p /opt/discpedia
 sudo chown "$USER":"$USER" /opt/discpedia
+cd /opt/discpedia
+umask 077
+touch .env
+chmod 600 .env
+${EDITOR:-vi} .env
 ```
+
+`.env`에는 `deploy/.env.prod.example`의 항목을 복사하고 실제 운영 값을 입력합니다. 비밀값을 명령행 인수나 Git 저장소에 넣지 마세요. 첫 배포 전에 `.env`를 완성해야 합니다. 파일을 수정했다면 앱 컨테이너에 적용하기 위해 `docker compose up -d --force-recreate app`을 실행합니다. MySQL 초기화 이후에는 `.env`의 DB 비밀번호만 바꿔도 기존 DB 사용자 비밀번호가 바뀌지 않으므로 별도 변경 작업이 필요합니다.
 
 방화벽 또는 클라우드 보안 그룹에서 SSH 포트와 앱 포트(기본 `8080`)를 허용합니다.
 

@@ -9,6 +9,7 @@ build/
 .env
 .env.*
 !.env.example
+!deploy/.env.prod.example
 *.local
 
 ### Spring Boot local config ###

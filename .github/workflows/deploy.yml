@@ -72,29 +72,16 @@ jobs:
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
         run: |
           test -n "$SERVER_HOST" || (echo "SERVER_HOST secret is required" && exit 1)
           test -n "$SERVER_USER" || (echo "SERVER_USER secret is required" && exit 1)
           test -n "$SERVER_SSH_KEY" || (echo "SERVER_SSH_KEY secret is required" && exit 1)
           test -n "$DEPLOY_PATH" || (echo "DEPLOY_PATH secret is required" && exit 1)
-          test -n "$PROD_ENV_FILE" || (echo "PROD_ENV_FILE secret is required" && exit 1)
 
       - name: Prepare deployment files
-        env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
-          DISCPEDIA_IMAGE: ${{ steps.image.outputs.latest }}
         run: |
           mkdir -p .deploy
           cp deploy/docker-compose.prod.yml .deploy/docker-compose.yml
-          printf '%s\n' "$PROD_ENV_FILE" > .deploy/.env
-          if grep -q '^DISCPEDIA_IMAGE=' .deploy/.env; then
-            sed -i "s|^DISCPEDIA_IMAGE=.*|DISCPEDIA_IMAGE=${DISCPEDIA_IMAGE}|" .deploy/.env
-          else
-            printf '\nDISCPEDIA_IMAGE=%s\n' "$DISCPEDIA_IMAGE" >> .deploy/.env
-          fi
-          printf '%s\n' "$DEPLOY_PATH" > .deploy/deploy_path
 
       - name: Create deployment directory
         uses: appleboy/ssh-action@v1.2.0
@@ -114,7 +101,7 @@ jobs:
           port: ${{ secrets.SERVER_PORT || 22 }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          source: ".deploy/docker-compose.yml,.deploy/.env"
+          source: ".deploy/docker-compose.yml"
           target: ${{ secrets.DEPLOY_PATH }}
           strip_components: 1
 
@@ -130,6 +117,7 @@ jobs:
             cd "${{ secrets.DEPLOY_PATH }}"
             test -s .env || (echo ".env file is missing on server" && exit 1)
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            export DISCPEDIA_IMAGE="${{ steps.image.outputs.latest }}"
             docker compose pull
             docker compose up -d
             docker image prune -f
