@@ -7,6 +7,7 @@
 ## 기준 문서
 
 - 클라이언트 API 명세: `docs/discpedia-client-api-spec.md`
+- P2 추가·변경 API 명세: `docs/discpedia-p2-api-spec.md`
 - UI 분석 문서: `docs/figma-ui-analysis.md`
 - 작성 기준일: 2026-05-03
 
@@ -61,6 +62,19 @@
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
 | Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현. `mediaType`, `genre` 필터 지원 | 중고 가격 정책 고도화는 별도 작업 |
 | Market | 상세 조회 | 완료 | 중고 음반 상세 화면은 `GET /aladin/{albumId}`의 `used` 정보를 사용 | 중고 가격 정책 고도화는 별도 작업 |
+
+## P2 API 공개 상태 — [2학기 구현 범위: 구현 전]
+
+2026-10-01 기준 알림·시세 고도화·공연 관람 기록의 API 계약을 컨트롤러와 문서용 DTO로 공개했다. 모든 P2 API는 인증 후 `501 Not Implemented`와 `P2_NOT_IMPLEMENTED`를 반환한다. Swagger에서 `[2학기 구현 범위: 구현 전]` 표시와 구현 예정 성공 응답 스키마를 확인할 수 있다.
+
+| 영역 | 경로 범위 | 공개 상태 | 구현 근거 | 남은 작업 |
+| --- | --- | --- | --- | --- |
+| NTF | `/me/notification-settings`, `/me/push-devices`, `/notifications` 하위 8개 API | [2학기 구현 범위: 구현 전] | `V1NotificationController`, `V1NotificationDtos` | 서비스·저장 모델·설정 처리·신보/예약판매 알림·push 발송 |
+| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | [2학기 구현 범위: 구현 전] | `V1P2MarketController`, `V1P2MarketDtos` | 일별 스냅샷 수집·시세 계산·알림 조건 판정·컬렉션 시세 필드 변경 |
+| CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
+| CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
+
+랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 기존 P0·P1 API의 응답과 서비스는 유지하며, P2 엔티티·리포지토리·스케줄러·외부 연동은 아직 추가하지 않았다.
 
 ## 구현 원칙
 
@@ -193,3 +207,4 @@
 | 2026-06-03 | 앨범 기준 위시리스트 저장 취소 API 추가 | `DELETE /api/v1/albums/{albumId}/wishlist`를 추가하고 `WISHLIST` 컬렉션 항목만 멱등 삭제하도록 구현 | `./gradlew test --tests com.discpedia.controller.v1.V1ClientApiIntegrationTests.deletesWishlistItemByAladinAlbumIdIdempotently` 통과 |
 | 2026-06-04 | 내 프로필 컬렉션 카운트 기준 수정 | `GET /api/v1/me`의 `collectionCount`가 `WISHLIST` 항목을 제외하고 `OWNED` 항목만 집계하도록 수정 | `./gradlew test` 통과 |
 | 2026-06-07 | 신보/중고 음반 목록 필터 추가 | `GET /api/v1/aladin/new-releases`, `GET /api/v1/aladin/used`에 `mediaType`, `genre` 쿼리 필터 추가. 알라딘 `CategoryId`는 내부 `MusicGenre`로 정규화 | `./gradlew test` 통과 |
+| 2026-10-01 | P2 알림·시세·공연 API 계약 공개 | 컨트롤러·문서용 DTO로 22개 API 공개. Swagger·Markdown·정적 HTML에 `[2학기 구현 범위: 구현 전]` 표시. 인증 요청은 `501 P2_NOT_IMPLEMENTED` 반환. RNK 제외, 실제 기능 개발은 미착수 | `./gradlew test` 통과. 22개 경로의 `501`·미인증 `401`·OpenAPI 스키마 검증, 정적 HTML/Markdown 경로 일치 및 JSON 예시 검증 통과 |

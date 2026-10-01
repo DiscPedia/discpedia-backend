@@ -4,7 +4,7 @@
 
 이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
 
-P2(2학기) 기능으로 추가·변경되는 API는 `docs/discpedia-p2-api-spec.md`를 함께 적용한다.
+P2(2학기) 기능으로 추가·변경되는 API는 `docs/discpedia-p2-api-spec.md`를 참고한다. 현재 P2 알림·시세·공연 API는 `[2학기 구현 범위: 구현 전]` 상태로 컨트롤러와 문서용 DTO만 공개하며, 인증 후 호출 시 `501 P2_NOT_IMPLEMENTED`를 반환한다. 랭킹·메달·프로필 전시는 이번 범위에서 제외한다.
 
 ## 공통 규칙
 
