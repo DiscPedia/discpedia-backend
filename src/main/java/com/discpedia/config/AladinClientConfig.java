@@ -1,9 +1,12 @@
 package com.discpedia.config;
 
 import java.time.Duration;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
@@ -24,7 +27,15 @@ public class AladinClientConfig {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
 		requestFactory.setConnectTimeout(timeout);
 		requestFactory.setReadTimeout(timeout);
-		return RestClient.builder().requestFactory(requestFactory).build();
+		// Aladin can label its output=JS JSON response as text/html.
+		JacksonJsonHttpMessageConverter htmlJsonConverter = new JacksonJsonHttpMessageConverter();
+		htmlJsonConverter.setSupportedMediaTypes(List.of(MediaType.TEXT_HTML));
+		return RestClient.builder()
+				.requestFactory(requestFactory)
+				.configureMessageConverters(converters -> converters
+						.registerDefaults()
+						.addCustomConverter(htmlJsonConverter))
+				.build();
 	}
 
 	@Bean

@@ -86,6 +86,14 @@
 - 남은 작업: 클라이언트 화면 연결, 실제 알라딘 운영 연동 확인. 개별 음반 시세 차트·시세 알림·급등락과 PWA는 이번 범위 밖.
 - 검증: 전체 Gradle 테스트와 임시 JaCoCo 설정으로 커버리지 측정 완료. 세부 결과는 변경 이력과 `docs/portfolio.md` 참고.
 
+## 운영 검증 및 알라딘 연동 보완 (2026-10-13)
+
+- 운영 검증: 인증된 빈 컬렉션 계정에서 포트폴리오 `months=1/7/24`가 `200`을 반환했고 총액·보유 수·fallback 수는 0, 변화·비교일은 null, 이력·장르 분포는 빈 배열이었다. 컬렉션 요약의 총액도 일치했다. 운영 데이터 생성·수정·삭제는 수행하지 않았다.
+- 발견한 문제: 음반 검색과 중고 목록이 `500`을 반환했다. 운영 로그에서 두 경로 모두 알라딘 응답의 `Content-Type: text/html` 때문에 `UnknownContentTypeException`이 발생함을 확인했다. 로그에는 응답 본문이 없어 정상 JSON인지 실제 HTML 오류 페이지인지는 확인하지 못했다.
+- 구현 근거: `AladinClientConfig`의 두 전용 RestClient에 text/html JSON 변환기를 추가했다. 기본 변환기를 유지해 application/json도 지원한다. 실제 HTML 본문은 파싱 실패로 처리한다. 검색·상세·신보·중고 조회 및 포트폴리오 시세 수집이 공통 설정을 사용한다.
+- 검증: 재현 테스트의 실패를 먼저 확인한 뒤 수정했다. 회귀 테스트 6개 포함 전체 189개 통과, bootJar 성공. 임시 JaCoCo 기준 전체 라인 84.31%, 브랜치 62.98%, 변경한 설정 클래스 라인 100%. 코드·보안 diff 검토와 `git diff --check` 완료.
+- 남은 작업: 수정 이미지 재배포 후 실제 알라딘 검색·중고 목록·상품 상세 재확인, 보유 데이터가 있는 계정의 총액·장르·일별 시세 수집 검증. Swagger가 범위 밖 months 입력을 전송 전에 막아 운영 `0/25` 서버 응답은 미검증. 운영에서 발견한 미인증/잘못된 JWT의 401 응답 형식 차이는 별도 보완 필요.
+
 ## 구현 원칙
 
 - 명세의 신규 API는 `/api/v1` 하위에 구현한다. 기존 HTML 화면과 실험성 API는 필요한 경우 유지하되, 클라이언트 앱 계약과 혼동되지 않도록 패키지와 경로를 분리한다.
@@ -221,3 +229,4 @@
 | 2026-06-07 | 신보/중고 음반 목록 필터 추가 | `GET /api/v1/aladin/new-releases`, `GET /api/v1/aladin/used`에 `mediaType`, `genre` 쿼리 필터 추가. 알라딘 `CategoryId`는 내부 `MusicGenre`로 정규화 | `./gradlew test` 통과 |
 | 2026-10-01 | P2 알림·시세·공연 API 계약 공개 | 컨트롤러·문서용 DTO로 22개 API 공개. Swagger·Markdown·정적 HTML에 `[2학기 구현 범위: 구현 전]` 표시. 인증 요청은 `501 P2_NOT_IMPLEMENTED` 반환. RNK 제외, 실제 기능 개발은 미착수 | `./gradlew test` 통과. 22개 경로의 `501`·미인증 `401`·OpenAPI 스키마 검증, 정적 HTML/Markdown 경로 일치 및 JSON 예시 검증 통과 |
 | 2026-10-12 | 내 포트폴리오 백엔드 구현 | 총 가치·월별 실제 보유 총액 이력·전월 대비 변화·장르별 보유 개수 분포 API 추가. OWNED 시세 일별 수집, 컬렉션 평가 연동, 변경/삭제 후 당일 이력 갱신과 과거 보존. 환경 변수·API·운영 문서 갱신 | 전체 Gradle test 183개 통과, bootJar 성공. 임시 JaCoCo init script로 전체 라인 84.25%, 브랜치 62.98%, V1PortfolioService 라인 100%. H2 unique 제약·시세 하락·조회 실패/재시도·한국 자정·nullable OpenAPI·사용자 분리 검증. 정적 HTML JS·schema 참조·JSON 예시 검증 통과. 실제 외부 API·운영 MySQL 연동은 미실행 |
+| 2026-10-13 | 운영 알라딘 응답 형식 호환 보완 | 운영 검색·중고 목록의 text/html 변환 실패 확인. 두 알라딘 전용 RestClient에 JSON 변환기 추가, 일반 JSON 유지 및 실제 HTML 파싱 실패 검증. 소스 수정 완료, 재배포 후 운영 재검증 필요 | 회귀 6개 포함 전체 test 189개 통과, bootJar 성공. 임시 JaCoCo 전체 라인 84.31%, 브랜치 62.98%, AladinClientConfig 라인 100%. 코드·보안 diff 검토, diff check 통과 |
