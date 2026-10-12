@@ -40,11 +40,11 @@ aladin:
   music-new-releases:
     cron: "0 0 3 * * *"
   used-music:
-    lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
+    lookup-endpoint: https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
     timeout: 5s
   albums:
-    search-endpoint: http://www.aladin.co.kr/ttb/api/ItemSearch.aspx
-    lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
+    search-endpoint: https://www.aladin.co.kr/ttb/api/ItemSearch.aspx
+    lookup-endpoint: https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
   portfolio:

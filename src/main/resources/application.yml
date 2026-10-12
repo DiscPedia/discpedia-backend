@@ -44,17 +44,17 @@ spring:
 aladin:
   ttb-key: ${ALADIN_TTB_KEY:}
   music-new-releases:
-    lookup-endpoint: ${ALADIN_MUSIC_NEW_RELEASES_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
+    lookup-endpoint: ${ALADIN_MUSIC_NEW_RELEASES_LOOKUP_ENDPOINT:https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
     cron: "${ALADIN_MUSIC_NEW_RELEASES_CRON:0 0 3 * * *}"
     max-results: ${ALADIN_MUSIC_NEW_RELEASES_MAX_RESULTS:50}
     max-items: ${ALADIN_MUSIC_NEW_RELEASES_MAX_ITEMS:1000}
     timeout: ${ALADIN_MUSIC_NEW_RELEASES_TIMEOUT:5s}
   used-music:
-    lookup-endpoint: ${ALADIN_USED_MUSIC_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
+    lookup-endpoint: ${ALADIN_USED_MUSIC_LOOKUP_ENDPOINT:https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
     timeout: ${ALADIN_USED_MUSIC_TIMEOUT:5s}
   albums:
-    search-endpoint: ${ALADIN_ALBUM_SEARCH_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemSearch.aspx}
-    lookup-endpoint: ${ALADIN_ALBUM_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
+    search-endpoint: ${ALADIN_ALBUM_SEARCH_ENDPOINT:https://www.aladin.co.kr/ttb/api/ItemSearch.aspx}
+    lookup-endpoint: ${ALADIN_ALBUM_LOOKUP_ENDPOINT:https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
 
 app:
   portfolio:

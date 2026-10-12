@@ -24,9 +24,9 @@ public class AladinProperties {
 	@Setter
 	public static class MusicNewReleases {
 
-		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
+		private String endpoint = "https://www.aladin.co.kr/ttb/api/ItemList.aspx";
 
-		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
+		private String lookupEndpoint = "https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
 
 		private int maxResults = 50;
 
@@ -39,18 +39,18 @@ public class AladinProperties {
 	@Setter
 	public static class Albums {
 
-		private String searchEndpoint = "http://www.aladin.co.kr/ttb/api/ItemSearch.aspx";
+		private String searchEndpoint = "https://www.aladin.co.kr/ttb/api/ItemSearch.aspx";
 
-		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
+		private String lookupEndpoint = "https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
 	}
 
 	@Getter
 	@Setter
 	public static class UsedMusic {
 
-		private String endpoint = "http://www.aladin.co.kr/ttb/api/ItemList.aspx";
+		private String endpoint = "https://www.aladin.co.kr/ttb/api/ItemList.aspx";
 
-		private String lookupEndpoint = "http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
+		private String lookupEndpoint = "https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx";
 
 		private Duration timeout = Duration.ofSeconds(5);
 	}

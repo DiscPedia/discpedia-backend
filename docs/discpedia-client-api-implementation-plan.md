@@ -89,9 +89,9 @@
 ## 운영 검증 및 알라딘 연동 보완 (2026-10-13)
 
 - 운영 검증: 인증된 빈 컬렉션 계정에서 포트폴리오 `months=1/7/24`가 `200`을 반환했고 총액·보유 수·fallback 수는 0, 변화·비교일은 null, 이력·장르 분포는 빈 배열이었다. 컬렉션 요약의 총액도 일치했다. 운영 데이터 생성·수정·삭제는 수행하지 않았다.
-- 발견한 문제: 음반 검색과 중고 목록이 `500`을 반환했다. 운영 로그에서 두 경로 모두 알라딘 응답의 `Content-Type: text/html` 때문에 `UnknownContentTypeException`이 발생함을 확인했다. 로그에는 응답 본문이 없어 정상 JSON인지 실제 HTML 오류 페이지인지는 확인하지 못했다.
-- 구현 근거: `AladinClientConfig`의 두 전용 RestClient에 text/html JSON 변환기를 추가했다. 기본 변환기를 유지해 application/json도 지원한다. 실제 HTML 본문은 파싱 실패로 처리한다. 검색·상세·신보·중고 조회 및 포트폴리오 시세 수집이 공통 설정을 사용한다.
-- 검증: 재현 테스트의 실패를 먼저 확인한 뒤 수정했다. 회귀 테스트 6개 포함 전체 189개 통과, bootJar 성공. 임시 JaCoCo 기준 전체 라인 84.31%, 브랜치 62.98%, 변경한 설정 클래스 라인 100%. 코드·보안 diff 검토와 `git diff --check` 완료.
+- 발견한 문제: 검색과 중고 목록의 `UnknownContentTypeException`을 보고 처음에는 text/html JSON 변환기를 추가했다. 재배포 후에도 검색 `req-c0d193`, 중고 목록 `req-663066`이 `500`을 반환했고 새 로그에서 실제 본문이 `<`로 시작하는 HTML임을 확인했다. 공개 HTTP 검색 주소는 `301` HTML과 HTTPS Location을 반환했다. 기존 HTTP 기본 설정이 이 리다이렉트 페이지를 읽는 경로가 원인으로 판단된다.
+- 구현 근거: 모든 알라딘 기본 endpoint·YAML·환경 변수 예시를 HTTPS로 변경했다. 두 전용 RestClient는 기본 포트의 공식 `/ttb/api/` HTTP 주소만 HTTPS로 전환해 기존 운영 `.env`도 호환한다. 인코딩된 query를 보존하고 사용자 지정 host·port·path는 유지한다. 이전 text/html JSON 변환기는 제거했다. 검색·상세·신보·중고 조회 및 포트폴리오 시세 수집에 공통 적용된다.
+- 검증: 기존 HTTP 기본 주소/설정으로 HTTPS 요청 회귀 테스트가 실패함을 먼저 확인한 뒤 수정했다. 변경한 HTTP 클라이언트 관련 테스트 16개 포함 전체 192개 통과, bootJar 성공. 임시 JaCoCo 전체 라인 84.36%, 브랜치 63.39%, AladinClientConfig 라인 100%·브랜치 90%. 임시 Java probe로 수정한 실제 RestClient에 HTTP 검색 주소를 넘겨 알라딘의 `200 application/json`을 수신·파싱했다. 키 없이 호출한 응답의 errorCode=1 확인이며 유효 키의 상품 데이터 검증은 아니다. 코드·보안 diff 검토와 `git diff --check` 완료.
 - 남은 작업: 수정 이미지 재배포 후 실제 알라딘 검색·중고 목록·상품 상세 재확인, 보유 데이터가 있는 계정의 총액·장르·일별 시세 수집 검증. Swagger가 범위 밖 months 입력을 전송 전에 막아 운영 `0/25` 서버 응답은 미검증. 운영에서 발견한 미인증/잘못된 JWT의 401 응답 형식 차이는 별도 보완 필요.
 
 ## 구현 원칙
@@ -230,3 +230,4 @@
 | 2026-10-01 | P2 알림·시세·공연 API 계약 공개 | 컨트롤러·문서용 DTO로 22개 API 공개. Swagger·Markdown·정적 HTML에 `[2학기 구현 범위: 구현 전]` 표시. 인증 요청은 `501 P2_NOT_IMPLEMENTED` 반환. RNK 제외, 실제 기능 개발은 미착수 | `./gradlew test` 통과. 22개 경로의 `501`·미인증 `401`·OpenAPI 스키마 검증, 정적 HTML/Markdown 경로 일치 및 JSON 예시 검증 통과 |
 | 2026-10-12 | 내 포트폴리오 백엔드 구현 | 총 가치·월별 실제 보유 총액 이력·전월 대비 변화·장르별 보유 개수 분포 API 추가. OWNED 시세 일별 수집, 컬렉션 평가 연동, 변경/삭제 후 당일 이력 갱신과 과거 보존. 환경 변수·API·운영 문서 갱신 | 전체 Gradle test 183개 통과, bootJar 성공. 임시 JaCoCo init script로 전체 라인 84.25%, 브랜치 62.98%, V1PortfolioService 라인 100%. H2 unique 제약·시세 하락·조회 실패/재시도·한국 자정·nullable OpenAPI·사용자 분리 검증. 정적 HTML JS·schema 참조·JSON 예시 검증 통과. 실제 외부 API·운영 MySQL 연동은 미실행 |
 | 2026-10-13 | 운영 알라딘 응답 형식 호환 보완 | 운영 검색·중고 목록의 text/html 변환 실패 확인. 두 알라딘 전용 RestClient에 JSON 변환기 추가, 일반 JSON 유지 및 실제 HTML 파싱 실패 검증. 소스 수정 완료, 재배포 후 운영 재검증 필요 | 회귀 6개 포함 전체 test 189개 통과, bootJar 성공. 임시 JaCoCo 전체 라인 84.31%, 브랜치 62.98%, AladinClientConfig 라인 100%. 코드·보안 diff 검토, diff check 통과 |
+| 2026-10-13 | 알라딘 HTTP 리다이렉트 원인 보완 | 첫 재배포 후 실제 HTML 본문 확인. 기본 주소를 HTTPS로 변경하고 기존 공식 HTTP endpoint 설정은 요청 시 HTTPS로 자동 전환. 이전 text/html 변환기 제거. 운영 이미지 재배포·재검증 필요 | 전체 test 192개 통과, bootJar 성공. 전체 라인 84.36%, 브랜치 63.39%, 변경한 설정 클래스 라인 100%·브랜치 90%. 수정 RestClient의 실제 HTTP→HTTPS 전환 및 알라딘 JSON 수신·파싱 확인(인증 키 없음). 코드·보안 diff 검토, diff check 통과 |

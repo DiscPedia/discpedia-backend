@@ -23,16 +23,16 @@ AI agent가 개발 중 알라딘 Open API로 음반 신보 데이터를 가져�
 ## Endpoint
 
 ```http
-GET http://www.aladin.co.kr/ttb/api/ItemList.aspx
+GET https://www.aladin.co.kr/ttb/api/ItemList.aspx
 ```
 
 상세 조회:
 
 ```http
-GET http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
+GET https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 ```
 
-브라우저에서 직접 호출하지 말고 서버에서 호출하는 것을 권장한다. `ttbkey`가 클라이언트에 노출될 수 있고, HTTP endpoint로 인한 mixed-content/CORS 문제가 생길 수 있다.
+브라우저에서 직접 호출하지 말고 서버에서 HTTPS endpoint를 호출한다. `ttbkey`는 서버에서만 관리한다. HTTP 주소는 HTTPS로의 301 리다이렉트 HTML을 반환할 수 있어 JSON 변환에 실패할 수 있다.
 
 ## 필수 파라미터
 
@@ -56,13 +56,13 @@ GET http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 ## 요청 예시
 
 ```http
-GET http://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=YOUR_TTB_KEY&QueryType=ItemNewAll&MaxResults=20&start=1&SearchTarget=Music&output=JS&Version=20131101
+GET https://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=YOUR_TTB_KEY&QueryType=ItemNewAll&MaxResults=20&start=1&SearchTarget=Music&output=JS&Version=20131101
 ```
 
 상세 조회 예시:
 
 ```http
-GET http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=YOUR_TTB_KEY&ItemId=111222333&ItemIdType=ItemId&output=JS&Version=20131101
+GET https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=YOUR_TTB_KEY&ItemId=111222333&ItemIdType=ItemId&output=JS&Version=20131101
 ```
 
 ## JavaScript Example
@@ -79,7 +79,7 @@ const params = new URLSearchParams({
 });
 
 const response = await fetch(
-  `http://www.aladin.co.kr/ttb/api/ItemList.aspx?${params}`,
+  `https://www.aladin.co.kr/ttb/api/ItemList.aspx?${params}`,
 );
 
 if (!response.ok) {
@@ -106,7 +106,7 @@ Spring Boot에서 `WebClient`나 `RestClient`로 호출할 URI를 만들 때는 
 
 ```kotlin
 val uri = UriComponentsBuilder
-    .fromHttpUrl("http://www.aladin.co.kr/ttb/api/ItemList.aspx")
+    .fromHttpUrl("https://www.aladin.co.kr/ttb/api/ItemList.aspx")
     .queryParam("ttbkey", aladinTtbKey)
     .queryParam("QueryType", "ItemNewAll")
     .queryParam("MaxResults", 20)
@@ -141,7 +141,7 @@ val uri = UriComponentsBuilder
 예시:
 
 ```http
-GET http://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=YOUR_TTB_KEY&QueryType=ItemNewAll&SearchTarget=Music&CategoryId=CATEGORY_ID&output=JS&Version=20131101
+GET https://www.aladin.co.kr/ttb/api/ItemList.aspx?ttbkey=YOUR_TTB_KEY&QueryType=ItemNewAll&SearchTarget=Music&CategoryId=CATEGORY_ID&output=JS&Version=20131101
 ```
 
 CID는 공식 카테고리 시트에서 확인한다.

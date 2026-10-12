@@ -1,12 +1,11 @@
 package com.discpedia.config;
 
+import java.net.URI;
 import java.time.Duration;
-import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.http.client.support.HttpRequestWrapper;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,14 +26,26 @@ public class AladinClientConfig {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
 		requestFactory.setConnectTimeout(timeout);
 		requestFactory.setReadTimeout(timeout);
-		// Aladin can label its output=JS JSON response as text/html.
-		JacksonJsonHttpMessageConverter htmlJsonConverter = new JacksonJsonHttpMessageConverter();
-		htmlJsonConverter.setSupportedMediaTypes(List.of(MediaType.TEXT_HTML));
 		return RestClient.builder()
 				.requestFactory(requestFactory)
-				.configureMessageConverters(converters -> converters
-						.registerDefaults()
-						.addCustomConverter(htmlJsonConverter))
+				.requestInterceptor((request, body, execution) -> {
+					URI uri = request.getURI();
+					// Keep legacy HTTP settings compatible without following cross-scheme redirects.
+					if ("http".equalsIgnoreCase(uri.getScheme())
+							&& "www.aladin.co.kr".equalsIgnoreCase(uri.getHost())
+							&& uri.getPort() == -1
+							&& uri.getRawPath() != null
+							&& uri.getRawPath().startsWith("/ttb/api/")) {
+						URI httpsUri = URI.create("https" + uri.toASCIIString().substring(4));
+						return execution.execute(new HttpRequestWrapper(request) {
+							@Override
+							public URI getURI() {
+								return httpsUri;
+							}
+						}, body);
+					}
+					return execution.execute(request, body);
+				})
 				.build();
 	}
 

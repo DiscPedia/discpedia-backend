@@ -22,10 +22,9 @@ class RestClientAladinAlbumClientTests {
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 		AladinProperties properties = new AladinProperties();
 		properties.setTtbKey("test-ttb-key");
-		properties.getAlbums().setSearchEndpoint("http://www.aladin.co.kr/ttb/api/ItemSearch.aspx");
 		RestClientAladinAlbumClient client = new RestClientAladinAlbumClient(builder.build(), properties);
 
-		server.expect(requestTo("http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=test-ttb-key&Query=team%20baby%20%EA%B2%80%EC%A0%95%EC%B9%98%EB%A7%88&QueryType=Keyword&MaxResults=10&start=1&SearchTarget=Music&Sort=Accuracy&Cover=Big&output=JS&Version=20131101"))
+		server.expect(requestTo("https://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=test-ttb-key&Query=team%20baby%20%EA%B2%80%EC%A0%95%EC%B9%98%EB%A7%88&QueryType=Keyword&MaxResults=10&start=1&SearchTarget=Music&Sort=Accuracy&Cover=Big&output=JS&Version=20131101"))
 				.andExpect(method(HttpMethod.GET))
 				.andExpect(queryParam("QueryType", "Keyword"))
 				.andExpect(queryParam("SearchTarget", "Music"))
@@ -62,10 +61,9 @@ class RestClientAladinAlbumClientTests {
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 		AladinProperties properties = new AladinProperties();
 		properties.setTtbKey("test-ttb-key");
-		properties.getAlbums().setLookupEndpoint("http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx");
 		RestClientAladinAlbumClient client = new RestClientAladinAlbumClient(builder.build(), properties);
 
-		server.expect(requestTo("http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=test-ttb-key&ItemId=111222333&ItemIdType=ItemId&Cover=Big&output=JS&Version=20131101"))
+		server.expect(requestTo("https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=test-ttb-key&ItemId=111222333&ItemIdType=ItemId&Cover=Big&output=JS&Version=20131101"))
 				.andExpect(method(HttpMethod.GET))
 				.andExpect(queryParam("ItemId", "111222333"))
 				.andExpect(queryParam("ItemIdType", "ItemId"))
