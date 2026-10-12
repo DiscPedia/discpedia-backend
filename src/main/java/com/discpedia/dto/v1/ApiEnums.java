@@ -61,6 +61,20 @@ public final class ApiEnums {
 			return categoryIds;
 		}
 
+		public static MusicGenre fromCategory(Integer categoryId, String categoryName) {
+			for (MusicGenre genre : values()) {
+				if (categoryId != null && genre.categoryIds.contains(categoryId)) {
+					return genre;
+				}
+			}
+			for (MusicGenre genre : values()) {
+				if (genre.matches(null, categoryName)) {
+					return genre;
+				}
+			}
+			return ETC;
+		}
+
 		public boolean matches(Integer categoryId, String categoryName) {
 			if (categoryId != null && categoryIds.contains(categoryId)) {
 				return true;

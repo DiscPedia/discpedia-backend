@@ -8,7 +8,7 @@
 - 본 문서는 구현 예정 계약이다. P0·P1 API의 현재 동작은 기존 명세를 유지하고, P2 구현 시 변경을 적용한다.
 - 모든 시간은 ISO 8601 형식으로 응답하고, 절대 시각은 UTC(`Z`), 공연 날짜와 시세 기준일은 `Asia/Seoul`을 기준으로 한다.
 - 작성 기준일: 2026-09-20
-- 수정 기준일: 2026-10-01
+- 수정 기준일: 2026-10-12
 
 ## 현재 공개 상태: [2학기 구현 범위: 구현 전]
 
@@ -17,7 +17,7 @@
 - 현재 올바르게 바인딩된 인증 요청은 `501 Not Implemented`, `P2_NOT_IMPLEMENTED`를 반환한다. 미인증 요청은 기존 정책대로 `401`을 반환한다.
 - 아래 `200`, `201` 응답 예시는 실제 반환 데이터가 아니라 구현 후 사용할 계약이다.
 - Swagger의 모든 P2 operation에 `[2학기 구현 범위: 구현 전]`을 표시하고, 예정 성공 응답과 현재 `501` 응답을 함께 노출한다.
-- 서비스·엔티티·리포지토리·스케줄러·외부 발송 처리는 아직 구현하지 않는다. PWA와 기존 컬렉션 시세 필드 변경도 구현 예정이다.
+- 위 22개 API의 도메인 서비스와 외부 발송, PWA는 아직 구현 전이다. 2026-10-12에 포트폴리오용 시세 저장·수집, 사용자별 가치 이력과 `GET /portfolio/report`를 구현했다. 기존 컬렉션 평가 금액도 최신 유효 시세를 사용한다. 상세 정책은 [내 포트폴리오](portfolio.md)를 참고한다.
 
 현재 `501` 응답 예시:
 
@@ -287,6 +287,8 @@ Response `200` data:
 
 ### 4.1 시세 스냅샷·계산 기준
 
+아래는 전체 P2의 예정 계약이다. 현재 구현된 수집 대상은 `OWNED` 음반이며, 알림·위시리스트·최근 중고 목록까지의 확장은 후속 작업이다.
+
 - 서버는 매일 1회 `Asia/Seoul` 기준일로 음반별 중고 시세 스냅샷을 저장한다.
 - 1차 대표가는 알라딘 중고 `userUsed.minPrice`이며, 매물이 없는 날은 `0`이 아닌 `null`로 저장한다.
 - 같은 `aladinItemId + snapshotDate`는 한 건만 저장하며 스케줄러 재시도는 멱등적이다.
@@ -452,20 +454,15 @@ Response `200` item 예시:
 }
 ```
 
-### 4.2 [2학기 구현 범위: 구현 전] 기존 API 변경 예정
+### 4.2 컬렉션 시세 반영 상태
 
-실제 시세 기능 구현 시 아래 변경을 적용한다. 이번 컨트롤러 공개 작업에서는 기존 API 응답과 계산 로직을 변경하지 않는다.
+2026-10-12 포트폴리오 구현에서 다음 변경을 적용했다.
 
-P2 시세 스냅샷이 생성된 음반은 다음 기존 필드를 최신 스냅샷 기준으로 응답한다.
+- `GET /collections`, `GET /collections/{collectionItemId}`의 `currentEstimatedPrice`: 최신 유효 `representativePrice`, 없으면 기존 추정가.
+- `GET /collections/summary`의 `totalValue`: `OWNED` 항목만 합산한 최신 평가 금액(`int64`).
+- 컬렉션 등록·수정·삭제와 시세 수집 후 사용자별 당일 총액 기록. 월별 추이·전월 대비 변화·보유 개수 기준 장르 분포는 `GET /portfolio/report`로 조회.
 
-- `GET /collections`, `GET /collections/{collectionItemId}`
-  - `currentEstimatedPrice`: 최신 유효 `representativePrice`
-  - `priceChangeAmount`, `priceChangeRate`: 직전 유효 스냅샷 대비 변동
-  - 스냅샷이 없으면 기존 상품 스냅샷 기반 추정가를 fallback으로 사용하고 변동 필드는 `null`로 반환한다.
-- `GET /collections/summary`
-  - `totalValue`: `OWNED` 항목의 최신 시세 합계. 최신 시세가 없는 항목만 기존 fallback 추정가를 사용한다.
-
-`priceChangeAmount`, `priceChangeRate`는 P2부터 시세 이력이 부족한 경우 `null`이 될 수 있으므로 클라이언트는 nullable 필드로 처리한다.
+현재 컬렉션의 `priceChangeAmount`, `priceChangeRate`는 구매가 대비 의미를 유지한다. 원래 P2 명세의 **직전 유효 시세 스냅샷 대비 변화 및 nullable 변경**은 후속 작업이며 이번 포트폴리오 구현에는 적용하지 않는다.
 
 ## 5. 공연 관람 기록 API (CON)
 

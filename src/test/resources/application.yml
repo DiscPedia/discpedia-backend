@@ -47,6 +47,8 @@ aladin:
     lookup-endpoint: http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
+  portfolio:
+    scheduling-enabled: false
   openapi:
     server-url: https://discpedia.roundtable02.com
   oauth:

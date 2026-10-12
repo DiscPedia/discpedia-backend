@@ -6,6 +6,8 @@
 
 P2(2학기) 기능으로 추가·변경되는 API는 `docs/discpedia-p2-api-spec.md`를 참고한다. 현재 P2 알림·시세·공연 API는 `[2학기 구현 범위: 구현 전]` 상태로 컨트롤러와 문서용 DTO만 공개하며, 인증 후 호출 시 `501 P2_NOT_IMPLEMENTED`를 반환한다. 랭킹·메달·프로필 전시는 이번 범위에서 제외한다.
 
+2026-10-12: 내 포트폴리오 `GET /portfolio/report`, 보유 음반 시세 수집, 사용자별 가치 이력을 구현했다. 기존 P2 22개 API의 `501` 상태는 유지한다. 가격·집계·운영 정책은 [내 포트폴리오](portfolio.md)를 참고한다.
+
 ## 공통 규칙
 
 ### Base URL
@@ -111,6 +113,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | PATCH | `/collections/{collectionItemId}` | 컬렉션 수정 | Y |
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
+| Portfolio | GET | `/portfolio/report` | 내 총 가치·월별 추이·장르 분포 | Y |
 | Market | GET | `/aladin/used` | 중고 거래 음반 목록 | Y |
 
 ## 인증 API
@@ -695,6 +698,8 @@ Response `200`:
 
 컬렉션 탭 상단의 총 가치와 보유 통계를 조회한다.
 
+`totalValue`는 `OWNED` 항목만 합산하는 원 단위 `int64`다. 최신 유효 저장 시세를 우선하며, 없으면 기존 추정가를 사용한다. `counts`는 위시리스트를 포함하는 기존 계약을 유지한다. 순수 보유 수는 `GET /portfolio/report`의 `ownedCount`를 사용한다.
+
 Response `200`:
 
 ```json
@@ -716,6 +721,8 @@ Response `200`:
 ```
 
 ### GET `/collections`
+
+목록과 상세의 `currentEstimatedPrice`는 최신 유효 시세(없으면 기존 추정가)다. `priceChangeAmount`, `priceChangeRate`는 구매가 대비 변화이며, 실제 시세가 구매가보다 낮으면 음수가 될 수 있다.
 
 내 컬렉션 목록을 조회한다.
 
@@ -867,6 +874,17 @@ Response `200`:
 }
 ```
 
+## 내 포트폴리오 API
+
+### GET `/portfolio/report`
+
+인증된 사용자의 `OWNED` 컬렉션 총 가치, 보유 수, 전월 대비 가치 변화, 월별 가치 추이, 보유 개수 기준 장르별 분포를 조회한다.
+
+- `months`: 기본 `6`, 허용 범위 `1~24`. 현재 월을 포함한다.
+- 응답 `data`: `totalValue`(`int64`), `ownedCount`, `fallbackCount`, nullable `changeAmount`·`changeRate`·`comparisonDate`, `asOf`, `valueHistory`, `genreDistribution`.
+- 과거 월은 해당 월의 마지막 저장 총액, 현재 월은 현재 평가 총액을 반환한다. 기록이 없는 과거 월은 응답에 포함하지 않는다.
+- 가격·날짜·장르·전월 비교 정책과 전체 응답 예시는 [내 포트폴리오](portfolio.md)를 참고한다.
+
 ## 중고 거래 API
 
 ### GET `/aladin/used`
@@ -927,6 +945,7 @@ Response `200`:
 | 탐색/검색 | `GET /aladin` |
 | 음반 상세 | `GET /aladin/{albumId}`, `DELETE /albums/{albumId}/wishlist`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
+| 내 포트폴리오 | `GET /portfolio/report?months=6` |
 | 컬렉션 등록 | `GET /aladin/new-releases`, `GET /aladin/{albumId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |

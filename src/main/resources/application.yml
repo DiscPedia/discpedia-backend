@@ -57,6 +57,9 @@ aladin:
     lookup-endpoint: ${ALADIN_ALBUM_LOOKUP_ENDPOINT:http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
 
 app:
+  portfolio:
+    scheduling-enabled: ${PORTFOLIO_SCHEDULING_ENABLED:true}
+    cron: "${PORTFOLIO_SNAPSHOT_CRON:0 30 23 * * *}"
   openapi:
     server-url: ${APP_OPENAPI_SERVER_URL:}
   oauth:

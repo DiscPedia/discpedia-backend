@@ -14,7 +14,7 @@ public final class V1CollectionDtos {
 	}
 
 	public record CollectionSummaryResponse(
-			@Schema(example = "1274000") int totalValue,
+			@Schema(example = "1274000", description = "OWNED 항목의 최신 평가 금액 합계(KRW)") long totalValue,
 			CollectionCountsResponse counts) {
 	}
 

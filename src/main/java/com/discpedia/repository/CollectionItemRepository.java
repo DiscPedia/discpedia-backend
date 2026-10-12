@@ -41,6 +41,14 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 
 	List<CollectionItemEntity> findByUserId(Long userId);
 
+	List<CollectionItemEntity> findByUserIdAndStatus(Long userId, CollectionStatus status);
+
+	@Query("select distinct c.aladinItemId from CollectionItemEntity c where c.status = :status order by c.aladinItemId")
+	List<Long> findAlbumIdsByStatus(@Param("status") CollectionStatus status);
+
+	@Query("select distinct c.user.id from CollectionItemEntity c where c.status = :status order by c.user.id")
+	List<Long> findUserIdsByStatus(@Param("status") CollectionStatus status);
+
 	long countByUserId(Long userId);
 
 	long countByUserIdAndStatus(Long userId, CollectionStatus status);

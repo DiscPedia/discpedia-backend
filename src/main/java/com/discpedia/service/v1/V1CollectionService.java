@@ -19,11 +19,12 @@ import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.CollectionItemRepository;
-import com.discpedia.repository.UserRepository;
 import com.discpedia.service.aladin.AladinMusicReleaseClient;
+import com.discpedia.service.portfolio.CollectionValuationService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,12 +36,15 @@ public class V1CollectionService {
 
 	private final CollectionItemRepository collectionItemRepository;
 	private final AladinMusicReleaseClient aladinMusicReleaseClient;
-	private final UserRepository userRepository;
+	private final CollectionValuationService valuation;
+	private final V1PortfolioService portfolio;
 
 	@Transactional(readOnly = true)
 	public CollectionSummaryResponse summary(Long userId) {
 		List<CollectionItemEntity> items = collectionItemRepository.findByUserId(userId);
-		int totalValue = items.stream().mapToInt(CollectionItemEntity::getCurrentEstimatedPrice).sum();
+		List<CollectionItemEntity> owned = items.stream().filter(item -> item.getStatus() == CollectionStatus.OWNED).toList();
+		Map<Long, Integer> prices = valuation.prices(owned);
+		long totalValue = owned.stream().mapToLong(item -> valuation.price(item, prices)).sum();
 		int lp = (int) items.stream().filter(item -> item.getAlbumMediaType() == MediaType.LP).count();
 		int cd = (int) items.stream().filter(item -> item.getAlbumMediaType() == MediaType.CD).count();
 		int etc = (int) items.stream().filter(item -> item.getAlbumMediaType() == MediaType.ETC).count();
@@ -57,21 +61,20 @@ public class V1CollectionService {
 			int page,
 			int size,
 			String sort) {
-		return V1PageSupport.toResponse(
-				collectionItemRepository.searchByUser(
-						userId,
-						mediaType,
-						status,
-						blankToNull(q),
-						V1PageSupport.pageRequest(page, size, sort)),
-				V1CollectionService::toItemResponse);
+		var items = collectionItemRepository.searchByUser(
+				userId,
+				mediaType,
+				status,
+				blankToNull(q),
+				V1PageSupport.pageRequest(page, size, sort));
+		Map<Long, Integer> prices = valuation.prices(items.getContent());
+		return V1PageSupport.toResponse(items, item -> toItemResponse(item, valuation.price(item, prices)));
 	}
 
 	@Transactional
 	public CollectionCreatedResponse create(Long userId, CreateCollectionRequest request) {
-		UserEntity user = userRepository.findById(userId)
-				.orElseThrow(() -> notFound("USER_NOT_FOUND", "User not found"));
 		AladinMusicReleaseItem album = aladinItem(request.aladinItemId());
+		UserEntity user = portfolio.lockUser(userId);
 		CollectionItemEntity saved = collectionItemRepository.save(CollectionItemEntity.create(
 				user,
 				album.itemId(),
@@ -89,16 +92,19 @@ public class V1CollectionService {
 				request.purchaseDate(),
 				request.purchasePlace(),
 				request.memo()));
+		saved.classifyGenre(album.categoryId());
+		portfolio.recordCurrent(userId);
 		return new CollectionCreatedResponse(saved.getId());
 	}
 
 	@Transactional(readOnly = true)
 	public CollectionItemDetailResponse detail(Long userId, Long collectionItemId) {
-		return toDetail(findOwned(collectionItemId, userId));
+		return valuedDetail(findOwned(collectionItemId, userId));
 	}
 
 	@Transactional
 	public CollectionItemDetailResponse update(Long userId, Long collectionItemId, CreateCollectionRequest request) {
+		portfolio.lockUser(userId);
 		CollectionItemEntity item = findOwned(collectionItemId, userId);
 		if (!item.getAladinItemId().equals(request.aladinItemId())) {
 			throw new V1ApiException(
@@ -113,13 +119,16 @@ public class V1CollectionService {
 				request.purchaseDate(),
 				request.purchasePlace(),
 				request.memo());
-		return toDetail(item);
+		portfolio.recordCurrent(userId);
+		return valuedDetail(item);
 	}
 
 	@Transactional
 	public void delete(Long userId, Long collectionItemId) {
+		portfolio.lockUser(userId);
 		CollectionItemEntity item = findOwned(collectionItemId, userId);
 		collectionItemRepository.delete(item);
+		portfolio.recordCurrent(userId);
 	}
 
 	@Transactional
@@ -135,7 +144,11 @@ public class V1CollectionService {
 				.orElseThrow(() -> notFound("COLLECTION_ITEM_NOT_FOUND", "Collection item not found"));
 	}
 
-	private static CollectionItemResponse toItemResponse(CollectionItemEntity item) {
+	private CollectionItemDetailResponse valuedDetail(CollectionItemEntity item) {
+		return toDetail(item, valuation.price(item, valuation.prices(List.of(item))));
+	}
+
+	private static CollectionItemResponse toItemResponse(CollectionItemEntity item, int price) {
 		return new CollectionItemResponse(
 				item.getId(),
 				new CollectionAlbumResponse(
@@ -148,12 +161,12 @@ public class V1CollectionService {
 				item.getStatus(),
 				item.getCondition(),
 				item.getPurchasePrice(),
-				item.getCurrentEstimatedPrice(),
-				changeRate(item),
-				item.getCurrentEstimatedPrice() - item.getPurchasePrice());
+				price,
+				changeRate(item, price),
+				price - item.getPurchasePrice());
 	}
 
-	private static CollectionItemDetailResponse toDetail(CollectionItemEntity item) {
+	private static CollectionItemDetailResponse toDetail(CollectionItemEntity item, int price) {
 		return new CollectionItemDetailResponse(
 				item.getId(),
 				new CollectionAlbumDetailResponse(
@@ -172,16 +185,16 @@ public class V1CollectionService {
 				item.getPurchasePlace(),
 				item.getMemo(),
 				new CollectionMarketValueResponse(
-						item.getCurrentEstimatedPrice(),
-						changeRate(item),
-						item.getCurrentEstimatedPrice() - item.getPurchasePrice()));
+						price,
+						changeRate(item, price),
+						price - item.getPurchasePrice()));
 	}
 
-	private static double changeRate(CollectionItemEntity item) {
+	private static double changeRate(CollectionItemEntity item, int price) {
 		if (item.getPurchasePrice() == 0) {
 			return 0.0;
 		}
-		double rate = ((double) item.getCurrentEstimatedPrice() - item.getPurchasePrice()) / item.getPurchasePrice() * 100.0;
+		double rate = ((double) price - item.getPurchasePrice()) / item.getPurchasePrice() * 100.0;
 		return BigDecimal.valueOf(rate).setScale(1, RoundingMode.HALF_UP).doubleValue();
 	}
 

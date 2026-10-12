@@ -3,6 +3,7 @@ package com.discpedia.entity;
 import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -52,6 +53,10 @@ public class CollectionItemEntity {
 
 	@Column(name = "album_category_path", length = 500)
 	private String albumCategoryPath;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "album_genre", length = 30)
+	private MusicGenre albumGenre;
 
 	@Column(name = "album_cover_image_url", length = 1000)
 	private String albumCoverImageUrl;
@@ -173,6 +178,14 @@ public class CollectionItemEntity {
 		this.purchasePlace = purchasePlace;
 		this.memo = memo;
 		this.updatedAt = Instant.now();
+	}
+
+	public void classifyGenre(Integer categoryId) {
+		this.albumGenre = MusicGenre.fromCategory(categoryId, albumCategoryPath);
+	}
+
+	public MusicGenre resolvedGenre() {
+		return albumGenre == null ? MusicGenre.fromCategory(null, albumCategoryPath) : albumGenre;
 	}
 
 	private int marketPrice() {

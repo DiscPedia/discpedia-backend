@@ -53,7 +53,8 @@
 | Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 이벤트 후속 처리는 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
-| Collections | `GET /collections/summary` | 완료 | 알라딘 상품 스냅샷 기반 컬렉션 통계/총 추정 가치 계산 구현 | 가격 산출 고도화는 별도 작업 |
+| Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 원래 P2의 직전 시세 대비 변화 정책은 후속 작업 |
+| Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | UI와 개별 음반 시세 차트 API는 범위 밖 |
 | Collections | `GET /collections` | 완료 | 알라딘 itemId 기반 컬렉션 목록, 필터, 페이지네이션 구현 | 정렬 필드 whitelist 확장은 별도 작업 |
 | Collections | `POST /collections` | 완료 | 알라딘 `ItemLookUp` 스냅샷 등록 API와 구매 정보 validation 구현 | 중복 등록 정책은 제품 결정 시 보강 |
 | Collections | `DELETE /albums/{albumId}/wishlist` | 완료 | `V1WishlistController`가 알라딘 itemId 기준 `WISHLIST` 컬렉션 항목만 멱등 삭제 | 위시리스트 저장 전용 API가 필요하면 별도 작업 |
@@ -70,11 +71,20 @@
 | 영역 | 경로 범위 | 공개 상태 | 구현 근거 | 남은 작업 |
 | --- | --- | --- | --- | --- |
 | NTF | `/me/notification-settings`, `/me/push-devices`, `/notifications` 하위 8개 API | [2학기 구현 범위: 구현 전] | `V1NotificationController`, `V1NotificationDtos` | 서비스·저장 모델·설정 처리·신보/예약판매 알림·push 발송 |
-| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | [2학기 구현 범위: 구현 전] | `V1P2MarketController`, `V1P2MarketDtos` | 일별 스냅샷 수집·시세 계산·알림 조건 판정·컬렉션 시세 필드 변경 |
+| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API는 구현 전, 포트폴리오 기반 구현 완료 | `V1P2MarketController`는 501 유지. `MarketPriceSnapshotEntity`, `MarketPriceCollectionService`, `CollectionValuationService` 구현 | 시세 차트 API·알림 조건 판정·급등락 집계·수집 대상 확장 |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
-랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 기존 P0·P1 API의 응답과 서비스는 유지하며, P2 엔티티·리포지토리·스케줄러·외부 연동은 아직 추가하지 않았다.
+랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 2026-10-12에 내 포트폴리오용 시세 스냅샷·사용자별 총액 이력·일별 스케줄러를 추가하고 컬렉션 평가 금액을 연결했다. 원래 P2 22개 API와 알림·공연·PWA는 구현 전 상태를 유지한다.
+
+## 내 포트폴리오 구현 상태 (2026-10-12)
+
+- 확정 정책: 각 날짜에 실제 보유한 `OWNED` 구성의 총 가치, 장르별 분포는 현재 보유 개수 기준. 동일 음반 여러 건은 각각 계산.
+- 구현 근거: `market_price_snapshots`(음반/일 unique), `portfolio_snapshots`(사용자/일 unique), 사용자 행 잠금으로 컬렉션 변경과 당일 총액을 함께 반영. 과거 총액은 삭제 후 유지.
+- 새 API: `GET /api/v1/portfolio/report?months=6`(1~24개월), 총액·보유 수·fallback 수·전월 대비 변화·월별 마지막 관측값·장르 분포. 기록 이전 월은 생성하지 않음.
+- 운영: 기존 `ALADIN_TTB_KEY` 재사용, 한국 시간 23:30 정기 수집. `PORTFOLIO_SCHEDULING_ENABLED`, `PORTFOLIO_SNAPSHOT_CRON`을 `.env.example`에 추가.
+- 남은 작업: 클라이언트 화면 연결, 실제 알라딘 운영 연동 확인. 개별 음반 시세 차트·시세 알림·급등락과 PWA는 이번 범위 밖.
+- 검증: 전체 Gradle 테스트와 임시 JaCoCo 설정으로 커버리지 측정 완료. 세부 결과는 변경 이력과 `docs/portfolio.md` 참고.
 
 ## 구현 원칙
 
@@ -130,7 +140,9 @@
 | 완료 | 컬렉션 CRUD API 구현 | `V1CollectionController`, `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | `GET /api/v1/collections/summary` 구현 | `V1CollectionService` | `V1ClientApiIntegrationTests` |
 | 완료 | `DELETE /api/v1/albums/{albumId}/wishlist` 구현 | `V1WishlistController`, `V1CollectionService` | `V1ClientApiIntegrationTests` |
-| 완료 | 현재 추정 시세 산출 방식 결정 | 컬렉션 구매가와 알라딘 상품 판매가/정가 중 큰 값을 `currentEstimatedPrice`로 저장 | 정책 문서화, `V1ClientApiIntegrationTests` |
+| 완료 | 현재 추정 시세 산출 방식 결정 | 최신 유효 중고 시세 우선, 없으면 기존 추정가 사용. 총액은 OWNED만 합산 | `CollectionValuationServiceTests`, `V1PortfolioIntegrationTests` |
+| 완료 | 내 포트폴리오·가치 이력·장르 집계 | `V1PortfolioService`, `PortfolioSnapshotEntity`, `V1PortfolioController` | `V1PortfolioIntegrationTests`, `PortfolioRepositoryTests` |
+| 완료 | 보유 음반 일별 시세 수집 | `MarketPriceCollectionService`, `MarketPriceSnapshotStore`, `PortfolioScheduler` | `MarketPriceCollectionServiceTests`, `V1PortfolioIntegrationTests` |
 
 ### Phase 5: 리뷰
 
@@ -166,7 +178,7 @@
 - Album의 canonical 데이터 소스는 알라딘 Open API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 두지 않고, 리뷰는 `aladin_item_id`와 표시용 앨범 스냅샷을 저장한다.
 - 컬렉션의 canonical 데이터 소스는 알라딘 `ItemLookUp`의 `itemId`로 확정했다. 컬렉션은 `aladinItemId`와 상품 표시용 스냅샷을 저장한다.
 - 앨범 기준 위시리스트 취소는 알라딘 `itemId`와 사용자 ID로 `WISHLIST` 상태 컬렉션 항목만 삭제한다. 저장되어 있지 않은 음반에 대한 취소 요청은 멱등 성공으로 처리하며, `OWNED` 상태 항목은 유지한다.
-- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 기반 `currentEstimatedPrice`는 컬렉션 추정 가치에 사용한다.
+- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 평가에는 최신 유효 저장 시세를 우선하고, 기존 `currentEstimatedPrice`는 시세가 전혀 없는 항목의 fallback으로 사용한다.
 - 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
 - 음반 목록 필터는 알라딘 원본 카테고리를 클라이언트에 직접 노출하지 않고 DiscPedia 내부 `MusicGenre`로 정규화한다. 하나의 장르는 여러 알라딘 `CategoryId`를 포함할 수 있으며, 원본 `categoryId`, `categoryName`은 저장/응답 스냅샷에 유지한다.
 - 중고 목록의 `mediaType` 단독 필터는 알라딘이 LP/CD 전용 목록 API를 제공하지 않는 전제에서 최신 목록을 최대 5페이지까지 스캔해 서버에서 분류한다. 깊은 페이지 또는 전체 count 정확도가 필요하면 중고 목록 캐시/저장 모델을 별도 도입한다.
@@ -208,3 +220,4 @@
 | 2026-06-04 | 내 프로필 컬렉션 카운트 기준 수정 | `GET /api/v1/me`의 `collectionCount`가 `WISHLIST` 항목을 제외하고 `OWNED` 항목만 집계하도록 수정 | `./gradlew test` 통과 |
 | 2026-06-07 | 신보/중고 음반 목록 필터 추가 | `GET /api/v1/aladin/new-releases`, `GET /api/v1/aladin/used`에 `mediaType`, `genre` 쿼리 필터 추가. 알라딘 `CategoryId`는 내부 `MusicGenre`로 정규화 | `./gradlew test` 통과 |
 | 2026-10-01 | P2 알림·시세·공연 API 계약 공개 | 컨트롤러·문서용 DTO로 22개 API 공개. Swagger·Markdown·정적 HTML에 `[2학기 구현 범위: 구현 전]` 표시. 인증 요청은 `501 P2_NOT_IMPLEMENTED` 반환. RNK 제외, 실제 기능 개발은 미착수 | `./gradlew test` 통과. 22개 경로의 `501`·미인증 `401`·OpenAPI 스키마 검증, 정적 HTML/Markdown 경로 일치 및 JSON 예시 검증 통과 |
+| 2026-10-12 | 내 포트폴리오 백엔드 구현 | 총 가치·월별 실제 보유 총액 이력·전월 대비 변화·장르별 보유 개수 분포 API 추가. OWNED 시세 일별 수집, 컬렉션 평가 연동, 변경/삭제 후 당일 이력 갱신과 과거 보존. 환경 변수·API·운영 문서 갱신 | 전체 Gradle test 183개 통과, bootJar 성공. 임시 JaCoCo init script로 전체 라인 84.25%, 브랜치 62.98%, V1PortfolioService 라인 100%. H2 unique 제약·시세 하락·조회 실패/재시도·한국 자정·nullable OpenAPI·사용자 분리 검증. 정적 HTML JS·schema 참조·JSON 예시 검증 통과. 실제 외부 API·운영 MySQL 연동은 미실행 |
