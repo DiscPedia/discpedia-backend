@@ -38,3 +38,4 @@ Query parameter:
 - 운영 `.env`에 표준 알라딘 HTTP 주소가 남아 있어도 자동 전환하므로 즉시 수정할 필요는 없다. 새 설정에는 HTTPS 주소를 사용한다. API 키 오류나 다른 HTML 오류 페이지가 남으면 원본 응답·endpoint·키 설정을 별도로 확인한다.
 - 이 수정은 소스 재빌드·이미지 재배포가 필요하다. 기존 컨테이너만 재시작하면 기존 코드가 그대로 실행된다.
 - 회귀 테스트: `./gradlew test --tests com.discpedia.config.AladinClientConfigTests --tests 'com.discpedia.service.aladin.RestClientAladin*ClientTests'`. 기본 HTTPS 요청, 기존 HTTP 설정 전환, 한글 쿼리·중고 가격 보존, 사용자 지정 endpoint 유지 및 실제 HTML 본문의 실패를 검증한다.
+- 재배포 후 2026-10-13 01:04 KST 운영에서 검색(`q=검정치마`, `limit=5`, `offset=0`)과 중고 목록(`page=0`, `size=5`)이 모두 200과 실제 음반 데이터를 반환함을 확인했다. 당시 검색 총 32건·중고 총 14,068건 중 각각 5건을 받았고 ID·제목·가수·가격과 중고 페이지 정보를 확인했다. 요청 ID는 `req-82a1b2`, `req-dafedc`이다.
