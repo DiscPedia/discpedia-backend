@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -18,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @RequiredArgsConstructor
 @Service
+@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
 public class AladinMusicReleaseImportService {
 
 	private final AladinMusicReleaseRepository repository;

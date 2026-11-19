@@ -1,6 +1,5 @@
 package com.discpedia.service.v1;
 
-import com.discpedia.dto.aladin.AladinMusicReleaseItem;
 import com.discpedia.dto.v1.ApiEnums.ReviewSort;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.CreateReviewRequest;
@@ -63,13 +62,13 @@ public class V1ReviewService {
 		if (reviewRepository.existsByUserIdAndAladinItemId(userId, aladinItemId)) {
 			throw new V1ApiException(HttpStatus.CONFLICT, "REVIEW_ALREADY_EXISTS", "Review already exists");
 		}
-		AladinMusicReleaseItem album = albumService.aladinAlbum(aladinItemId);
+		var album = albumService.requireAlbum(aladinItemId);
 		return toMutationResponse(reviewRepository.save(ReviewEntity.create(
 				user,
-				album.itemId(),
-				nullToEmpty(album.title()),
-				nullToEmpty(album.author()),
-				album.cover(),
+				album.id(),
+				album.title(),
+				album.artist(),
+				album.coverUrl(),
 				request.rating(),
 				request.content())));
 	}
@@ -158,10 +157,6 @@ public class V1ReviewService {
 				review.getRating(),
 				review.getContent(),
 				toLocalDateTime(review.getCreatedAt()));
-	}
-
-	private static String nullToEmpty(String value) {
-		return value == null ? "" : value;
 	}
 
 	private static void requireOwner(ReviewEntity review, Long userId) {

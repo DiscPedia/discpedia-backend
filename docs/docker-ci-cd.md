@@ -5,14 +5,14 @@
 ## 로컬 Docker 실행
 
 1. `.env.example`을 참고해 `.env`를 만듭니다.
-2. OAuth, JWT, Aladin 값은 실제 로컬 테스트에 맞게 채웁니다.
+2. OAuth, JWT, 예스24 API 값은 실제 로컬 테스트에 맞게 채웁니다.
 3. 앱과 MySQL을 함께 실행합니다.
 
 ```bash
 docker compose up --build
 ```
 
-기본 접속 주소는 `http://localhost:8080`입니다. Compose 환경에서는 `DB_URL=jdbc:mysql://mysql:3306/discpedia`를 사용합니다. `./gradlew bootRun`으로 직접 실행할 때는 로컬 MySQL 기준으로 `DB_URL=jdbc:mysql://localhost:3306/discpedia`를 사용하세요.
+기본 접속 주소는 `http://localhost:8080`입니다. Compose 환경에서는 `DB_URL=jdbc:mysql://mysql:3306/discpedia`를 사용합니다. `./gradlew bootRun`으로 직접 실행할 때는 로컬 MySQL 기준으로 `DB_URL=jdbc:mysql://localhost:3306/discpedia`를 사용하세요. 직접 실행할 때 예스24 키는 환경 변수 또는 프로젝트 루트의 Git 제외 파일 `.env.yes24`에 `YES24_API_KEY=발급받은키` 형태로 둘 수 있습니다. [예스24 음반 카탈로그 연동](yes24-catalog.md)
 
 ## CI
 
@@ -57,7 +57,7 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `KAKAO_CLIENT_ID`
 - `KAKAO_CLIENT_SECRET`
 - `JWT_SECRET`
-- `ALADIN_TTB_KEY`
+- `YES24_API_KEY`
 - `APP_OPENAPI_SERVER_URL` (`https://discpedia.roundtable02.com`처럼 Swagger가 호출할 API 서버 URL)
 - `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)

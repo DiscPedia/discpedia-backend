@@ -8,6 +8,8 @@ P2(2학기) 기능으로 추가·변경되는 API는 `docs/discpedia-p2-api-spec
 
 2026-10-12: 내 포트폴리오 `GET /portfolio/report`, 보유 음반 시세 수집, 사용자별 가치 이력을 구현했다. 기존 P2 22개 API의 `501` 상태는 유지한다. 가격·집계·운영 정책은 [내 포트폴리오](portfolio.md)를 참고한다.
 
+2026-11-19부터 기본 음반 카탈로그는 예스24다. `/catalog` 하위 경로를 사용하며 `/aladin` 하위 기존 경로도 같은 동작으로 제공한다. 명세의 경로는 `/api/v1` 기준이다. 공급처 설정과 실호출 확인 범위는 [예스24 음반 카탈로그 연동](yes24-catalog.md)을 참고한다.
+
 ## 공통 규칙
 
 ### Base URL
@@ -84,6 +86,10 @@ Condition: NEW, SEALED, USED
 ReviewSort: LATEST, RATING_DESC, RATING_ASC
 ```
 
+### 음반 ID
+
+`albumId`와 기존 JSON 필드명 `aladinItemId`는 DiscPedia에서 사용하는 동일한 숫자 ID다. 클라이언트는 검색·신보 응답에 포함된 ID를 그대로 상세, 리뷰, 위시리스트, 컬렉션에 전달한다. 기존 알라딘 ID는 그대로 사용하며, 예스24 상품에는 기존 ID와 겹치지 않는 별도 범위를 사용한다. 기존 알라딘 음반 상세는 DB에 남은 신보·컬렉션·리뷰의 상품 정보로 조회한다.
+
 ## Endpoint 요약
 
 | 영역 | Method | Endpoint | 설명 | 인증 |
@@ -93,12 +99,12 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
 | User | GET | `/me` | 내 프로필 조회 | Y |
-| New Releases | GET | `/aladin/new-releases` | 저장된 알라딘 신보 목록 | Y |
+| New Releases | GET | `/catalog/new-releases` | 예스24 등록일순 음반 신상품 목록 | Y |
 | Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
 | Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
 | Artists | PUT | `/me/favorite-artists` | 관심 아티스트 저장 | Y |
-| Albums | GET | `/aladin` | 음반 검색/목록 | Y |
-| Albums | GET | `/aladin/{albumId}` | 음반 상세 조회 | Y |
+| Albums | GET | `/catalog` | 음반 검색/목록 | Y |
+| Albums | GET | `/catalog/{albumId}` | 음반 상세 조회 | Y |
 | Wishlists | DELETE | `/albums/{albumId}/wishlist` | 음반 위시리스트 저장 취소 | Y |
 | Reviews | GET | `/albums/{albumId}/reviews` | 음반 리뷰 목록 | Y |
 | Reviews | POST | `/albums/{albumId}/reviews` | 리뷰 작성 | Y |
@@ -114,7 +120,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Portfolio | GET | `/portfolio/report` | 내 총 가치·월별 추이·장르 분포 | Y |
-| Market | GET | `/aladin/used` | 중고 거래 음반 목록 | Y |
+| Market | GET | `/catalog/used` | 중고 거래 음반 목록. 예스24 모드에서는 503 | Y |
 
 ## 인증 API
 
@@ -250,9 +256,9 @@ Response `200`:
 
 ## 신보 API
 
-### GET `/aladin/new-releases`
+### GET `/catalog/new-releases`
 
-스케줄러가 알라딘 음반 신보 조회를 통해 저장한 신보 목록을 최신 저장순으로 조회한다.
+예스24 CD/LP 신상품을 등록일순으로 조회한다.
 상세 조회는 목록 응답의 `aladinItemId`를 사용한다.
 
 Query parameters:
@@ -262,7 +268,7 @@ Query parameters:
 - `page`: 기본 `0`
 - `size`: 기본 `20`, `1~50` 범위로 보정
 
-`genre`는 알라딘 `categoryId` 여러 개를 DiscPedia 장르 하나로 묶어 필터링한다. 원본 `categoryId`, `categoryName`은 알라딘 응답/저장값을 유지한다.
+필터를 지정하면 예스24 최신 신상품 최대 200건에 `goodsType`과 `goodsSortNm`을 적용한다. 필터 응답의 총 건수와 페이지 수는 이 범위를 기준으로 계산한다. 필터용 목록은 5분간 메모리에 캐싱한다.
 
 Response `200`:
 
@@ -273,18 +279,18 @@ Response `200`:
   "data": {
     "items": [
       {
-        "newReleaseId": 1,
-        "aladinItemId": 111222333,
-        "title": "Team Baby LP",
-        "artistName": "검정치마",
+        "newReleaseId": 1000201048079,
+        "aladinItemId": 1000201048079,
+        "title": "Day, One day [블루 컬러 LP]",
+        "artistName": "미노이",
         "mediaType": "LP",
-        "releaseDate": "2026-05-13",
-        "priceSales": 39000,
-        "priceStandard": 55000,
-        "coverImageUrl": "https://example.com/new-release.jpg",
-        "productUrl": "https://example.com/new-release",
-        "categoryName": "음반>가요>LP",
-        "publisher": "알라딘(디폴트)"
+        "releaseDate": "2027-01-07",
+        "priceSales": 37600,
+        "priceStandard": 46400,
+        "coverImageUrl": "https://image.yes24.com/goods/201048079/L",
+        "productUrl": "https://www.yes24.com/product/goods/201048079",
+        "categoryName": "CD/LP-가요 LP",
+        "publisher": "YGPLUS / corpmee"
       }
     ],
     "page": 0,
@@ -392,14 +398,14 @@ Response `200`:
 
 ## 음반 API
 
-### GET `/aladin`
+### GET `/catalog`
 
-알라딘 음반 상품을 검색한다. DiscPedia 앨범의 canonical id는 알라딘 `itemId`이며, 검색 결과는 DB에 저장하지 않는다.
+예스24 음반 상품을 검색한다. 검색 결과는 DB에 저장하지 않는다.
 
 Query parameters:
 
 - `q`: 검색어, 필수
-- `artist`: 선택, 가수명. 제공되면 서버가 `q + " " + artist`로 합쳐 알라딘 `QueryType=Keyword` 검색을 수행한다.
+- `artist`: 선택, 가수명. 제공되면 서버가 `q + " " + artist`로 합쳐 예스24 음반 검색을 수행한다.
 - `limit`: 선택, 기본 `5`, 범위 `1..50`
 - `offset`: 선택, 기본 `0`, 범위 `0..199`
 
@@ -412,26 +418,25 @@ Response `200`:
   "total": 1,
   "items": [
     {
-      "aladinItemId": 393132321,
-      "title": "Team Baby LP",
-      "artistName": "검정치마",
+      "aladinItemId": 1000201048079,
+      "title": "Day, One day [블루 컬러 LP]",
+      "artistName": "미노이",
       "mediaType": "LP",
-      "releaseDate": "2026-05-13",
-      "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
-      "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
-      "publisher": "알라딘(디폴트)",
-      "categoryName": "음반>가요>LP",
-      "priceSales": 39000,
-      "priceStandard": 55000
+      "releaseDate": "2027-01-07",
+      "coverImageUrl": "https://image.yes24.com/goods/201048079/L",
+      "productUrl": "https://www.yes24.com/product/goods/201048079",
+      "publisher": "YGPLUS / corpmee",
+      "categoryName": "CD/LP-가요 LP",
+      "priceSales": 37600,
+      "priceStandard": 46400
     }
   ]
 }
 ```
 
-### GET `/aladin/{albumId}`
+### GET `/catalog/{albumId}`
 
-알라딘 음반 상품 상세 화면을 조회한다. `{albumId}`는 알라딘 `itemId` 숫자이다.
-응답은 상품 기본 정보, 알라딘 중고 정보, DiscPedia 리뷰 요약을 항상 함께 반환한다.
+DiscPedia 음반 ID로 상품 기본 정보와 리뷰 요약을 조회한다. 예스24 모드에서 `used` 객체는 호환용으로 유지된다. `usedType`과 `subInfo`가 비어 있으면 현재 중고 정보를 제공하지 않는 상태를 뜻한다.
 
 Response `200`:
 
@@ -440,42 +445,33 @@ Response `200`:
   "success": true,
   "message": "Album detail retrieved",
   "data": {
-    "aladinItemId": 393132321,
-    "title": "Team Baby LP",
-    "artistName": "검정치마",
+    "aladinItemId": 1000201048079,
+    "title": "Day, One day [블루 컬러 LP]",
+    "artistName": "미노이",
     "mediaType": "LP",
-    "releaseDate": "2026-05-13",
-    "coverImageUrl": "https://image.aladin.co.kr/product/39313/23/coversum/example.jpg",
-    "productUrl": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393132321",
-    "publisher": "알라딘(디폴트)",
-    "categoryName": "음반>가요>LP",
-    "priceSales": 39000,
-    "priceStandard": 55000,
+    "releaseDate": "2027-01-07",
+    "coverImageUrl": "https://image.yes24.com/goods/201048079/L",
+    "productUrl": "https://www.yes24.com/product/goods/201048079",
+    "publisher": "YGPLUS / corpmee",
+    "categoryName": "CD/LP-가요 LP",
+    "priceSales": 37600,
+    "priceStandard": 46400,
     "description": "상품 설명",
-    "isbn": "U123",
-    "isbn13": "9790000000001",
+    "isbn": null,
+    "isbn13": null,
     "mallType": "MUSIC",
-    "stockStatus": "",
+    "stockStatus": "일시품절",
     "mileage": 0,
     "salesPoint": 31,
     "adult": false,
-    "fixedPrice": true,
+    "fixedPrice": null,
     "customerReviewRank": 0,
-    "subInfo": {},
+    "subInfo": null,
     "used": {
-      "usedPrice": 39000,
-      "originalPrice": 55000,
-      "usedType": "userUsed",
-      "subInfo": {
-        "usedType": "userUsed",
-        "usedList": {
-          "userUsed": {
-            "itemCount": 1,
-            "minPrice": 39000,
-            "link": "https://www.aladin.co.kr/shop/UsedShop/wuseditemall.aspx?ItemId=393132321"
-          }
-        }
-      }
+      "usedPrice": 0,
+      "originalPrice": 0,
+      "usedType": null,
+      "subInfo": null
     },
     "reviewSummary": {
       "averageRating": 4.5,
@@ -497,7 +493,7 @@ Response `200`:
 
 ### GET `/albums/{albumId}/reviews`
 
-알라딘 `itemId` 기준으로 리뷰 목록을 조회한다.
+DiscPedia 음반 ID를 기준으로 리뷰 목록을 조회한다.
 
 Query parameters:
 
@@ -539,7 +535,7 @@ Response `200`:
 
 ### POST `/albums/{albumId}/reviews`
 
-알라딘 `itemId` 기준으로 리뷰를 작성한다. 서버는 알라딘 상품 상세 조회 성공 여부로 대상 음반 존재를 검증한다.
+DiscPedia 음반 ID를 기준으로 리뷰를 작성한다. 서버는 상품 상세 또는 기존 저장 메타데이터를 조회해 음반 존재를 확인한다.
 
 Request:
 
@@ -680,7 +676,7 @@ Response `200`:
 
 ### DELETE `/albums/{albumId}/wishlist`
 
-특정 알라딘 음반 상품의 위시리스트 저장을 취소한다. `{albumId}`는 알라딘 `itemId` 숫자이다.
+DiscPedia 음반 ID로 위시리스트 저장을 취소한다.
 해당 사용자의 `WISHLIST` 상태 컬렉션 항목만 삭제하며, 이미 저장되어 있지 않은 음반에 호출해도 성공한다. 같은 음반을 `OWNED` 상태로 보유 중인 컬렉션 항목은 삭제하지 않는다.
 
 Response `200`:
@@ -772,7 +768,7 @@ Response `200`:
 ### POST `/collections`
 
 음반을 내 컬렉션에 등록한다.
-등록 대상은 DiscPedia 내부 앨범 ID가 아니라 알라딘 `ItemLookUp`의 `itemId`를 사용한다.
+검색 또는 상세 응답에서 받은 DiscPedia 음반 ID를 호환 필드 `aladinItemId`로 보낸다.
 
 Request:
 
@@ -783,7 +779,7 @@ Request:
   "condition": "SEALED",
   "purchasePrice": 45000,
   "purchaseDate": "2026-04-05",
-  "purchasePlace": "알라딘",
+  "purchasePlace": "예스24",
   "memo": "너무너무 좋았다"
 }
 ```
@@ -827,7 +823,7 @@ Response `200`:
     "condition": "SEALED",
     "purchasePrice": 45000,
     "purchaseDate": "2026-04-05",
-    "purchasePlace": "알라딘",
+    "purchasePlace": "예스24",
     "memo": "너무너무 좋았다",
     "marketValue": {
       "currentEstimatedPrice": 55000,
@@ -887,9 +883,10 @@ Response `200`:
 
 ## 중고 거래 API
 
-### GET `/aladin/used`
+### GET `/catalog/used`
 
-홈 화면의 `중고 거래 음반` 목록 또는 중고 거래 탐색 화면에 사용한다.
+예스24는 개별 중고 매물 상세와 중고 베스트셀러의 가격을 제공한다. 현재 앱에서 해당 목록을 연결하는 작업과 음반별 판매 중 매물 전체를 확보하는 작업은 남아 있다. 기본 모드에서는 `503 USED_MARKET_UNAVAILABLE`을 응답한다. 아래 계약과 예시는 기존 알라딘 연동에서 사용한 중고 목록 형식이다.
+
 알라딘 `ItemList` API의 `QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music` 조합으로 최신 등록순 중고 음반 상품을 조회한다.
 상세 조회는 목록 응답의 `aladinItemId`를 사용한다.
 
@@ -941,16 +938,16 @@ Response `200`:
 | --- | --- |
 | 로그인 | `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh` |
 | 온보딩 | `GET /artists`, `PUT /me/favorite-artists` |
-| 홈 | `GET /aladin/new-releases` |
-| 탐색/검색 | `GET /aladin` |
-| 음반 상세 | `GET /aladin/{albumId}`, `DELETE /albums/{albumId}/wishlist`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
+| 홈 | `GET /catalog/new-releases` |
+| 탐색/검색 | `GET /catalog` |
+| 음반 상세 | `GET /catalog/{albumId}`, `DELETE /albums/{albumId}/wishlist`, `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews` |
 | 컬렉션 | `GET /collections/summary`, `GET /collections` |
 | 내 포트폴리오 | `GET /portfolio/report?months=6` |
-| 컬렉션 등록 | `GET /aladin/new-releases`, `GET /aladin/{albumId}`, `POST /collections` |
+| 컬렉션 등록 | `GET /catalog/new-releases`, `GET /catalog/{albumId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
 | 마이 페이지 | `GET /me`, `POST /auth/logout` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
-| 중고 거래 음반 상세 | `GET /aladin/{albumId}` |
+| 중고 거래 음반 상세 | `GET /catalog/{albumId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
 
 ## 우선 구현 범위
@@ -959,8 +956,8 @@ MVP에서는 다음 순서로 구현하는 것이 클라이언트 화면 연결�
 
 1. `GET /auth/oauth/{provider}/authorize`, `POST /auth/oauth/{provider}/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`
 2. `GET /artists`, `PUT /me/favorite-artists`
-3. `GET /aladin/new-releases`
-4. `GET /aladin`, `GET /aladin/{albumId}`
-5. `GET /collections/summary`, `GET /collections`, `GET /aladin/{albumId}`, `POST /collections`, `DELETE /albums/{albumId}/wishlist`, `GET /collections/{collectionItemId}`
+3. `GET /catalog/new-releases`
+4. `GET /catalog`, `GET /catalog/{albumId}`
+5. `GET /collections/summary`, `GET /collections`, `GET /catalog/{albumId}`, `POST /collections`, `DELETE /albums/{albumId}/wishlist`, `GET /collections/{collectionItemId}`
 6. `GET /albums/{albumId}/reviews`, `POST /albums/{albumId}/reviews`, `GET /me/reviews`
-7. `GET /aladin/used`, `GET /aladin/{albumId}`
+7. `GET /catalog/used`, `GET /catalog/{albumId}`

@@ -8,14 +8,22 @@
 
 - 클라이언트 API 명세: `docs/discpedia-client-api-spec.md`
 - P2 추가·변경 API 명세: `docs/discpedia-p2-api-spec.md`
+- 현행 공급처 및 설정: [예스24 음반 카탈로그 연동](yes24-catalog.md)
 - UI 분석 문서: `docs/figma-ui-analysis.md`
 - 작성 기준일: 2026-05-03
 
 ## 현재 구현 범위 판단
 
-현재 저장소는 OAuth 로그인, JWT access token/refresh token, 알라딘 음반 검색/상세/신보/상품 조회 기반에 더해 `/api/v1` 클라이언트 API 도메인 모델을 구현했다. 클라이언트 명세는 `/api/v1` base URL, `ApiResponse<T>` 공통 응답, DiscPedia 도메인 모델(아티스트, 알라딘 음반 리뷰, 알라딘 컬렉션, 마켓)을 전제로 하며, 인증 방식은 현재 구현과 모바일 클라이언트에 맞춰 JWT Bearer 우선으로 보정했다.
+현재 `/api/v1`은 OAuth 로그인, JWT Bearer 인증, 관심 아티스트, 예스24 음반 검색·상세·신보, 리뷰, 컬렉션, 포트폴리오를 제공한다. 응답은 `ApiResponse<T>`를 사용한다. 계정은 최초 OAuth 로그인 시 생성된다. 리뷰와 컬렉션은 검색·상세에서 사용하는 DiscPedia 음반 ID를 공유한다.
 
-2026-05-13 기준으로 사용자-facing API는 내부 JPA 모델 기반 MVP 계약을 구현했다. 자체 회원가입/로그인은 제품 범위에서 지원하지 않으며, 회원가입은 OAuth 최초 로그인 성공 시 자동 생성으로 처리한다. 앨범 검색/상세/리뷰 기준은 알라딘 `itemId`로 통일했다.
+## 예스24 카탈로그 전환 (2026-11-19)
+
+- 기본 공급을 `CATALOG_PROVIDER=yes24`로 전환했다. 앱은 `YES24_API_KEY`를 읽고 `X-Api-Key`로 예스24 공식 주소에만 보낸다. 기존 알라딘 어댑터와 테스트는 `CATALOG_PROVIDER=aladin` 모드에 남아 있다.
+- `GET /api/v1/catalog`, `/catalog/{albumId}`, `/catalog/new-releases`를 기본 경로로 제공하고 기존 `/api/v1/aladin` 경로도 연결한다. 예스24 신보는 실시간 조회하며 필터용 최근 200건은 5분간 메모리에 캐싱한다.
+- 기존 알라딘 ID와 DB 열을 보존한다. 예스24 상품 ID에 별도 범위를 부여해 같은 숫자의 알라딘 상품과 리뷰·컬렉션 데이터가 섞이지 않도록 한다. 기존 음반은 저장된 신보·컬렉션·리뷰 메타데이터로 조회한다. 양사 판본 간 자동 병합은 후속 작업이다.
+- 중고 목록은 예스24 모드에서 `503 USED_MARKET_UNAVAILABLE`을 응답한다. 신규 시세 수집은 중단하며 기존 시세·컬렉션 추정가를 사용해 포트폴리오 총액과 일별 이력을 계속 계산한다. 이후 중고 데이터 공급처를 연동하면 매물과 시세 수집을 재개할 수 있다.
+- 예스24 상품 상세에서 예약판매 상태를 확인했다. 예약판매 알림은 관심 아티스트·위시리스트 음반의 상태 감지 방식으로 계획한다. [P2 알림 기획](discpedia-p2-api-spec.md#31-알림-생성-기준)
+- 전체 Gradle 테스트 198개를 H2에서 검증했다. 예스24 검색·상세·신보, 리뷰·컬렉션 쓰기, 기존 알라딘 리뷰 조회, 중고 서비스 오류를 확인했다. 더미 보유·위시리스트·시세 이력을 추가한 테스트는 저장 시세 32,000원과 예스24 기반 추정가 37,600원을 합산한 69,600원, 전월 대비 39.2%, 장르 분포와 당일 이력 저장을 확인한다.
 
 ## 진행 상태 범례
 
@@ -40,29 +48,29 @@
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
-| New Releases | `GET /aladin/new-releases` | 완료 | 목록은 저장된 알라딘 신보를 페이지 조회하고 `mediaType`, `genre` 필터를 지원. 상세 화면은 통합 앨범 상세 API를 사용 | 상품 메타 확장은 별도 작업 |
+| New Releases | `GET /catalog/new-releases` | 완료 | 예스24 등록일순 신상품 조회와 최신 200건 범위의 매체·장르 필터 | 신보 알림은 후속 작업 |
 | Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현, 검색어 없을 때 이름순 기본 목록 반환 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
-| Albums | `GET /aladin` | 완료 | 알라딘 `ItemSearch` 기반 음반 검색 구현, 검색 결과는 DB에 저장하지 않음 | 정확도 고도화가 필요하면 보조 검색/캐시 별도 작업 |
-| Albums | `GET /aladin/{albumId}` | 완료 | 알라딘 `itemId` 기반 상세 조회에 DiscPedia 리뷰 요약과 알라딘 중고 정보를 항상 결합 | 알라딘 상세 부가정보 확장은 별도 작업 |
-| Reviews | `GET /albums/{albumId}/reviews` | 완료 | `aladin_item_id` 기반 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
-| Reviews | `POST /albums/{albumId}/reviews` | 완료 | 알라딘 `itemId` 검증, 평점/content validation, 사용자-알라딘 상품 중복 방지 구현 | 리뷰 신고/블라인드 정책은 별도 작업 |
+| Albums | `GET /catalog` | 완료 | 예스24 음반 검색 및 DiscPedia ID 매핑 | 판본 자동 연결은 후속 작업 |
+| Albums | `GET /catalog/{albumId}` | 완료 | 예스24 음반 조회 또는 기존 저장 메타데이터에 리뷰 요약 결합 | 실시간 중고 요약은 공급처 연동 필요 |
+| Reviews | `GET /albums/{albumId}/reviews` | 완료 | 기존 `aladin_item_id` 열에 저장한 DiscPedia 음반 ID 기반 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
+| Reviews | `POST /albums/{albumId}/reviews` | 완료 | 음반 존재·평점·콘텐츠 검증, 사용자-음반 중복 방지 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}` | 완료 | 작성자 검증과 삭제 API 구현 | soft delete 정책 필요 시 별도 작업 |
 | Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 이벤트 후속 처리는 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
 | Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 원래 P2의 직전 시세 대비 변화 정책은 후속 작업 |
-| Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | UI와 개별 음반 시세 차트 API는 범위 밖 |
-| Collections | `GET /collections` | 완료 | 알라딘 itemId 기반 컬렉션 목록, 필터, 페이지네이션 구현 | 정렬 필드 whitelist 확장은 별도 작업 |
-| Collections | `POST /collections` | 완료 | 알라딘 `ItemLookUp` 스냅샷 등록 API와 구매 정보 validation 구현 | 중복 등록 정책은 제품 결정 시 보강 |
-| Collections | `DELETE /albums/{albumId}/wishlist` | 완료 | `V1WishlistController`가 알라딘 itemId 기준 `WISHLIST` 컬렉션 항목만 멱등 삭제 | 위시리스트 저장 전용 API가 필요하면 별도 작업 |
-| Collections | `GET /collections/{collectionItemId}` | 완료 | 알라딘 상품 스냅샷 상세 조회와 소유자 검증 구현 | 이미지/부가 메타 확장은 별도 작업 |
-| Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 알라딘 itemId 교체는 금지 정책으로 구현 |
+| Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | 클라이언트 화면 연결, 개별 음반 시세 차트는 P2 |
+| Collections | `GET /collections` | 완료 | DiscPedia 음반 ID 기반 컬렉션 목록, 필터, 페이지네이션 | 정렬 필드 whitelist 확장은 별도 작업 |
+| Collections | `POST /collections` | 완료 | 음반 상품 스냅샷 등록과 구매 정보 검증 | 중복 등록 정책은 제품 결정 시 보강 |
+| Collections | `DELETE /albums/{albumId}/wishlist` | 완료 | `V1WishlistController`가 DiscPedia 음반 ID 기준 `WISHLIST` 컬렉션 항목만 멱등 삭제 | 위시리스트 저장 전용 API가 필요하면 별도 작업 |
+| Collections | `GET /collections/{collectionItemId}` | 완료 | 상품 스냅샷 상세 조회와 소유자 검증 | 이미지/부가 메타 확장은 별도 작업 |
+| Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 등록된 음반 ID 변경은 제한 |
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
-| Market | `GET /aladin/used` | 완료 | 알라딘 `ItemList` API의 `SearchTarget=Used`, `SubSearchTarget=Music` 기반 최신 중고 음반 목록 구현. `mediaType`, `genre` 필터 지원 | 중고 가격 정책 고도화는 별도 작업 |
-| Market | 상세 조회 | 완료 | 중고 음반 상세 화면은 `GET /aladin/{albumId}`의 `used` 정보를 사용 | 중고 가격 정책 고도화는 별도 작업 |
+| Market | `GET /catalog/used` | 보류 | 예스24 모드에서는 `503 USED_MARKET_UNAVAILABLE` | 중고 목록 연동. 예스24에서 일부 매물 가격과 베스트셀러 조회 확인 |
+| Market | 상세 조회·신규 시세 수집 | 보류 | 음반 상세 `used` 응답 형식과 기존 저장 시세 유지 | 판본별 판매 중 매물 확보, 최저가·매물 수 산출 |
 
 ## P2 API 공개 상태 — [2학기 구현 범위: 구현 전]
 
@@ -70,14 +78,16 @@
 
 | 영역 | 경로 범위 | 공개 상태 | 구현 근거 | 남은 작업 |
 | --- | --- | --- | --- | --- |
-| NTF | `/me/notification-settings`, `/me/push-devices`, `/notifications` 하위 8개 API | [2학기 구현 범위: 구현 전] | `V1NotificationController`, `V1NotificationDtos` | 서비스·저장 모델·설정 처리·신보/예약판매 알림·push 발송 |
-| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API는 구현 전, 포트폴리오 기반 구현 완료 | `V1P2MarketController`는 501 유지. `MarketPriceSnapshotEntity`, `MarketPriceCollectionService`, `CollectionValuationService` 구현 | 시세 차트 API·알림 조건 판정·급등락 집계·수집 대상 확장 |
+| NTF | `/me/notification-settings`, `/me/push-devices`, `/notifications` 하위 8개 API | [2학기 구현 범위: 구현 전] | `V1NotificationController`, `V1NotificationDtos` | 알림 설정·보관함·읽음 처리, 관심 아티스트 신보·예약판매 감지·시세 알림, FCM/APNs 발송 |
+| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화 |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
-랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 2026-10-12에 내 포트폴리오용 시세 스냅샷·사용자별 총액 이력·일별 스케줄러를 추가하고 컬렉션 평가 금액을 연결했다. 원래 P2 22개 API와 알림·공연·PWA는 구현 전 상태를 유지한다.
+랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 사용자별 포트폴리오 총액 이력은 저장 시세와 컬렉션의 기존 추정가로 계속 계산한다.
 
 ## 내 포트폴리오 구현 상태 (2026-10-12)
+
+예스24 전환 이전 구현 기록이다. 현행 설정과 평가 정책은 [내 포트폴리오](portfolio.md)에 정리한다.
 
 - 확정 정책: 각 날짜에 실제 보유한 `OWNED` 구성의 총 가치, 장르별 분포는 현재 보유 개수 기준. 동일 음반 여러 건은 각각 계산.
 - 구현 근거: `market_price_snapshots`(음반/일 unique), `portfolio_snapshots`(사용자/일 unique), 사용자 행 잠금으로 컬렉션 변경과 당일 총액을 함께 반영. 과거 총액은 삭제 후 유지.
@@ -105,6 +115,8 @@
 - 테스트는 도메인 서비스 단위 테스트와 `MockMvc` 기반 컨트롤러 테스트를 함께 작성한다.
 
 ## 구현 단계
+
+아래 표는 최초 MVP 구현 이력이다. 현재 공급처와 상태는 위의 예스24 전환 및 Endpoint 진행 현황을 따른다.
 
 ### Phase 0: API 기반 정렬
 
@@ -170,7 +182,7 @@
 | 완료 | `GET /api/v1/aladin/new-releases` 저장 신보 목록 및 필터 구현 | `V1AladinController`, `V1NewReleaseService`, `AladinMusicReleaseRepository` | `V1AladinControllerTests`, `V1NewReleaseServiceTests`, `AladinMusicReleaseRepositoryTests` |
 | 완료 | 중고 거래 데이터 모델, 외부 소스, 필터 구현 | MVP는 알라딘 중고 음반 ItemList/ItemLookUp API 기반으로 구현하고 `mediaType`, `genre` 필터는 서버에서 정규화 | 정책 문서화, `V1MarketServiceTests`, `RestClientAladinUsedMusicClientTests` |
 
-## 우선순위
+## 최초 MVP 우선순위
 
 1. 공통 응답, 오류 포맷, 인증 정책 정렬
 2. `GET /api/v1/me`와 관심 아티스트 온보딩 API
@@ -180,18 +192,11 @@
 6. 저장 신보 목록
 7. 마켓
 
-## 주요 결정 필요 사항
+## 후속 작업에서 결정할 사항
 
-- 인증 방식은 JWT Bearer access token과 HttpOnly cookie refresh token rotation을 유지하는 것으로 확정했다. Phase 1에서 OAuth 인가 코드 로그인 응답에 access token 발급 계약을 반영했다.
-- 자체 회원가입/로그인 API는 Phase 1 MVP에서 제외하고, 회원 생성은 OAuth 최초 로그인 성공 시 `provider + providerId` 기준으로 처리한다.
-- 아티스트 검색은 내부 `artists` 테이블 기반으로 제공한다. 검색어가 없거나 빈 값이면 이름순 기본 목록을 반환하며, 관심 아티스트 API도 내부 artist ID 기반으로 유지한다.
-- Album의 canonical 데이터 소스는 알라딘 Open API로 확정했다. 내부 `albums` 테이블과 `AlbumEntity`는 두지 않고, 리뷰는 `aladin_item_id`와 표시용 앨범 스냅샷을 저장한다.
-- 컬렉션의 canonical 데이터 소스는 알라딘 `ItemLookUp`의 `itemId`로 확정했다. 컬렉션은 `aladinItemId`와 상품 표시용 스냅샷을 저장한다.
-- 앨범 기준 위시리스트 취소는 알라딘 `itemId`와 사용자 ID로 `WISHLIST` 상태 컬렉션 항목만 삭제한다. 저장되어 있지 않은 음반에 대한 취소 요청은 멱등 성공으로 처리하며, `OWNED` 상태 항목은 유지한다.
-- 중고 거래 목록은 알라딘 `ItemList` API의 최신 중고 음반(`QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music`)을 실시간 조회한다. 중고 거래 상세 화면은 통합 앨범 상세 API의 `used` 정보로 조회한다. 컬렉션 평가에는 최신 유효 저장 시세를 우선하고, 기존 `currentEstimatedPrice`는 시세가 전혀 없는 항목의 fallback으로 사용한다.
-- 신보 목록은 저장된 `aladin_music_releases` 테이블 기반으로 조회하고, 신보 상세 화면은 목록의 `aladinItemId`로 통합 앨범 상세 API를 조회한다.
-- 음반 목록 필터는 알라딘 원본 카테고리를 클라이언트에 직접 노출하지 않고 DiscPedia 내부 `MusicGenre`로 정규화한다. 하나의 장르는 여러 알라딘 `CategoryId`를 포함할 수 있으며, 원본 `categoryId`, `categoryName`은 저장/응답 스냅샷에 유지한다.
-- 중고 목록의 `mediaType` 단독 필터는 알라딘이 LP/CD 전용 목록 API를 제공하지 않는 전제에서 최신 목록을 최대 5페이지까지 스캔해 서버에서 분류한다. 깊은 페이지 또는 전체 count 정확도가 필요하면 중고 목록 캐시/저장 모델을 별도 도입한다.
+- 알라딘·예스24의 같은 판본을 연결하는 기준과 기존 리뷰·컬렉션을 새 카탈로그와 함께 표시하는 정책을 정한다.
+- 중고 베스트셀러와 개별 매물로 제공할 수 있는 탐색 범위, 전체 매물 시세에 필요한 공급처, 가격·매물 수 집계 기준을 정한다. [예스24 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)
+- 신보·예약판매 감지 주기와 최초 조회 시 이미 공개된 상품의 처리 방식, 기존 예약 알림 설정 스키마를 확정한다. [P2 알림 기획](discpedia-p2-api-spec.md#31-알림-생성-기준)
 
 ## 검증 전략
 
@@ -236,3 +241,5 @@
 | 2026-10-13 | 알라딘 검색·중고 목록 운영 정상화 확인 | 재배포 후 두 API의 기존 500 오류 해결 확인. 검색·중고 목록 운영 연동 검증 완료, 상품 상세·포트폴리오 일별 수집은 후속 검증 대상 | 01:04 KST 인증 GET 요청: 검정치마 검색 200·총 32건/반환 5건, 중고 목록 200·총 14,068건/반환 5건. 실제 ID·제목·가수·가격 및 페이지 정보 확인. 요청 ID req-82a1b2, req-dafedc. 문서만 갱신, Gradle 테스트 재실행 없음 |
 | 2026-10-13 | 포트폴리오 실제 상품 기반 더미 SQL 제공 | 미등록 테스트 계정용 실제 알라딘 상품 메타데이터와 모의 보유·과거 기록 입력 SQL 및 기대 응답 문서 추가. 공용 시세 읽기만 수행, 재실행·기존 계정 데이터 보호. 운영 입력·API 검증 대기 | 분리된 로컬 MySQL 9.3에서 SQL 실행: 총액 92,400원·보유/fallback 4개·장르 50%/50%·월별 마지막 기록·변화율 76.67% 확인. 시세 우선 시 89,400원/fallback 3개, 미래·null 시세 제외 확인. 없는 사용자·기존 컬렉션/이력·재실행 건너뛰기, source 배치 입력과 중간 SQL 오류 롤백 통과. SQL/code diff 검토, diff check 통과. Gradle 재실행 없음, 운영 MySQL 8.4 미실행 |
 | 2026-10-13 | 더미 보유 데이터의 운영 포트폴리오 조회 검증 완료 | 사용자 SQL 입력 후 총액·월별 마지막 기록·장르 분포가 기대값과 일치. 추정가 기반 조회/집계 확인, 정기 시세 수집은 후속 검증 | 12:25 KST 사용자 1의 인증된 GET 4개 모두 200. 보유 4개 평가 금액 합계=컬렉션 요약=리포트 92,400원, 위시리스트 1개 제외. 월별 15,000/37,300/52,300/92,400, 9월 30일 대비 +40,100원·+76.67%, 장르 2개씩 50% 확인. fallbackCount=4. 실제 응답으로 13개 일치 조건 검산. 요청 ID req-392feb/req-fb36f6/req-8ea294. 문서만 갱신, Gradle 재실행 없음 |
+| 2026-11-19 | 예스24 기본 카탈로그 전환 | 음반 검색·상세·신보와 리뷰·컬렉션 등록을 예스24 데이터로 연결. 기존 경로·ID와 저장 데이터 호환. 신규 중고 시세 수집은 공급처 확보 전 중단 | H2 전체 테스트 197개 통과, 정적 OpenAPI JavaScript 및 명세 JSON 검사 통과 |
+| 2026-11-20 | 예스24 전환 문서 정리 | 현행 연동·호환 경로·포트폴리오 정책을 갱신하고 중고 API 실호출 결과와 예약판매 감지 기획을 반영 | 격리 H2에서 Gradle 전체 테스트 198개 통과, 정적 OpenAPI와 명세 JSON 검증 통과 |

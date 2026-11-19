@@ -32,6 +32,8 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 	@Query("select c from CollectionItemEntity c where c.id = :id and c.user.id = :userId")
 	Optional<CollectionItemEntity> findOwnedDetail(@Param("id") Long id, @Param("userId") Long userId);
 
+	Optional<CollectionItemEntity> findFirstByAladinItemIdOrderByIdAsc(Long aladinItemId);
+
 	Optional<CollectionItemEntity> findByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
 	long deleteByUserIdAndAladinItemIdAndStatus(Long userId, Long aladinItemId, CollectionStatus status);

@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: "optional:file:.env.yes24[.properties]"
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   application:
@@ -41,6 +43,10 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
 
+yes24:
+  api-key: ${YES24_API_KEY:}
+  timeout: ${YES24_TIMEOUT:5s}
+
 aladin:
   ttb-key: ${ALADIN_TTB_KEY:}
   music-new-releases:
@@ -57,6 +63,8 @@ aladin:
     lookup-endpoint: ${ALADIN_ALBUM_LOOKUP_ENDPOINT:https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx}
 
 app:
+  catalog:
+    provider: ${CATALOG_PROVIDER:yes24}
   portfolio:
     scheduling-enabled: ${PORTFOLIO_SCHEDULING_ENABLED:true}
     cron: "${PORTFOLIO_SNAPSHOT_CRON:0 30 23 * * *}"

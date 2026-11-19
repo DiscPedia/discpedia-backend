@@ -9,6 +9,7 @@ import com.discpedia.entity.AladinMusicReleaseType;
 import com.discpedia.repository.AladinMusicReleaseRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -17,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Service
-public class V1NewReleaseService {
+@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
+public class V1NewReleaseService implements NewReleaseFeed {
 
 	private final AladinMusicReleaseRepository repository;
 
@@ -26,6 +28,7 @@ public class V1NewReleaseService {
 		return newReleases(null, null, page, size);
 	}
 
+	@Override
 	@Transactional(readOnly = true)
 	public PageResponse<NewReleaseResponse> newReleases(MediaType mediaType, MusicGenre genre, int page, int size) {
 		int safePage = Math.max(page, 0);

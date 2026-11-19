@@ -23,6 +23,8 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 	@Query("select r from ReviewEntity r where r.id = :reviewId")
 	Optional<ReviewEntity> findByIdForUpdate(@Param("reviewId") Long reviewId);
 
+	Optional<ReviewEntity> findFirstByAladinItemIdOrderByIdAsc(Long aladinItemId);
+
 	Optional<ReviewEntity> findByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
 	boolean existsByUserIdAndAladinItemId(Long userId, Long aladinItemId);

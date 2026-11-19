@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface AladinMusicReleaseRepository extends JpaRepository<AladinMusicReleaseEntity, Long> {
 
+	Optional<AladinMusicReleaseEntity> findByItemId(Long itemId);
+
 	Optional<AladinMusicReleaseEntity> findFirstByLatestItemTrue();
 
 	Page<AladinMusicReleaseEntity> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);

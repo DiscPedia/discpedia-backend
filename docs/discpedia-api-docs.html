@@ -184,10 +184,10 @@
 						responses: { "200": ok("My profile retrieved", ref("UserProfile")) }
 					}
 				},
-				"/aladin/new-releases": {
+				"/catalog/new-releases": {
 					get: {
 						tags: ["New Releases"],
-						summary: "저장된 알라딘 신보 목록",
+						summary: "예스24 등록일순 음반 신상품 목록",
 						security: auth,
 						parameters: [
 							{ name: "mediaType", in: "query", schema: ref("MediaType") },
@@ -226,10 +226,10 @@
 						responses: { "200": ok("Favorite artists updated", ref("UpdateFavoriteArtistsResponse")) }
 					}
 				},
-				"/aladin": {
+				"/catalog": {
 					get: {
 						tags: ["Albums"],
-						summary: "알라딘 음반 검색",
+						summary: "예스24 음반 검색",
 						security: auth,
 						parameters: [
 							{ name: "q", in: "query", required: true, schema: { type: "string", example: "iu" } },
@@ -240,7 +240,7 @@
 						responses: { "200": rawOk("Albums retrieved", ref("AlbumSearchResponse")) }
 					}
 				},
-				"/aladin/{albumId}": {
+				"/catalog/{albumId}": {
 					get: {
 						tags: ["Albums"],
 						summary: "음반 상세 조회",
@@ -360,7 +360,7 @@
 					delete: {
 						tags: ["Collections"],
 						summary: "음반 위시리스트 저장 취소",
-						description: "알라딘 itemId 기준 WISHLIST 컬렉션 항목만 삭제합니다. 저장되어 있지 않은 음반에 호출해도 성공하며, OWNED 상태 항목은 유지합니다.",
+						description: "DiscPedia 음반 ID 기준 WISHLIST 컬렉션 항목을 삭제합니다. 저장되어 있지 않은 음반에 호출해도 성공하며, OWNED 상태 항목은 유지합니다.",
 						security: auth,
 						parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", example: 111222333 } }],
 						responses: { "200": emptyOk("Album wishlist deleted", "Album wishlist deleted") }
@@ -390,17 +390,21 @@
 						responses: { "200": emptyOk("Collection item deleted", "Collection item deleted") }
 					}
 				},
-				"/aladin/used": {
+				"/catalog/used": {
 					get: {
 						tags: ["Market"],
-						summary: "알라딘 최신 중고 음반 목록",
+						summary: "최신 중고 음반 목록",
+						description: "예스24의 중고 베스트셀러 연동은 구현 전입니다. 기본 모드는 503 USED_MARKET_UNAVAILABLE을 응답합니다.",
 						security: auth,
 						parameters: [
 							{ name: "mediaType", in: "query", schema: ref("MediaType") },
 							{ name: "genre", in: "query", schema: ref("MusicGenre") },
 							...commonPageParams.filter((param) => param.name !== "sort")
 						],
-						responses: { "200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))) }
+						responses: {
+							"200": ok("Market albums retrieved", pageOf(ref("MarketAlbum"))),
+							"503": { description: "USED_MARKET_UNAVAILABLE" }
+						}
 					}
 				}
 			},
@@ -490,7 +494,7 @@
 							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/new-release.jpg" },
 							productUrl: { type: "string", format: "uri", example: "https://example.com/new-release" },
 							categoryName: { type: "string", example: "음반>가요>LP" },
-							publisher: { type: "string", example: "알라딘(디폴트)" }
+							publisher: { type: "string", example: "음반 제작사" }
 						}
 					},
 					ArtistSearchResponse: {
@@ -544,7 +548,7 @@
 							releaseDate: { type: "string", example: "2026-05-13" },
 							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/team-baby.jpg" },
 							productUrl: { type: "string", format: "uri", example: "https://example.com/product" },
-							publisher: { type: "string", example: "알라딘(디폴트)" },
+							publisher: { type: "string", example: "음반 제작사" },
 							categoryName: { type: "string", example: "음반>가요>LP" },
 							priceSales: { type: "integer", example: 39000 },
 							priceStandard: { type: "integer", example: 55000 }
@@ -560,7 +564,7 @@
 							releaseDate: { type: "string", example: "2026-05-13" },
 							coverImageUrl: { type: "string", format: "uri", example: "https://example.com/team-baby.jpg" },
 							productUrl: { type: "string", format: "uri", example: "https://example.com/product" },
-							publisher: { type: "string", example: "알라딘(디폴트)" },
+							publisher: { type: "string", example: "음반 제작사" },
 							categoryName: { type: "string", example: "음반>가요>LP" },
 							priceSales: { type: "integer", example: 39000 },
 							priceStandard: { type: "integer", example: 55000 },
@@ -756,7 +760,7 @@
 							condition: ref("Condition"),
 							purchasePrice: { type: "integer", minimum: 0, example: 45000 },
 							purchaseDate: { type: "string", format: "date", example: "2026-04-05" },
-							purchasePlace: { type: "string", example: "알라딘" },
+							purchasePlace: { type: "string", example: "예스24" },
 							memo: { type: "string", example: "너무너무 좋았다" }
 						}
 					},
@@ -775,7 +779,7 @@
 							condition: ref("Condition"),
 							purchasePrice: { type: "integer", example: 45000 },
 							purchaseDate: { type: "string", format: "date", example: "2026-04-05" },
-							purchasePlace: { type: "string", example: "알라딘" },
+							purchasePlace: { type: "string", example: "예스24" },
 							memo: { type: "string", example: "너무너무 좋았다" },
 							marketValue: ref("MarketValue")
 						}
@@ -808,6 +812,12 @@
 			}
 		};
 
+		for (const [path, operation] of Object.entries(openApiSpec.paths)) {
+			if (path === "/catalog" || path.startsWith("/catalog/")) {
+				openApiSpec.paths[path.replace("/catalog", "/aladin")] = operation;
+			}
+		}
+
 		// 2026-10-01: P2 컨트롤러의 /v3/api-docs에서 추출한 계약 스냅샷.
 		// [2학기 구현 범위: 구현 전] 성공 응답은 예정 계약이며 실제 호출은 501을 반환합니다.
 		const p2OpenApiSnapshot = {
@@ -827,7 +837,7 @@
 				"/notifications/unread-count": {"get":{"tags":["V1 P2 Notifications"],"summary":"[2학기 구현 범위: 구현 전] 읽지 않은 알림 수 조회","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","operationId":"unreadCount","responses":{"200":{"description":"구현 예정 응답","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponseP2UnreadNotificationCount"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}},
 				"/me/price-alerts": {"get":{"tags":["V1 P2 Market"],"summary":"[2학기 구현 범위: 구현 전] 내 시세 알림 조건 목록","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다. 최근 수정순.","operationId":"priceAlerts","parameters":[{"name":"active","in":"query","required":false,"schema":{"type":"boolean"}},{"name":"page","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":0,"minimum":0}},{"name":"size","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":20,"maximum":50,"minimum":1}}],"responses":{"200":{"description":"구현 예정 응답","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponsePageResponseP2PriceAlert"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}},
 				"/market/movers": {"get":{"tags":["V1 P2 Market"],"summary":"[2학기 구현 범위: 구현 전] 시세 급등/급락 음반 목록","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","operationId":"marketMovers","parameters":[{"name":"direction","in":"query","required":false,"schema":{"type":"string","default":"RISE","enum":["RISE","FALL"]}},{"name":"period","in":"query","required":false,"schema":{"type":"string","default":"WEEK","enum":["WEEK","MONTH"]}},{"name":"genre","in":"query","required":false,"schema":{"type":"string","enum":["INDIE_ROCK","K_POP","JAZZ","CLASSIC","POP","HIPHOP_RNB","ELECTRONIC","OST","NEW_AGE","WORLD","ETC"]}},{"name":"page","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":0,"minimum":0}},{"name":"size","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":20,"maximum":50,"minimum":1}}],"responses":{"200":{"description":"구현 예정 응답","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponsePageResponseP2MarketMover"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}},
-				"/albums/{albumId}/market-prices": {"get":{"tags":["V1 P2 Market"],"summary":"[2학기 구현 범위: 구현 전] 음반 시세 이력/차트 조회","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다. albumId는 알라딘 itemId.","operationId":"marketPrices","parameters":[{"name":"albumId","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"period","in":"query","required":false,"schema":{"type":"string","default":"WEEK","enum":["WEEK","MONTH","ALL"]}}],"responses":{"200":{"description":"구현 예정 응답","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponseP2MarketPriceHistory"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}},
+				"/albums/{albumId}/market-prices": {"get":{"tags":["V1 P2 Market"],"summary":"[2학기 구현 범위: 구현 전] 음반 시세 이력/차트 조회","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다. albumId는 DiscPedia 음반 ID입니다.","operationId":"marketPrices","parameters":[{"name":"albumId","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"period","in":"query","required":false,"schema":{"type":"string","default":"WEEK","enum":["WEEK","MONTH","ALL"]}}],"responses":{"200":{"description":"구현 예정 응답","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponseP2MarketPriceHistory"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}},
 				"/me/push-devices/{deviceId}": {"delete":{"tags":["V1 P2 Notifications"],"summary":"[2학기 구현 범위: 구현 전] Push 디바이스 해제","description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","operationId":"removePushDevice","parameters":[{"name":"deviceId","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"구현 예정 응답: data=null","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponseVoid"}}}},"501":{"description":"[2학기 구현 범위: 구현 전] 요청·응답 계약만 공개합니다. 현재 호출 시 501 P2_NOT_IMPLEMENTED를 반환합니다.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiResponse"},"example":{"success":false,"message":"[2학기 구현 범위: 구현 전]","data":{"status":501,"error":"Not Implemented","errorCode":"P2_NOT_IMPLEMENTED","path":"/api/v1/notifications","fieldErrors":{}},"timestamp":"2026-10-01T00:00:00Z"}}}}},"security":[{"bearerAuth":[]}]}}
 			},
 			schemas: {
