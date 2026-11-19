@@ -31,6 +31,7 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      FCM_ENABLED: ${FCM_ENABLED:-false}
     ports:
       - "${APP_PORT:-8080}:8080"
 

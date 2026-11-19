@@ -36,8 +36,10 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up --build
 1. `./gradlew test`
 2. Docker 이미지 빌드
 3. GHCR에 `latest`, commit SHA 태그 푸시
-4. SSH 서버에 compose 파일 업로드
-5. 서버에 보관된 `.env`를 사용해 `docker compose pull && docker compose up -d`
+4. SSH 서버에 운영 Compose 파일과 FCM Compose 파일 업로드
+5. 서버 `.env`에서 `FCM_ENABLED=true`이면 FCM Compose 파일을 추가합니다. 값이 `false`이거나 비어 있으면 운영 Compose 파일만 사용합니다.
+6. 선택한 Compose 설정 검증 및 이미지 다운로드. FCM을 켠 경우 앱 컨테이너에서 키 파일을 읽을 수 있는지도 확인합니다. 검증에 실패하면 `docker compose up -d` 전에 배포를 중단합니다.
+7. 선택한 Compose 파일로 `docker compose up -d` 실행
 
 이미지 이름은 `ghcr.io/<owner>/<repo>` 형식이며, Actions에서 저장소 이름을 소문자로 변환해 사용합니다.
 
@@ -68,7 +70,7 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
-FCM 기기 푸시를 사용하려면 서비스 계정 자격 증명과 `FCM_ENABLED`, `FIREBASE_PROJECT_ID`를 구성하세요. [FCM 서버 설정](fcm.md#서버-설정)
+FCM 기기 푸시를 사용하려면 서버 `.env`에 `FCM_ENABLED=true`, `FIREBASE_PROJECT_ID`, `FCM_CREDENTIALS_HOST_PATH`를 설정하세요. JSON 키 파일은 서버에 직접 보관합니다. [FCM 서버 설정](fcm.md#서버-설정)
 
 `DISCPEDIA_IMAGE`는 `ghcr.io/<owner>/<repo>:latest`로 설정합니다. Actions 배포 중에는 현재 저장소의 이미지 주소를 환경 변수로 전달하며, 서버의 `.env`를 수정하지 않습니다. GitHub Secrets에 남아 있는 기존 `PROD_ENV_FILE`은 서버 `.env`를 준비한 뒤 삭제할 수 있습니다.
 
@@ -88,7 +90,7 @@ chmod 600 .env
 ${EDITOR:-vi} .env
 ```
 
-`.env`에는 `deploy/.env.prod.example`의 항목을 복사하고 실제 운영 값을 입력합니다. 비밀값을 명령행 인수나 Git 저장소에 넣지 마세요. 첫 배포 전에 `.env`를 완성해야 합니다. 파일을 수정했다면 앱 컨테이너에 적용하기 위해 `docker compose up -d --force-recreate app`을 실행합니다. MySQL 초기화 이후에는 `.env`의 DB 비밀번호만 바꿔도 기존 DB 사용자 비밀번호가 바뀌지 않으므로 별도 변경 작업이 필요합니다.
+`.env`에는 `deploy/.env.prod.example`의 항목을 복사하고 실제 운영 값을 입력합니다. 비밀값을 명령행 인수나 Git 저장소에 넣지 마세요. 첫 배포 전에 `.env`를 완성해야 합니다. 설정을 수정한 뒤에는 `Build and Deploy` 워크플로를 수동으로 다시 실행하면 앱에 적용됩니다. MySQL 초기화 이후에는 `.env`의 DB 비밀번호만 바꿔도 기존 DB 사용자 비밀번호가 바뀌지 않으므로 별도 변경 작업이 필요합니다.
 
 방화벽 또는 클라우드 보안 그룹에서 SSH 포트와 앱 포트(기본 `8080`)를 허용합니다.
 
@@ -98,9 +100,9 @@ Actions 배포가 끝난 뒤 서버에서 다음 명령으로 상태를 확인�
 
 ```bash
 cd /opt/discpedia
-docker compose ps
-docker compose logs --tail=100 app
-docker compose logs --tail=100 mysql
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=100 app
+docker compose -f docker-compose.yml logs --tail=100 mysql
 ```
 
 GHCR 이미지는 GitHub 저장소의 Packages 탭에서 확인할 수 있습니다.

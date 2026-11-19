@@ -29,7 +29,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml config --q
 docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up -d --build app
 ```
 
-운영 서버에서 기본 `docker compose` 명령으로 이 설정을 적용하려면 배포 디렉터리의 `docker-compose.yml` 옆에 이 파일을 `docker-compose.override.yml`로 둔다. Linux에서는 컨테이너의 `discpedia` 실행 사용자에 파일 읽기 권한을 부여한다. Docker Compose는 호스트 파일을 읽기 전용으로 마운트한다. [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
+운영 배포 워크플로는 `docker-compose.fcm.yml`을 서버 배포 디렉터리에 올리고 `FCM_ENABLED=true`인 경우에만 명시적으로 적용한다. 예전에 서버에 `docker-compose.override.yml`을 복사했다면 정리할 수 있다. Linux에서는 컨테이너의 `discpedia` 실행 사용자에 JSON 파일 읽기 권한을 부여한다. Docker Compose는 호스트 파일을 읽기 전용으로 마운트하며, 워크플로는 앱 컨테이너의 실행 사용자로 파일 읽기를 확인한다. [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
 
 ## 모바일 또는 웹 앱 연결
 

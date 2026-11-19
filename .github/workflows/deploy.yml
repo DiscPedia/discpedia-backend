@@ -82,6 +82,7 @@ jobs:
         run: |
           mkdir -p .deploy
           cp deploy/docker-compose.prod.yml .deploy/docker-compose.yml
+          cp deploy/docker-compose.fcm.yml .deploy/docker-compose.fcm.yml
 
       - name: Create deployment directory
         uses: appleboy/ssh-action@v1.2.0
@@ -101,7 +102,7 @@ jobs:
           port: ${{ secrets.SERVER_PORT || 22 }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          source: ".deploy/docker-compose.yml"
+          source: ".deploy/docker-compose.yml,.deploy/docker-compose.fcm.yml"
           target: ${{ secrets.DEPLOY_PATH }}
           strip_components: 1
 
@@ -116,8 +117,31 @@ jobs:
             set -eu
             cd "${{ secrets.DEPLOY_PATH }}"
             test -s .env || (echo ".env file is missing on server" && exit 1)
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             export DISCPEDIA_IMAGE="${{ steps.image.outputs.latest }}"
-            docker compose pull
-            docker compose up -d
+            set -- -f docker-compose.yml
+            compose_environment=$(docker compose "$@" config --environment)
+            fcm_enabled=$(printf '%s\n' "$compose_environment" | sed -n 's/^FCM_ENABLED=//p')
+            unset compose_environment
+            case "$fcm_enabled" in
+              [Tt][Rr][Uu][Ee])
+                fcm_enabled=true
+                set -- "$@" -f docker-compose.fcm.yml
+                ;;
+              ''|[Ff][Aa][Ll][Ss][Ee])
+                fcm_enabled=false
+                ;;
+              *)
+                echo "FCM_ENABLED must be true or false." >&2
+                exit 1
+                ;;
+            esac
+            docker compose "$@" config --quiet
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker compose "$@" pull
+            if [ "$fcm_enabled" = true ]; then
+              docker compose "$@" run --rm --no-deps --entrypoint sh app -ec \
+                'test -f "$GOOGLE_APPLICATION_CREDENTIALS" && test -r "$GOOGLE_APPLICATION_CREDENTIALS" && test -s "$GOOGLE_APPLICATION_CREDENTIALS"' \
+                || { echo "The app container cannot read a nonempty FCM credential file." >&2; exit 1; }
+            fi
+            docker compose "$@" up -d
             docker image prune -f
