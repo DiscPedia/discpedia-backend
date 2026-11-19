@@ -4,7 +4,7 @@ DiscPedia는 예스24 Open API로 음반 검색, 상세 조회, 신보 목록을
 
 ## 실행 설정
 
-로컬 `bootRun`은 서버 환경 변수 또는 프로젝트 루트의 Git 제외 파일 `.env.yes24`에서 키를 읽는다. Docker Compose는 해당 환경의 `.env`를 사용한다.
+로컬 `bootRun`과 Docker Compose는 프로젝트 루트의 Git 제외 파일 `.env`에서 키를 읽는다. 운영에서는 서버의 `.env`를 사용한다. 발급받은 `YES24_API_KEY`를 해당 환경의 `.env`에 넣는다.
 
 ```dotenv
 CATALOG_PROVIDER=yes24

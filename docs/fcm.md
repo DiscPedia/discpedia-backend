@@ -6,20 +6,19 @@ DiscPedia는 신보·예약판매 알림을 한국시간 09:00에 인앱 알림�
 
 [DiscPedia Firebase 프로젝트](https://console.firebase.google.com/project/discpedia-a724c/overview)의 프로젝트 ID는 `discpedia-a724c`다. [Cloud Messaging 설정](https://console.firebase.google.com/project/discpedia-a724c/settings/cloudmessaging)에서 HTTP v1 API가 사용 설정됨을 확인했다. 전용 서비스 계정 `discpedia-fcm-sender@discpedia-a724c.iam.gserviceaccount.com`에 이 프로젝트의 Firebase Cloud Messaging API Admin 역할을 부여했다. [프로젝트 IAM](https://console.cloud.google.com/iam-admin/iam?project=discpedia-a724c)
 
-Firebase Admin SDK는 Application Default Credentials(ADC)로 인증한다. 서버의 실행 계정에 대상 프로젝트의 `cloudmessaging.messages.create` 권한이 필요하다. Google 관리 환경에서는 실행 환경에 연결된 서비스 계정을 사용할 수 있다. JSON 자격 증명 파일을 사용하는 환경에서는 Git 저장소 밖에 파일을 두고 서버 프로세스에 읽기 권한을 부여한다. [Firebase 서버 설정](https://firebase.google.com/docs/admin/setup) · [FCM IAM 권한](https://cloud.google.com/iam/docs/roles-permissions/firebasecloudmessaging)
+Firebase Admin SDK는 Application Default Credentials(ADC)로 인증한다. 서버의 실행 계정에 대상 프로젝트의 `cloudmessaging.messages.create` 권한이 필요하다. Google 관리 환경에서는 실행 환경에 연결된 서비스 계정을 사용할 수 있다. JSON 자격 증명 파일을 사용하는 환경에서는 Git 저장소 밖에 파일을 두고 해당 환경의 `.env`에 파일 경로를 적는다. [Firebase 서버 설정](https://firebase.google.com/docs/admin/setup) · [FCM IAM 권한](https://cloud.google.com/iam/docs/roles-permissions/firebasecloudmessaging)
 
-```bash
-export FCM_ENABLED=true
-export FIREBASE_PROJECT_ID=discpedia-a724c
-export GOOGLE_APPLICATION_CREDENTIALS=/absolute/path/to/fcm-credentials.json  # JSON 파일을 사용하는 환경
-./gradlew bootRun
+```dotenv
+FCM_ENABLED=true
+FIREBASE_PROJECT_ID=discpedia-a724c
+FCM_CREDENTIALS_HOST_PATH='/absolute/path/to/fcm-credentials.json'
 ```
 
-`GOOGLE_APPLICATION_CREDENTIALS`는 서버 프로세스의 환경 변수다. 기본값인 `FCM_ENABLED=false`에서는 기기 등록과 인앱 알림을 사용할 수 있다.
+`./gradlew bootRun`은 같은 `.env`를 읽고 `FCM_CREDENTIALS_HOST_PATH`를 자식 프로세스의 `GOOGLE_APPLICATION_CREDENTIALS`로 연결한다. Compose는 같은 호스트 파일을 컨테이너에 마운트하고 컨테이너 경로를 설정한다. 관리 환경에서 ADC를 직접 제공할 때는 실행 환경의 `GOOGLE_APPLICATION_CREDENTIALS` 또는 연결된 서비스 계정을 사용한다. 기본값인 `FCM_ENABLED=false`에서는 기기 등록과 인앱 알림을 사용할 수 있다.
 
 ## 기기 없이 서버 인증 확인
 
-`FIREBASE_PROJECT_ID`와 ADC를 구성하고 `./gradlew checkFcmConnection`을 실행한다. 이 작업은 서버와 같은 Firebase Admin SDK 설정으로 `validate_only` 요청을 보내 인증과 발송 권한을 확인한다. 앱, 기기 토큰, 로컬 DB 없이 실행할 수 있다. 기기 수신은 아래의 개발 빌드로 별도 확인한다. [FCM HTTP v1 검증 옵션](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages/send#request-body)
+`.env`에 Firebase 프로젝트 ID 및 키 파일 경로를 설정한 뒤 `./gradlew checkFcmConnection`을 실행한다. 이 작업은 `bootRun`과 같은 설정을 읽고, Firebase Admin SDK로 `validate_only` 요청을 보내 인증과 발송 권한을 확인한다. 앱, 기기 토큰, 로컬 DB 없이 실행할 수 있다. 기기 수신은 아래의 개발 빌드로 별도 확인한다. [FCM HTTP v1 검증 옵션](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages/send#request-body)
 
 ## Docker Compose에서 자격 증명 연결
 

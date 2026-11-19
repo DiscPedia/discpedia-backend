@@ -2,17 +2,23 @@
 
 이 문서는 `discpedia`를 Docker Compose로 실행하고, GitHub Actions에서 GHCR 이미지 빌드 후 SSH 서버에 배포하는 방법을 정리합니다.
 
-## 로컬 Docker 실행
+## 로컬 설정과 실행
 
 1. `.env.example`을 참고해 `.env`를 만듭니다.
-2. OAuth, JWT, 예스24 API 값은 실제 로컬 테스트에 맞게 채웁니다.
-3. 앱과 MySQL을 함께 실행합니다.
+2. DB, OAuth, JWT, 예스24 API 값을 로컬 환경에 맞게 채웁니다. FCM을 켜려면 같은 파일의 `FCM_CREDENTIALS_HOST_PATH`에 Git 저장소 밖에 보관한 JSON 키의 절대 경로를 넣습니다. [FCM 설정](fcm.md#서버-설정)
+3. Docker로 앱과 MySQL을 실행하려면 아래 명령을 사용합니다. FCM을 켠 경우 FCM Compose 파일을 함께 적용합니다.
 
 ```bash
+# 기본 실행
 docker compose up --build
+
+# FCM_ENABLED=true인 로컬 설정으로 실행
+docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up --build
 ```
 
-기본 접속 주소는 `http://localhost:8080`입니다. Compose 환경에서는 `DB_URL=jdbc:mysql://mysql:3306/discpedia`를 사용합니다. `./gradlew bootRun`으로 직접 실행할 때는 로컬 MySQL 기준으로 `DB_URL=jdbc:mysql://localhost:3306/discpedia`를 사용하세요. 직접 실행할 때 예스24 키는 환경 변수 또는 프로젝트 루트의 Git 제외 파일 `.env.yes24`에 `YES24_API_KEY=발급받은키` 형태로 둘 수 있습니다. [예스24 음반 카탈로그 연동](yes24-catalog.md)
+기본 접속 주소는 `http://localhost:8080`입니다. `./gradlew bootRun`과 `./gradlew checkFcmConnection`도 프로젝트 루트의 같은 `.env`를 읽으며, 이미 지정한 셸 환경 변수가 우선합니다. `DB_URL`에는 직접 실행할 때 접근할 로컬 MySQL 주소를 쓰세요. Compose는 앱 컨테이너에 내부 MySQL 주소를 넘깁니다. Docker용 MySQL 계정이 로컬 MySQL과 다르면 같은 `.env`에 `MYSQL_USER`와 `MYSQL_PASSWORD`를 지정하세요. 기존 Docker 볼륨을 재사용할 때는 그 볼륨의 기존 계정 값을 사용합니다. [예스24 음반 카탈로그 연동](yes24-catalog.md)
+
+`.env`에는 한 줄에 한 개씩 `KEY=value` 형식을 사용합니다. 경로는 변수를 참조하는 대신 절대 경로를 쓰고 공백이나 `$`·`#`이 포함된 값은 작은따옴표로 감쌉니다. 예전 `.env.yes24`와 `.env.fcm`을 사용했다면 값을 `.env`로 옮깁니다. Git 제외 로컬 Spring 프로필에 DB나 OAuth 값이 직접 들어 있다면 해당 값도 옮기고 프로필의 중복 설정을 정리합니다.
 
 ## CI
 

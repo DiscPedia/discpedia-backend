@@ -1,6 +1,4 @@
 spring:
-  config:
-    import: "optional:file:.env.yes24[.properties]"
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   application:
