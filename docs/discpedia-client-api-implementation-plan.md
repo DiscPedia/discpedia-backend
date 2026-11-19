@@ -14,7 +14,7 @@
 
 ## 현재 구현 범위 판단
 
-현재 `/api/v1`은 OAuth 로그인, JWT Bearer 인증, 관심 아티스트, 예스24 음반 검색·상세·신보, 리뷰, 컬렉션, 포트폴리오를 제공한다. 응답은 `ApiResponse<T>`를 사용한다. 계정은 최초 OAuth 로그인 시 생성된다. 리뷰와 컬렉션은 검색·상세에서 사용하는 DiscPedia 음반 ID를 공유한다.
+현재 `/api/v1`은 OAuth 로그인, JWT Bearer 인증, 관심 아티스트, 예스24 음반 검색·상세·신보, 리뷰, 컬렉션, 포트폴리오, 신보·예약판매 인앱 알림을 제공한다. 응답은 `ApiResponse<T>`를 사용한다. 계정은 최초 OAuth 로그인 시 생성된다. 리뷰와 컬렉션은 검색·상세에서 사용하는 DiscPedia 음반 ID를 공유한다.
 
 ## 예스24 카탈로그 전환 (2026-11-19)
 
@@ -22,7 +22,7 @@
 - `GET /api/v1/catalog`, `/catalog/{albumId}`, `/catalog/new-releases`를 기본 경로로 제공하고 기존 `/api/v1/aladin` 경로도 연결한다. 예스24 신보는 실시간 조회하며 필터용 최근 200건은 5분간 메모리에 캐싱한다.
 - 기존 알라딘 ID와 DB 열을 보존한다. 예스24 상품 ID에 별도 범위를 부여해 같은 숫자의 알라딘 상품과 리뷰·컬렉션 데이터가 섞이지 않도록 한다. 기존 음반은 저장된 신보·컬렉션·리뷰 메타데이터로 조회한다. 양사 판본 간 자동 병합은 후속 작업이다.
 - 중고 목록은 예스24 모드에서 `503 USED_MARKET_UNAVAILABLE`을 응답한다. 신규 시세 수집은 중단하며 기존 시세·컬렉션 추정가를 사용해 포트폴리오 총액과 일별 이력을 계속 계산한다. 이후 중고 데이터 공급처를 연동하면 매물과 시세 수집을 재개할 수 있다.
-- 예스24 상품 상세에서 예약판매 상태를 확인했다. 예약판매 알림은 관심 아티스트·위시리스트 음반의 상태 감지 방식으로 계획한다. [P2 알림 기획](discpedia-p2-api-spec.md#31-알림-생성-기준)
+- 예스24 상품 상세에서 예약판매 상태를 확인했다. 예약판매 알림은 관심 아티스트·위시리스트 음반의 상태 감지 방식으로 구현했다. [P2 알림 정책](discpedia-p2-api-spec.md#31-알림-생성-기준)
 - 전체 Gradle 테스트 198개를 H2에서 검증했다. 예스24 검색·상세·신보, 리뷰·컬렉션 쓰기, 기존 알라딘 리뷰 조회, 중고 서비스 오류를 확인했다. 더미 보유·위시리스트·시세 이력을 추가한 테스트는 저장 시세 32,000원과 예스24 기반 추정가 37,600원을 합산한 69,600원, 전월 대비 39.2%, 장르 분포와 당일 이력 저장을 확인한다.
 
 ## 진행 상태 범례
@@ -48,7 +48,7 @@
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
-| New Releases | `GET /catalog/new-releases` | 완료 | 예스24 등록일순 신상품 조회와 최신 200건 범위의 매체·장르 필터 | 신보 알림은 후속 작업 |
+| New Releases | `GET /catalog/new-releases` | 완료 | 예스24 등록일순 신상품 조회와 최신 200건 범위의 매체·장르 필터 | 관심 아티스트 신보 인앱 알림 연동 완료 |
 | Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현, 검색어 없을 때 이름순 기본 목록 반환 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
@@ -72,13 +72,15 @@
 | Market | `GET /catalog/used` | 보류 | 예스24 모드에서는 `503 USED_MARKET_UNAVAILABLE` | 중고 목록 연동. 예스24에서 일부 매물 가격과 베스트셀러 조회 확인 |
 | Market | 상세 조회·신규 시세 수집 | 보류 | 음반 상세 `used` 응답 형식과 기존 저장 시세 유지 | 판본별 판매 중 매물 확보, 최저가·매물 수 산출 |
 
-## P2 API 공개 상태 — [2학기 구현 범위: 구현 전]
+## P2 API 구현 상태
 
-2026-10-01 기준 알림·시세 고도화·공연 관람 기록의 API 계약을 컨트롤러와 문서용 DTO로 공개했다. 모든 P2 API는 인증 후 `501 Not Implemented`와 `P2_NOT_IMPLEMENTED`를 반환한다. Swagger에서 `[2학기 구현 범위: 구현 전]` 표시와 구현 예정 성공 응답 스키마를 확인할 수 있다.
+알림 설정·보관함·FCM 기기 관리 8개 API를 구현했다. 시세 고도화와 공연 관람 기록에 해당하는 14개 API는 인증 후 `501 P2_NOT_IMPLEMENTED`를 반환하며, Swagger에서 예정 성공 응답 스키마를 제공한다.
 
 | 영역 | 경로 범위 | 공개 상태 | 구현 근거 | 남은 작업 |
 | --- | --- | --- | --- | --- |
-| NTF | `/me/notification-settings`, `/me/push-devices`, `/notifications` 하위 8개 API | [2학기 구현 범위: 구현 전] | `V1NotificationController`, `V1NotificationDtos` | 알림 설정·보관함·읽음 처리, 관심 아티스트 신보·예약판매 감지·시세 알림, FCM/APNs 발송 |
+| NTF | `/me/notification-settings`, `/notifications` 하위 6개 API | 완료 | `V1NotificationService`, `Yes24NotificationCollector`, `NotificationQueue`, `NotificationScheduler`. 한국시간 03:00 수집·09:00 인앱 발행 | 클라이언트 화면 연결 |
+| NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
+| NTF | 중고 시세 알림 | 보류 | 신규 중고 시세 수집 필요 | 시세 알림 조건 평가·발행 |
 | MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화 |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
@@ -196,7 +198,6 @@
 
 - 알라딘·예스24의 같은 판본을 연결하는 기준과 기존 리뷰·컬렉션을 새 카탈로그와 함께 표시하는 정책을 정한다.
 - 중고 베스트셀러와 개별 매물로 제공할 수 있는 탐색 범위, 전체 매물 시세에 필요한 공급처, 가격·매물 수 집계 기준을 정한다. [예스24 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)
-- 신보·예약판매 감지 주기와 최초 조회 시 이미 공개된 상품의 처리 방식, 기존 예약 알림 설정 스키마를 확정한다. [P2 알림 기획](discpedia-p2-api-spec.md#31-알림-생성-기준)
 
 ## 검증 전략
 
@@ -243,3 +244,8 @@
 | 2026-10-13 | 더미 보유 데이터의 운영 포트폴리오 조회 검증 완료 | 사용자 SQL 입력 후 총액·월별 마지막 기록·장르 분포가 기대값과 일치. 추정가 기반 조회/집계 확인, 정기 시세 수집은 후속 검증 | 12:25 KST 사용자 1의 인증된 GET 4개 모두 200. 보유 4개 평가 금액 합계=컬렉션 요약=리포트 92,400원, 위시리스트 1개 제외. 월별 15,000/37,300/52,300/92,400, 9월 30일 대비 +40,100원·+76.67%, 장르 2개씩 50% 확인. fallbackCount=4. 실제 응답으로 13개 일치 조건 검산. 요청 ID req-392feb/req-fb36f6/req-8ea294. 문서만 갱신, Gradle 재실행 없음 |
 | 2026-11-19 | 예스24 기본 카탈로그 전환 | 음반 검색·상세·신보와 리뷰·컬렉션 등록을 예스24 데이터로 연결. 기존 경로·ID와 저장 데이터 호환. 신규 중고 시세 수집은 공급처 확보 전 중단 | H2 전체 테스트 197개 통과, 정적 OpenAPI JavaScript 및 명세 JSON 검사 통과 |
 | 2026-11-20 | 예스24 전환 문서 정리 | 현행 연동·호환 경로·포트폴리오 정책을 갱신하고 중고 API 실호출 결과와 예약판매 감지 기획을 반영 | 격리 H2에서 Gradle 전체 테스트 198개 통과, 정적 OpenAPI와 명세 JSON 검증 통과 |
+| 2026-11-20 | 신보·예약판매 인앱 알림 | 예스24 모드에서 한국시간 03:00 수집·DB 저장, 09:00 발행, 알림 설정·목록·읽음 API 6개 구현. 신보 최초 관측 기준, 위시리스트 상세 감지, 중복 방지와 발행 지연 처리 적용 | 격리 H2 전체 196개 테스트와 `bootJar` 통과. 09:00 전후, 중복 수집·발행, 소유자 제한, 수신 해제, 상류 응답 장애 후 만기 발행, 실제 예스24 상품 필드 및 정적 OpenAPI·명세 예시 확인 |
+| 2026-11-20 | FCM 기기 푸시 연동 | 기기 토큰 등록·갱신·해제, 동의자 발송 대기열, 일시 오류 재시도와 미등록 토큰 해제 구현. Firebase 신규 프로젝트와 HTTP v1 활성 상태 확인. 서버 자격 증명·앱 등록은 후속 연결 | 격리 H2 전체 201개 테스트와 `bootJar` 통과. FCM Java SDK HTTP v1 요청과 오류 응답을 모의 통신으로 검증하고 정적 OpenAPI와 명세를 확인 |
+| 2026-11-20 | FCM 백엔드 인증 준비 | 전용 서비스 계정에 DiscPedia 프로젝트의 FCM API 관리자 역할 부여 확인. Docker Compose secret 및 앱·DB 없이 실행하는 `checkFcmConnection` 작업 추가 | 격리 H2 전체 202개 테스트와 `bootJar` 통과. 모의 HTTP v1 요청의 `validate_only=true`와 로컬·운영 Compose 설정 확인. 실제 백엔드 인증 확인은 유효한 ADC 연결 후 진행 |
+| 2026-11-20 | Firebase Android·iOS 앱 등록 | Firebase 프로젝트 `discpedia-a724c`에 두 플랫폼의 `com.discpedia.app` 등록 | Firebase 프로젝트 설정의 앱 목록과 플랫폼별 Firebase App ID 확인 |
+| 2026-11-20 | 로컬 백엔드 FCM 인증 연결 | 전용 서비스 계정 자격 증명을 로컬 ADC에 연결하고 실행 환경에 FCM을 활성화 | 실제 FCM HTTP v1의 `validate_only` 요청 성공, Docker Compose 앱 전용 자격 증명 마운트 설정 확인 |

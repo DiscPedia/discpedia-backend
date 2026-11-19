@@ -26,6 +26,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
+	implementation("com.google.firebase:firebase-admin:9.12.0")
 	implementation("org.thymeleaf.extras:thymeleaf-extras-springsecurity6")
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
@@ -41,4 +42,11 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+tasks.register<JavaExec>("checkFcmConnection") {
+	group = "verification"
+	description = "Validate Firebase credentials with an FCM request in dry-run mode."
+	classpath = sourceSets.test.get().runtimeClasspath
+	mainClass = "com.discpedia.config.FcmConnectionCheck"
 }

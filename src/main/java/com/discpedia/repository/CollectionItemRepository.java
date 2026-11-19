@@ -3,6 +3,7 @@ package com.discpedia.repository;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.entity.CollectionItemEntity;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -48,10 +49,23 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 	@Query("select distinct c.aladinItemId from CollectionItemEntity c where c.status = :status order by c.aladinItemId")
 	List<Long> findAlbumIdsByStatus(@Param("status") CollectionStatus status);
 
+	@Query("""
+			select c.user.id as userId, c.aladinItemId as albumId from CollectionItemEntity c
+			where c.status = :status and c.aladinItemId in :albumIds
+			""")
+	List<AlbumSubscription> findAlbumSubscriptions(@Param("status") CollectionStatus status,
+			@Param("albumIds") Collection<Long> albumIds);
+
 	@Query("select distinct c.user.id from CollectionItemEntity c where c.status = :status order by c.user.id")
 	List<Long> findUserIdsByStatus(@Param("status") CollectionStatus status);
 
 	long countByUserId(Long userId);
 
 	long countByUserIdAndStatus(Long userId, CollectionStatus status);
+
+	interface AlbumSubscription {
+		Long getUserId();
+
+		Long getAlbumId();
+	}
 }

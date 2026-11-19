@@ -49,6 +49,10 @@ aladin:
 app:
   catalog:
     provider: aladin
+  notifications:
+    scheduling-enabled: false
+    fcm:
+      enabled: false
   portfolio:
     scheduling-enabled: false
   openapi:

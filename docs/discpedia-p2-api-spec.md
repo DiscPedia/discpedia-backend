@@ -5,19 +5,18 @@
 이 문서는 `DiscPedia 기능명세서 — P2 (2학기 구현 범위)`를 기준으로 P2에서 추가되거나 변경되는 클라이언트 REST API 계약을 정의한다.
 
 - P0·P1 API의 기본 계약은 `docs/discpedia-client-api-spec.md`를 따른다.
-- 본 문서는 구현 예정 계약이다. P0·P1 API의 현재 동작은 기존 명세를 유지하고, P2 구현 시 변경을 적용한다.
+- P0·P1 API의 동작은 기존 명세를 따른다. P2 구현 여부는 아래 상태와 각 경로에 명시한다.
 - 모든 시간은 ISO 8601 형식으로 응답하고, 절대 시각은 UTC(`Z`), 공연 날짜와 시세 기준일은 `Asia/Seoul`을 기준으로 한다.
 - 작성 기준일: 2026-09-20
 - 수정 기준일: 2026-11-20
 
-## 현재 공개 상태: [2학기 구현 범위: 구현 전]
+## 현재 구현 상태
 
-알림(NTF), 시세 고도화(MKT), 공연 관람 기록(CON)의 22개 API를 컨트롤러와 문서용 DTO로 공개한다. 랭킹·메달·프로필 전시(RNK)는 이번 작업 범위에서 제외한다.
+알림 설정·알림함·FCM 기기 관리 API 8개를 구현했다. 랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다.
 
-- 현재 올바르게 바인딩된 인증 요청은 `501 Not Implemented`, `P2_NOT_IMPLEMENTED`를 반환한다. 미인증 요청은 기존 정책대로 `401`을 반환한다.
-- 아래 `200`, `201` 응답 예시는 실제 반환 데이터가 아니라 구현 후 사용할 계약이다.
-- Swagger의 모든 P2 operation에 `[2학기 구현 범위: 구현 전]`을 표시하고, 예정 성공 응답과 현재 `501` 응답을 함께 노출한다.
-- 위 22개 API의 도메인 서비스와 외부 발송, PWA는 구현 전이다. `GET /portfolio/report`와 사용자별 일일 포트폴리오 총액 기록은 구현됐다. 기본 예스24 모드에서는 저장된 유효 시세와 컬렉션 추정가를 사용하며 신규 중고 시세 수집은 보류한다. [내 포트폴리오](portfolio.md)
+- 예스24 신보·예약판매를 인앱 알림으로 발행하고, FCM을 켠 서버는 수신 동의 기기에 푸시를 전송한다. 시세 고도화와 공연 관람 기록에 해당하는 14개 API는 인증 요청에서 `501 P2_NOT_IMPLEMENTED`를 반환한다. 미인증 요청은 `401`을 반환한다.
+- Swagger에서 구현 전 API에 `[2학기 구현 범위: 구현 전]`을 표시하고 예정 성공 응답과 현재 `501` 응답을 노출한다.
+- `GET /portfolio/report`와 사용자별 일일 포트폴리오 총액 기록은 구현됐다. 기본 예스24 모드에서는 저장된 유효 시세와 컬렉션 추정가를 사용하며 신규 중고 시세 수집은 보류한다. [내 포트폴리오](portfolio.md)
 
 현재 `501` 응답 예시:
 
@@ -29,7 +28,7 @@
     "status": 501,
     "error": "Not Implemented",
     "errorCode": "P2_NOT_IMPLEMENTED",
-    "path": "/api/v1/notifications",
+    "path": "/api/v1/me/price-alerts",
     "fieldErrors": {}
   },
   "timestamp": "2026-10-01T00:00:00Z"
@@ -51,8 +50,7 @@
 ```text
 NotificationType: ARTIST_NEW_RELEASE, PREORDER_REMINDER, PRICE_TARGET_REACHED, PRICE_CHANGE
 NotificationChannel: IN_APP, PUSH
-PushPlatform: FCM, APNS
-PreorderReminderTiming: DAY_BEFORE, START_DAY
+PushPlatform: FCM (Android·iOS·웹 앱의 FCM 토큰)
 PriceAlertCondition: AT_OR_BELOW, AT_OR_ABOVE, CHANGE_RATE_UP, CHANGE_RATE_DOWN
 PriceAlertRepeatPolicy: ONCE, REPEAT
 MarketPeriod: WEEK, MONTH, ALL
@@ -65,11 +63,14 @@ MusicGenre: INDIE_ROCK, K_POP, JAZZ, CLASSIC, POP, HIPHOP_RNB, ELECTRONIC, OST, 
 
 | HTTP | `errorCode` | 의미 |
 | --- | --- | --- |
+| 400 | `INVALID_PUSH_DEVICE` | 기기 등록 입력값이 올바르지 않음 |
+| 400 | `UNSUPPORTED_PUSH_PLATFORM` | FCM 토큰이 필요한 요청에 다른 플랫폼을 지정함 |
 | 400 | `INVALID_NOTIFICATION_SETTING` | 알림 설정 값이 허용 범위를 벗어남 |
 | 400 | `INVALID_PRICE_ALERT_CONDITION` | 조건과 기준값의 조합이 올바르지 않음 |
 | 400 | `INVALID_CONCERT_DATE` | 관람일이 올바르지 않음 |
-| 403 | `RESOURCE_ACCESS_DENIED` | 다른 사용자의 알림, 알림 조건, 관람 기록에 접근 |
-| 404 | `NOTIFICATION_NOT_FOUND` | 알림이 없음 |
+| 403 | `RESOURCE_ACCESS_DENIED` | 다른 사용자의 알림 조건, 관람 기록에 접근 |
+| 404 | `PUSH_DEVICE_NOT_FOUND` | 요청한 기기가 본인의 등록 목록에 없음 |
+| 404 | `NOTIFICATION_NOT_FOUND` | 내 알림함에 해당 항목이 없음 |
 | 404 | `PRICE_ALERT_NOT_FOUND` | 시세 알림 조건이 없음 |
 | 404 | `CONCERT_RECORD_NOT_FOUND` | 공연 관람 기록이 없음 |
 | 409 | `PUSH_TOKEN_ALREADY_REGISTERED` | 해당 push token이 다른 디바이스 또는 계정에 등록됨 |
@@ -102,23 +103,21 @@ MusicGenre: INDIE_ROCK, K_POP, JAZZ, CLASSIC, POP, HIPHOP_RNB, ELECTRONIC, OST, 
 | CON-02 | Concerts | DELETE | `/concert-records/{concertRecordId}/review` | 관람 후기 삭제 |
 | CON-04 | Concerts | PUT | `/concert-records/{concertRecordId}/setlist` | 셋리스트 저장/전체 교체 |
 
-`NTF-01`, `NTF-02`, `NTF-03`의 발송 처리와 시세 스냅샷 저장 스케줄러는 서버 내부 작업이므로 공개 API를 두지 않는다.
+신보·예약판매 수집과 알림 발행, 예정된 시세 알림과 스냅샷 저장은 서버 내부 작업이다.
 
 ## 3. 알림 API (NTF)
 
 ### 3.1 알림 생성 기준
 
-- `NTF-01`: 새로 수집된 신보의 아티스트가 사용자의 관심 아티스트에 포함되면 `ARTIST_NEW_RELEASE` 알림을 생성한다.
-- `NTF-02`: 정기 조회에서 관심 아티스트의 음반 또는 사용자의 `WISHLIST` 음반에 `itemStatus=예약판매`가 처음 감지되면 `PREORDER_REMINDER` 알림을 생성할 예정이다. 동일 사용자와 음반 조합에 한 번 발송한다. 알림의 기준일은 감지한 날짜다. [예스24 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)
-- `NTF-03`: 활성 시세 알림 조건이 매일 스냅샷 저장 후 최초로 충족되면 `PRICE_TARGET_REACHED` 또는 `PRICE_CHANGE` 알림을 생성한다.
-- 인앱 알림을 정본(source of truth)으로 저장한 뒤, 사용자 설정과 push 디바이스 유효성에 따라 FCM/APNs로 보조 발송한다.
-- 날짜별 이벤트는 `userId + type + sourceId + scheduledDate` 조합으로 중복 발송을 방지한다. 예약판매 감지는 날짜를 제외한 `userId + type + albumId`를 사용한다.
+- 예스24 모드에서는 매일 한국시간 03:00에 상품을 조회하고 수신 대상별로 DB에 저장한다. 09:00에 알림함으로 발행하며, 09:00 이후 서버가 재시작되면 다음 분 단위 작업에서 만기 알림을 발행한다. `NOTIFICATIONS_SCHEDULING_ENABLED=false`로 두 작업을 중지할 수 있다.
+- `NTF-01`: 등록일순 예스24 음반 신상품(`003`)을 최대 1,000건 조회한다. 최초 음반 수집은 기준 목록에 기록한다. 이후 새로 관측한 상품의 아티스트명(`author`)이 관심 아티스트의 이름 또는 표시명과 일치하면 `ARTIST_NEW_RELEASE`를 예약한다. 공백·대소문자를 정규화하고 괄호 안 별칭도 비교한다.
+- `NTF-02`: 신상품·예약음반(`003001018`) 목록과 예스24 상품의 `WISHLIST` 상세에서 `itemStatus=예약판매`를 확인하면 `PREORDER_REMINDER`를 예약한다. 알림 기준일은 감지한 날짜다. 위시리스트의 기존 알라딘 ID는 판본이 예스24에 연결될 때 조회할 수 있다. [예스24 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)
+- `NTF-01`과 `NTF-02`는 예스24가 LP·CD로 분류한 음반을 대상으로 하며 사용자·알림 유형·음반 조합당 한 번만 발행한다. 알림 수신을 끄면 해당 유형의 대기 알림을 취소하고 발행된 알림은 보관한다.
+- `NTF-03`은 신규 중고 시세 수집이 연결되면 활성 시세 알림 조건이 충족될 때 `PRICE_TARGET_REACHED` 또는 `PRICE_CHANGE`를 생성할 예정이다. FCM 푸시는 발행 트랜잭션에서 기기별 전송 대기열에 넣는다. 발행 후 수신 설정을 다시 검사하며 일시 실패는 재시도한다. FCM이 `UNREGISTERED`를 반환하면 해당 토큰을 비활성화한다. [FCM 설정](fcm.md)
 
-아래 `preorderReminderTimings`와 `DAY_BEFORE`, `START_DAY`는 이전 날짜 기반 설계에서 공개한 예정 계약이다. 감지 방식으로 구현할 때 설정과 Swagger 스키마를 함께 갱신한다.
+### GET `/me/notification-settings`
 
-### [2학기 구현 범위: 구현 전] GET `/me/notification-settings`
-
-내 알림 수신 설정을 조회한다.
+내 알림 수신 설정을 조회한다. 최초 변경 전에는 전체·신보·예약판매 알림이 켜져 있고 푸시·시세 알림은 꺼져 있다. `updatedAt`은 최초 변경 전 `null`이다.
 
 Response `200`:
 
@@ -128,39 +127,37 @@ Response `200`:
   "message": "Notification settings retrieved",
   "data": {
     "notificationsEnabled": true,
-    "pushEnabled": true,
+    "pushEnabled": false,
     "artistNewReleaseEnabled": true,
     "preorderReminderEnabled": true,
-    "preorderReminderTimings": ["DAY_BEFORE", "START_DAY"],
-    "priceAlertEnabled": true,
+    "priceAlertEnabled": false,
     "updatedAt": "2026-09-20T03:00:00Z"
   },
   "timestamp": "2026-09-20T03:00:00Z"
 }
 ```
 
-### [2학기 구현 범위: 구현 전] PATCH `/me/notification-settings`
+### PATCH `/me/notification-settings`
 
-보낸 필드만 변경한다. `notificationsEnabled=false`이면 이후 알림을 생성하지 않으며 기존 알림은 유지한다. `pushEnabled=false`는 인앱 알림은 유지하고 외부 push 발송만 중지한다.
+보낸 필드만 변경한다. `notificationsEnabled=false`이면 전체 대기 알림을 취소하고 이후 생성도 멈춘다. 신보·예약판매 개별 설정을 끄면 해당 유형에 같은 규칙을 적용한다. 이미 발행된 알림은 유지한다. `pushEnabled`는 FCM 기기 푸시만 제어한다. `priceAlertEnabled`는 수신 설정을 저장한다.
 
 Request:
 
 ```json
 {
   "notificationsEnabled": true,
-  "pushEnabled": true,
+  "pushEnabled": false,
   "artistNewReleaseEnabled": true,
   "preorderReminderEnabled": true,
-  "preorderReminderTimings": ["DAY_BEFORE", "START_DAY"],
-  "priceAlertEnabled": true
+  "priceAlertEnabled": false
 }
 ```
 
 Response `200`: `GET /me/notification-settings`의 `data`와 동일하다.
 
-### [2학기 구현 범위: 구현 전] POST `/me/push-devices`
+### POST `/me/push-devices`
 
-FCM/APNs token을 등록한다. 같은 `installationId`로 다시 호출하면 token과 최종 접속 시각을 갱신한다.
+FCM 등록 토큰을 등록한다. 사용자가 같은 `installationId`로 다시 호출하면 토큰과 갱신 시각을 업데이트한다. iOS 앱도 `platform: "FCM"`과 Firebase SDK에서 받은 FCM 토큰을 보낸다. 토큰은 응답에 포함하지 않는다.
 
 Request:
 
@@ -168,12 +165,12 @@ Request:
 {
   "installationId": "9ce81e24-2fd1-4bd7-98df-6cd4b750fc04",
   "platform": "FCM",
-  "token": "provider-issued-push-token",
+  "token": "fcm-registration-token",
   "appVersion": "2.0.0"
 }
 ```
 
-신규 `installationId`는 `201`, 기존 등록의 token 갱신은 `200`으로 응답한다.
+신규 `installationId`는 `201`, 기존 등록의 갱신은 `200`으로 응답한다. 다른 기기·계정에서 사용 중인 토큰은 `409 PUSH_TOKEN_ALREADY_REGISTERED`를 반환한다.
 
 Response:
 
@@ -192,15 +189,15 @@ Response:
 }
 ```
 
-### [2학기 구현 범위: 구현 전] DELETE `/me/push-devices/{deviceId}`
+### DELETE `/me/push-devices/{deviceId}`
 
-로그아웃, 알림 권한 해제 또는 token 폐기 시 push 디바이스를 비활성화한다. 이미 비활성화된 디바이스에 호출해도 성공한다.
+로그아웃, 알림 권한 해제 또는 토큰 폐기 시 본인 기기의 토큰을 해제한다. 이미 해제한 기기에 호출해도 성공한다. 본인 기기 목록에 없는 ID는 `404`를 반환한다.
 
 Response `200`: `data` is `null`.
 
-### [2학기 구현 범위: 구현 전] GET `/notifications`
+### GET `/notifications`
 
-내 알림을 생성 시각 내림차순으로 조회한다.
+발행된 내 알림을 발행 시각 내림차순으로 조회한다. `createdAt`은 발행된 시각이며, 대기 중인 알림은 목록과 미읽 개수에 포함하지 않는다.
 
 Query parameters:
 
@@ -246,7 +243,7 @@ Response `200`:
 
 `unreadCount`는 현재 페이지와 `type`, `read` 필터에 관계없이 사용자의 전체 읽지 않은 알림 수를 나타낸다.
 
-### [2학기 구현 범위: 구현 전] GET `/notifications/unread-count`
+### GET `/notifications/unread-count`
 
 앱 배지 표시용 미읽 개수를 조회한다.
 
@@ -258,9 +255,9 @@ Response `200` data:
 }
 ```
 
-### [2학기 구현 범위: 구현 전] PUT `/notifications/{notificationId}/read`
+### PUT `/notifications/{notificationId}/read`
 
-알림을 멱등적으로 읽음 처리한다.
+내 알림을 멱등적으로 읽음 처리한다. 다른 사용자와 대기 중인 알림 ID는 `404 NOTIFICATION_NOT_FOUND`를 반환한다.
 
 Response `200` data:
 
@@ -272,9 +269,9 @@ Response `200` data:
 }
 ```
 
-### [2학기 구현 범위: 구현 전] PUT `/notifications/read-all`
+### PUT `/notifications/read-all`
 
-호출 시점에 읽지 않은 모든 알림을 읽음 처리한다.
+호출 시점에 발행된 내 알림 중 읽지 않은 모든 항목을 읽음 처리한다.
 
 Response `200` data:
 
@@ -674,8 +671,8 @@ CMN-09는 REST API를 추가하지 않는다. 클라이언트 배포물에 다�
 
 ## 8. 구현 순서·선행 조건
 
-1. 인앱 알림 저장 모델, 사용자 알림 설정, push 디바이스 등록
-2. `NTF-01`, `NTF-02`, 알림 목록·읽음 처리
+1. 완료된 작업은 인앱 알림 저장·설정·목록·읽음 처리와 `NTF-01`, `NTF-02`다.
+2. 완료된 FCM 기기 등록·해제 및 발송 대기열을 클라이언트 앱에 연결한다.
 3. 중고 공급처·판본 매칭·대표가 기준 확정 및 시세 스냅샷 수집 재개
 4. 시세 차트, 시세 알림(`NTF-03`), 급등·급락 목록
 5. 공연 관람 기록·후기·셋리스트
@@ -685,7 +682,6 @@ CMN-09는 REST API를 추가하지 않는다. 클라이언트 배포물에 다�
 
 API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을 확정한다.
 
-- 예약판매 상태 갱신 주기와 첫 수집 시 이미 예약판매 중인 음반의 처리 방식
 - 중고 매물 공급처, 동일 판본 매칭, 대표가·매물 수 집계 범위
 - 시세 스냅샷 보관 기간과 `ALL` 구간의 down-sampling 여부
 - 공연 기록의 공개 범위(본 명세는 본인만 조회)와 외부 공연 데이터 연동 시점
@@ -693,9 +689,9 @@ API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을
 
 ## 10. 검증 기준
 
-현재 컨트롤러 공개 단계에서는 22개 경로의 `501` 응답·미인증 `401`·OpenAPI 계약 노출을 검증한다. 아래 도메인 검증은 실제 구현 단계에서 수행한다.
+14개 구현 전 경로의 `501`, 알림 설정·알림함의 성공 응답, 모든 P2 경로의 미인증 `401`과 OpenAPI 계약을 검증한다. 예스24 모의 응답과 고정 시계로 한국시간 09:00 전후의 발행, 중복 방지, 소유자 검증과 장애 후 발행을 확인한다.
 
-- 인증: 모든 P2 API의 미인증 `401`, 다른 사용자 자원 접근 `403`
+- 인증은 모든 P2 API의 미인증 `401`을 확인한다. 다른 사용자의 알림 조회·읽음 요청은 본인 범위를 벗어나며, 알림 ID로 호출하면 `404`를 반환한다.
 - 멱등성: 알림 읽음, 전체 읽음, push 디바이스 해제, 후기 삭제, 스냅샷 저장·알림 생성 재시도
 - 경계값: 빈 시세 이력, 스냅샷 1건, 셋리스트 100개
 - 스케줄러: 한국 시간 날짜 경계, 재시도, 외부 API 일시 실패, 부분 성공

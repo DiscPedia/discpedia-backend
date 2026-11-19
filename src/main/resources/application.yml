@@ -5,6 +5,10 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:local}
   application:
     name: discpedia
+  task:
+    scheduling:
+      pool:
+        size: 2
   server:
     forward-headers-strategy: framework
   datasource:
@@ -65,6 +69,11 @@ aladin:
 app:
   catalog:
     provider: ${CATALOG_PROVIDER:yes24}
+  notifications:
+    scheduling-enabled: ${NOTIFICATIONS_SCHEDULING_ENABLED:true}
+    fcm:
+      enabled: ${FCM_ENABLED:false}
+      project-id: ${FIREBASE_PROJECT_ID:}
   portfolio:
     scheduling-enabled: ${PORTFOLIO_SCHEDULING_ENABLED:true}
     cron: "${PORTFOLIO_SNAPSHOT_CRON:0 30 23 * * *}"

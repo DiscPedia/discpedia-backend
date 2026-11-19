@@ -23,6 +23,7 @@ import org.springframework.web.util.UriBuilder;
 class Yes24CatalogClient implements CatalogClient {
 
 	private static final String MUSIC_CATEGORY_ID = "003";
+	private static final String RESERVATION_CATEGORY_ID = "003001018";
 
 	private final RestClient client;
 	private final String apiKey;
@@ -72,8 +73,16 @@ class Yes24CatalogClient implements CatalogClient {
 	}
 
 	AlbumPage newProducts(int page, int size) {
+		return newProducts(MUSIC_CATEGORY_ID, page, size);
+	}
+
+	AlbumPage reservationProducts(int page, int size) {
+		return newProducts(RESERVATION_CATEGORY_ID, page, size);
+	}
+
+	private AlbumPage newProducts(String categoryId, int page, int size) {
 		return fetch(builder -> builder.path("/category/newproduct")
-				.queryParam("categoryId", MUSIC_CATEGORY_ID)
+				.queryParam("categoryId", categoryId)
 				.queryParam("sort", "RegDate")
 				.queryParam("page", page)
 				.queryParam("pageSize", size)

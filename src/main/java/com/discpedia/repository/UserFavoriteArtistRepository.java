@@ -12,7 +12,21 @@ public interface UserFavoriteArtistRepository extends JpaRepository<UserFavorite
 	@Query("select f from UserFavoriteArtistEntity f join fetch f.artist where f.user.id = :userId order by f.artist.name")
 	List<UserFavoriteArtistEntity> findByUserIdWithArtist(@Param("userId") Long userId);
 
+	@Query("""
+			select f.user.id as userId, f.artist.name as name, f.artist.displayName as displayName
+			from UserFavoriteArtistEntity f
+			""")
+	List<ArtistSubscription> findSubscriptions();
+
 	void deleteByUserId(Long userId);
 
 	boolean existsByUserIdAndArtistId(Long userId, Long artistId);
+
+	interface ArtistSubscription {
+		Long getUserId();
+
+		String getName();
+
+		String getDisplayName();
+	}
 }
