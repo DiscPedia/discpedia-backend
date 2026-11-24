@@ -16,6 +16,12 @@
 
 현재 `/api/v1`은 OAuth 로그인, JWT Bearer 인증, 관심 아티스트, 예스24 음반 검색·상세·신보, 리뷰, 컬렉션, 포트폴리오, 신보·예약판매 인앱 알림을 제공한다. 응답은 `ApiResponse<T>`를 사용한다. 계정은 최초 OAuth 로그인 시 생성된다. 리뷰와 컬렉션은 검색·상세에서 사용하는 DiscPedia 음반 ID를 공유한다.
 
+## 공연 관람 기록 정책 결정 (2026-11-24)
+
+[공연 기록 정책 및 데이터 소스 검토](concert-records-policy.md)에 수동 입력, 아티스트 직접 입력, 회차 구분, 관람 예정/완료, 본인만 조회, 중복 금지, 필수 필드와 후속 범위를 정리했다. KOPIS는 국내 공연 검색·기본 정보 자동 입력 후보이며 실호출·사용 조건 검증 전이다. 직접 입력은 연동 여부와 관계없이 제공한다.
+
+이 결정은 문서에만 반영했다. `V1ConcertRecordController`의 8개 API는 계속 `501 P2_NOT_IMPLEMENTED`를 반환하며 DTO·저장 모델·서비스도 새 회차 및 관람 상태 계약을 구현하지 않았다. 프런트엔드 화면 설계 후 API 필드를 최종 검토하고 구현한다.
+
 ## 예스24 카탈로그 전환 (2026-11-19)
 
 - 기본 공급을 `CATALOG_PROVIDER=yes24`로 전환했다. 앱은 `YES24_API_KEY`를 읽고 `X-Api-Key`로 예스24 공식 주소에만 보낸다. 기존 알라딘 어댑터와 테스트는 `CATALOG_PROVIDER=aladin` 모드에 남아 있다.
@@ -82,7 +88,7 @@
 | NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
 | NTF | 중고 시세 알림 | 보류 | 신규 중고 시세 수집 필요 | 시세 알림 조건 평가·발행 |
 | MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화 |
-| CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
+| CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | 정책 결정, 구현 전(현재 501) | `V1ConcertRecordController`, `V1ConcertRecordDtos`, [공연 기록 정책](concert-records-policy.md) | 화면 설계, 회차·관람 상태 DTO, 서비스·저장 모델, 중복·소유자·입력 검증, 기존 501 테스트 전환. KOPIS 실호출 평가 후 연동 시점 결정 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
 랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 사용자별 포트폴리오 총액 이력은 저장 시세와 컬렉션의 기존 추정가로 계속 계산한다.
@@ -249,3 +255,4 @@
 | 2026-11-20 | FCM 백엔드 인증 준비 | 전용 서비스 계정에 DiscPedia 프로젝트의 FCM API 관리자 역할 부여 확인. Docker Compose secret 및 앱·DB 없이 실행하는 `checkFcmConnection` 작업 추가 | 격리 H2 전체 202개 테스트와 `bootJar` 통과. 모의 HTTP v1 요청의 `validate_only=true`와 로컬·운영 Compose 설정 확인. 실제 백엔드 인증 확인은 유효한 ADC 연결 후 진행 |
 | 2026-11-20 | Firebase Android·iOS 앱 등록 | Firebase 프로젝트 `discpedia-a724c`에 두 플랫폼의 `com.discpedia.app` 등록 | Firebase 프로젝트 설정의 앱 목록과 플랫폼별 Firebase App ID 확인 |
 | 2026-11-20 | 로컬 백엔드 FCM 인증 연결 | 전용 서비스 계정 자격 증명을 로컬 ADC에 연결하고 실행 환경에 FCM을 활성화 | 실제 FCM HTTP v1의 `validate_only` 요청 성공, Docker Compose 앱 전용 자격 증명 마운트 설정 확인 |
+| 2026-11-24 | 공연 관람 기록 정책 및 데이터 소스 검토 | 수동 입력 보장, KOPIS 후보, 회차·중복·예정/완료·본인 조회 정책을 P2 명세와 결정 문서에 반영. 콘서트 API 8개는 계속 501이며 화면 설계·구현 대기 | 문서만 변경. `git diff --check` 및 명세 간 일치 여부 확인, Gradle 테스트는 실행하지 않음 |

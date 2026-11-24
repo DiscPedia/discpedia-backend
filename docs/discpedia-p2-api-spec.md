@@ -8,7 +8,7 @@
 - P0·P1 API의 동작은 기존 명세를 따른다. P2 구현 여부는 아래 상태와 각 경로에 명시한다.
 - 모든 시간은 ISO 8601 형식으로 응답하고, 절대 시각은 UTC(`Z`), 공연 날짜와 시세 기준일은 `Asia/Seoul`을 기준으로 한다.
 - 작성 기준일: 2026-09-20
-- 수정 기준일: 2026-11-20
+- 수정 기준일: 2026-11-24
 
 ## 현재 구현 상태
 
@@ -57,6 +57,7 @@ MarketPeriod: WEEK, MONTH, ALL
 MarketMoverDirection: RISE, FALL
 NotificationReadFilter: ALL, UNREAD, READ
 MusicGenre: INDIE_ROCK, K_POP, JAZZ, CLASSIC, POP, HIPHOP_RNB, ELECTRONIC, OST, NEW_AGE, WORLD, ETC
+AttendanceStatus (구현 예정): PLANNED, ATTENDED
 ```
 
 ### 1.3 추가 오류 코드
@@ -67,13 +68,14 @@ MusicGenre: INDIE_ROCK, K_POP, JAZZ, CLASSIC, POP, HIPHOP_RNB, ELECTRONIC, OST, 
 | 400 | `UNSUPPORTED_PUSH_PLATFORM` | FCM 토큰이 필요한 요청에 다른 플랫폼을 지정함 |
 | 400 | `INVALID_NOTIFICATION_SETTING` | 알림 설정 값이 허용 범위를 벗어남 |
 | 400 | `INVALID_PRICE_ALERT_CONDITION` | 조건과 기준값의 조합이 올바르지 않음 |
-| 400 | `INVALID_CONCERT_DATE` | 관람일이 올바르지 않음 |
+| 400 | `INVALID_CONCERT_DATE` | 공연 날짜가 올바르지 않음 |
 | 403 | `RESOURCE_ACCESS_DENIED` | 다른 사용자의 알림 조건, 관람 기록에 접근 |
 | 404 | `PUSH_DEVICE_NOT_FOUND` | 요청한 기기가 본인의 등록 목록에 없음 |
 | 404 | `NOTIFICATION_NOT_FOUND` | 내 알림함에 해당 항목이 없음 |
 | 404 | `PRICE_ALERT_NOT_FOUND` | 시세 알림 조건이 없음 |
 | 404 | `CONCERT_RECORD_NOT_FOUND` | 공연 관람 기록이 없음 |
 | 409 | `PUSH_TOKEN_ALREADY_REGISTERED` | 해당 push token이 다른 디바이스 또는 계정에 등록됨 |
+| 409 | `CONCERT_RECORD_ALREADY_EXISTS` | 같은 사용자의 동일 공연·날짜·회차 기록이 이미 있음 |
 | 501 | `P2_NOT_IMPLEMENTED` | [2학기 구현 범위: 구현 전] 현재 컨트롤러에서 반환하는 오류 |
 
 ## 2. Endpoint 요약
@@ -465,17 +467,18 @@ Response `200` item 예시:
 
 ## 5. 공연 관람 기록 API (CON)
 
-P2에서는 외부 공연 데이터와 연동하지 않고 사용자 수동 입력을 기준으로 한다. 기존 DiscPedia 아티스트를 선택할 수 있지만 음반 컬렉션과의 연결은 이 차수에서 제외한다.
+공연 검색·기본 정보 자동 입력의 후보는 국내 공연 데이터에 특화된 KOPIS다. 실제 국내 대중음악 공연의 수록률과 회차 데이터, 이용 조건은 인증키로 검증하기 전이므로 연동 시점은 확정하지 않았다. API 연동 여부와 관계없이 사용자가 공연 정보를 직접 입력할 수 있게 한다. 기존 DiscPedia 아티스트를 선택할 수 있고, DB에 없는 아티스트는 이름을 직접 입력한다. 관람 기록은 본인만 조회하며 음반 컬렉션과의 연결은 후속 범위다. [공연 기록 정책 및 데이터 소스 검토](concert-records-policy.md)
+
+이 절은 **구현 예정 계약**이다. 현재 `V1ConcertRecordController`와 문서용 DTO는 아래의 회차·관람 상태 변경을 아직 반영하지 않았으며, 인증된 요청에 `501 P2_NOT_IMPLEMENTED`를 반환한다.
 
 ### [2학기 구현 범위: 구현 전] GET `/concert-records`
 
-내 공연 관람 기록을 관람일 내림차순으로 조회한다.
+내 공연 관람 기록을 조회한다. 관람 예정과 관람 완료를 모두 포함한다. 기본 순서는 공연 날짜 내림차순이며 추가 정렬·필터는 후속 범위다.
 
 Query parameters:
 
-- `year`: 선택. 4자리 연도
-- `artistId`: 선택. DiscPedia 아티스트 ID
-- `page`, `size`
+- `page`, `size`: 기본 페이지네이션
+- `year`, `artistId`: 기존 문서용 컨트롤러에 선언돼 있으나 이번 구현 범위에서는 사용하지 않는다. 추가 필터는 화면 설계 후 별도로 확정한다.
 
 Response `200` item 예시:
 
@@ -488,6 +491,9 @@ Response `200` item 예시:
     "name": "한로로"
   },
   "concertDate": "2026-09-12",
+  "startTime": "19:00",
+  "sessionLabel": "2회차",
+  "attendanceStatus": "ATTENDED",
   "venue": "올림픽홀",
   "seat": "1층 B구역 12열 8번",
   "posterImageUrl": null,
@@ -503,7 +509,7 @@ Response `200` item 예시:
 
 ### [2학기 구현 범위: 구현 전] POST `/concert-records`
 
-공연 관람 기록을 등록한다. DiscPedia 내부 아티스트는 `artistId`로 선택하고, 등록되지 않은 아티스트는 `artistName`을 직접 입력한다. `artistId`가 있으면 서버가 현재 아티스트 이름을 스냅샷으로 저장한다.
+공연 관람 기록 또는 관람 예정 공연을 등록한다. DiscPedia 내부 아티스트는 `artistId`로 선택하고, 등록되지 않은 아티스트는 `artistName`을 직접 입력한다. 두 값은 정확히 하나만 지정한다. `artistId`가 있으면 서버가 현재 아티스트 이름을 스냅샷으로 저장한다. 관람 상태는 사용자가 명시적으로 변경하며 날짜가 지나도 자동으로 `ATTENDED`가 되지 않는다.
 
 Request:
 
@@ -512,6 +518,9 @@ Request:
   "artistId": 4,
   "concertName": "2026 한로로 단독 공연",
   "concertDate": "2026-09-12",
+  "startTime": "19:00",
+  "sessionLabel": "2회차",
+  "attendanceStatus": "ATTENDED",
   "venue": "올림픽홀",
   "seat": "1층 B구역 12열 8번",
   "posterImageUrl": null
@@ -520,12 +529,15 @@ Request:
 
 검증 규칙:
 
-- `artistId`, `artistName`: 둘 중 하나만 필수. `artistName`을 직접 입력하면 1~100자
+- `artistId`, `artistName`: 정확히 하나 필수. `artistName`을 직접 입력하면 1~100자
 - `concertName`: 1~200자
-- `concertDate`: 필수. 미래 관람 예정 기록은 허용하지 않음
+- `concertDate`: 필수. 미래 날짜도 관람 예정 기록으로 허용
+- `startTime`, `sessionLabel`: 둘 다 선택. 시작 시간은 한국시간 `HH:mm` 형식이며 이를 기본 회차 식별값으로 사용한다. 시간을 모르면 `1회차` 같은 회차명을 직접 입력할 수 있다. 둘 다 없으면 같은 공연명·날짜·공연장의 기록은 사용자당 하나만 허용
+- `attendanceStatus`: 선택. `PLANNED` 또는 `ATTENDED`이며 생략하면 `PLANNED`. 날짜 경과만으로 자동 변경하지 않음. 미래 날짜에 `ATTENDED`를 허용할지는 구현 전 확정
 - `venue`: 1~200자
 - `seat`: 선택, 최대 200자
 - `posterImageUrl`: 선택, HTTP(S) URL
+- 중복 기준: 사용자·공연명·공연 날짜·공연장·회차가 같으면 `409 CONCERT_RECORD_ALREADY_EXISTS`. 회차는 시작 시간이 있으면 시작 시간, 없으면 회차명으로 식별하며 둘 다 없으면 회차 미지정으로 식별. KOPIS 연동 시 외부 공연 ID를 사용할지 추가 검토
 
 Response `201`: `GET /concert-records/{concertRecordId}`와 같은 `data`를 반환한다.
 
@@ -544,6 +556,9 @@ Response `200` data:
     "name": "한로로"
   },
   "concertDate": "2026-09-12",
+  "startTime": "19:00",
+  "sessionLabel": "2회차",
+  "attendanceStatus": "ATTENDED",
   "venue": "올림픽홀",
   "seat": "1층 B구역 12열 8번",
   "posterImageUrl": null,
@@ -568,7 +583,7 @@ Response `200` data:
 
 ### [2학기 구현 범위: 구현 전] PATCH `/concert-records/{concertRecordId}`
 
-기본 관람 정보의 보낸 필드만 변경한다. 후기와 셋리스트는 전용 API로 변경한다.
+기본 공연 정보, 회차, 관람 상태의 보낸 필드만 변경한다. 후기와 셋리스트는 전용 API로 변경한다. 선택 필드를 요청에서 생략하면 기존 값을 유지하고, 명시적으로 `null`을 보내면 저장된 값을 삭제한다. 회차 변경 후에도 위 중복 기준을 적용한다.
 
 Response `200`: 상세 `data`를 반환한다.
 
@@ -684,8 +699,8 @@ API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을
 
 - 중고 매물 공급처, 동일 판본 매칭, 대표가·매물 수 집계 범위
 - 시세 스냅샷 보관 기간과 `ALL` 구간의 down-sampling 여부
-- 공연 기록의 공개 범위(본 명세는 본인만 조회)와 외부 공연 데이터 연동 시점
-- 공연 기록과 보유 음반의 연결 기능 포함 여부
+- 공연은 본인만 조회하고 음반 컬렉션 연결은 후속 범위로 확정했다. KOPIS의 실제 데이터·이용 조건을 검증한 뒤 연동 시점을 결정한다. [결정 기록](concert-records-policy.md)
+- 공연 예정/완료 상태에서 후기·셋리스트 작성 가능 여부와 미래 날짜의 `ATTENDED` 허용 여부
 
 ## 10. 검증 기준
 
@@ -694,6 +709,7 @@ API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을
 - 인증은 모든 P2 API의 미인증 `401`을 확인한다. 다른 사용자의 알림 조회·읽음 요청은 본인 범위를 벗어나며, 알림 ID로 호출하면 `404`를 반환한다.
 - 멱등성: 알림 읽음, 전체 읽음, push 디바이스 해제, 후기 삭제, 스냅샷 저장·알림 생성 재시도
 - 경계값: 빈 시세 이력, 스냅샷 1건, 셋리스트 100개
+- 공연 구현 시: 직접 입력한 아티스트, 미래 날짜의 예정 기록, 명시적 관람 완료 전환, 같은 날 다른 회차 허용, 동일 회차 중복 409, 본인 조회·수정·삭제, PATCH 선택값 삭제를 검증한다.
 - 스케줄러: 한국 시간 날짜 경계, 재시도, 외부 API 일시 실패, 부분 성공
 - 개인정보: push token을 API 응답·로그에 노출하지 않음
 - 성능: 급등락 목록은 요청 시 전체 집계하지 않고 사전 집계 또는 적절한 DB index를 사용
