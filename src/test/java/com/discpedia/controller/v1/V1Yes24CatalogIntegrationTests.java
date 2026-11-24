@@ -189,7 +189,36 @@ class V1Yes24CatalogIntegrationTests {
 	}
 
 	@Test
-	void servesLiveAndFilteredNewReleasesAndReportsUnavailableUsedListings() throws Exception {
+	void servesFilteredInStockUsedBestsellersForBothCatalogPaths() throws Exception {
+		String user = user("yes24-used-bestsellers").getId().toString();
+		server.expect(queryParam("categoryId", "018001003"))
+				.andExpect(queryParam("pageSize", "100"))
+				.andRespond(withSuccess("""
+						{"success":true,"data":{"totalCount":3,"items":[
+						  {"itemId":173,"title":"Used Jazz LP","goodsType":"LP","goodsSortNm":"중고샵-음반-재즈",
+						   "salePrice":15000,"shopPrice":25000,"itemStatus":"판매중"},
+						  {"itemId":174,"title":"Sold Jazz LP","goodsType":"LP","goodsSortNm":"중고샵-음반-재즈",
+						   "salePrice":14000,"itemStatus":"일시품절"},
+						  {"itemId":175,"title":"Used Indie CD","goodsType":"CD","goodsSortNm":"중고샵-음반-인디록",
+						   "salePrice":9000,"itemStatus":"판매중"}
+						]}}
+						""", MediaType.APPLICATION_JSON));
+
+		mvc.perform(get("/api/v1/catalog/used").param("mediaType", "LP").param("genre", "JAZZ")
+						.with(jwt().jwt(j -> j.subject(user))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].aladinItemId").value(1_000_000_000_173L))
+				.andExpect(jsonPath("$.data.items[0].usedPrice").value(15_000));
+		mvc.perform(get("/api/v1/aladin/used").param("size", "1").param("page", "1")
+						.with(jwt().jwt(j -> j.subject(user))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(2))
+				.andExpect(jsonPath("$.data.items[0].title").value("Used Indie CD"));
+	}
+
+	@Test
+	void servesLiveAndFilteredNewReleases() throws Exception {
 		String user = user("yes24-feed").getId().toString();
 		long previousStoredCount = releases.count();
 		server.expect(queryParam("categoryId", "003"))
@@ -211,9 +240,6 @@ class V1Yes24CatalogIntegrationTests {
 						.with(jwt().jwt(j -> j.subject(user))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.totalItems").value(1));
-		mvc.perform(get("/api/v1/catalog/used").with(jwt().jwt(j -> j.subject(user))))
-				.andExpect(status().isServiceUnavailable())
-				.andExpect(jsonPath("$.data.errorCode").value("USED_MARKET_UNAVAILABLE"));
 		mvc.perform(get("/api/v1/catalog").param("q", "음반"))
 				.andExpect(status().isUnauthorized());
 		assertThat(releases.count()).isEqualTo(previousStoredCount);

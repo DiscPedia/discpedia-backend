@@ -393,8 +393,8 @@
 				"/catalog/used": {
 					get: {
 						tags: ["Market"],
-						summary: "최신 중고 음반 목록",
-						description: "예스24의 중고 베스트셀러 연동은 구현 전입니다. 기본 모드는 503 USED_MARKET_UNAVAILABLE을 응답합니다.",
+						summary: "중고 음반 목록",
+						description: "기본 예스24 모드는 중고 음반 베스트셀러 상위 200건 중 판매 중인 음반을 제공합니다.",
 						security: auth,
 						parameters: [
 							{ name: "mediaType", in: "query", schema: ref("MediaType") },

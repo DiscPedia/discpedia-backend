@@ -24,6 +24,7 @@ class Yes24CatalogClient implements CatalogClient {
 
 	private static final String MUSIC_CATEGORY_ID = "003";
 	private static final String RESERVATION_CATEGORY_ID = "003001018";
+	private static final String USED_MUSIC_CATEGORY_ID = "018001003";
 
 	private final RestClient client;
 	private final String apiKey;
@@ -78,6 +79,19 @@ class Yes24CatalogClient implements CatalogClient {
 
 	AlbumPage reservationProducts(int page, int size) {
 		return newProducts(RESERVATION_CATEGORY_ID, page, size);
+	}
+
+	AlbumPage usedBestsellers(int page, int size) {
+		try {
+			return fetch(builder -> builder.path("/category/bestseller")
+					.queryParam("categoryId", USED_MUSIC_CATEGORY_ID)
+					.queryParam("page", page)
+					.queryParam("pageSize", size)
+					.build(), Set.of());
+		}
+		catch (V1ApiException ex) {
+			throw new V1ApiException(ex.getStatus(), "USED_MARKET_UNAVAILABLE", "YES24 used listings are unavailable");
+		}
 	}
 
 	private AlbumPage newProducts(String categoryId, int page, int size) {

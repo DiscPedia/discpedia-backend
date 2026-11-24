@@ -6,11 +6,13 @@ import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
+import com.discpedia.service.catalog.Yes24UsedMarketFeed;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +23,7 @@ public class V1MarketService {
 	private static final int MAX_MEDIA_FILTER_SCAN_PAGES = 5;
 
 	private final AladinUsedMusicClient aladinUsedMusicClient;
+	private final Optional<Yes24UsedMarketFeed> yes24UsedMarket;
 
 	public PageResponse<MarketAlbumResponse> marketAlbums(int page, int size) {
 		return marketAlbums(null, null, page, size);
@@ -29,6 +32,9 @@ public class V1MarketService {
 	public PageResponse<MarketAlbumResponse> marketAlbums(MediaType mediaType, MusicGenre genre, int page, int size) {
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), 50);
+		if (yes24UsedMarket.isPresent()) {
+			return yes24UsedMarket.orElseThrow().browse(mediaType, genre, safePage, safeSize);
+		}
 		if (genre != null) {
 			return filteredMarketAlbums(mediaType, genre, safePage, safeSize);
 		}
@@ -78,6 +84,9 @@ public class V1MarketService {
 
 	public List<MarketAlbumResponse> latestUsedMarketAlbums(int limit) {
 		int safeLimit = Math.min(Math.max(limit, 1), 50);
+		if (yes24UsedMarket.isPresent()) {
+			return marketAlbums(0, safeLimit).items();
+		}
 		return latestUsedMarketAlbums(aladinUsedMusicClient.fetchLatestUsedMusic(1, safeLimit));
 	}
 

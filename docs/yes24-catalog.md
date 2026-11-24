@@ -21,7 +21,7 @@ YES24_TIMEOUT=5s
 | `GET /api/v1/catalog` | `GET /v1/goods/itemList` | `category=MUSIC`으로 검색한다. `q`에 선택한 `artist`를 합치며 `limit`, `offset`을 공급처 페이지로 변환한다. |
 | `GET /api/v1/catalog/{albumId}` | `GET /v1/goods/itemDetail` | `searchType=ItemId`, `detail=Y`로 조회하고 DiscPedia 리뷰 요약을 결합한다. |
 | `GET /api/v1/catalog/new-releases` | `GET /v1/category/newproduct` | 음반 카테고리 `003`을 등록일순으로 조회한다. 매체·장르 필터는 최근 최대 200건을 대상으로 적용하고 5분간 메모리에 보관한다. |
-| `GET /api/v1/catalog/used` | 연동 전 | 예스24 모드에서 `503 USED_MARKET_UNAVAILABLE`을 반환한다. |
+| `GET /api/v1/catalog/used` | `GET /v1/category/bestseller` | 중고 음반(`018001003`) 베스트셀러 상위 최대 200건에서 판매 중인 매물을 제공한다. |
 
 기존 `/api/v1/aladin` 경로는 같은 응답을 제공하는 호환 경로다. 기존 `aladinItemId` JSON 필드 및 DB 열의 이름을 유지한다. 예스24 상품에 부여한 DiscPedia 음반 ID는 검색 결과에서 받아 상세, 리뷰, 컬렉션에 그대로 사용한다. 기존 알라딘 음반은 저장된 상품 스냅샷을 조회한다. [클라이언트 API 명세](discpedia-client-api-spec.md)
 
