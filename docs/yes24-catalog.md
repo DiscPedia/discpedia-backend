@@ -35,11 +35,11 @@ YES24_TIMEOUT=5s
 - 중고 매물 ID를 이미 알고 있으면 상세에서 `salePrice`를 조회할 수 있다. 중고 음반 카테고리 `018001003`의 [종합 베스트셀러 API](https://developers.yes24.com/api-doc/category-bestseller)에서도 일부 매물 가격을 조회했다. 조회한 목록은 판매 순위 기준이며, 같은 카테고리의 신상품·실시간 베스트셀러 요청에서는 결과가 없었다.
 - 검정치마 *TEAM BABY* 동일 LP 판본의 신품 및 중고 상품에 같은 바코드가 있었지만, 제목·바코드 검색과 바코드 상세 조회에서는 신품만 반환됐다. 확인한 API로는 음반별 판매 중 매물 전체, 최저가, 매물 수를 확보할 수 없었다. 매물 ID가 있는 경우 조회되는 가격은 등록 판매가이며 거래 체결가는 제공되지 않는다. [중고 매물 사례](https://www.yes24.com/product/goods/117228145) · [예스24 API 카탈로그](https://developers.yes24.com/docs/catalog)
 
-현재 포트폴리오는 저장 시세와 컬렉션 추정가를 사용한다. 시세 수집을 재개하려면 공급처와 판본 매칭, 가격 집계 범위를 확정해야 한다. [포트폴리오 평가 정책](portfolio.md#가격-평가-정책)
+포트폴리오는 저장 시세와 컬렉션 추정가를 사용한다. 음반별 시세 수집에는 다음 절의 일별 수집 설정을 사용한다. [포트폴리오 평가 정책](portfolio.md#가격-평가-정책)
 
 ## 일별 중고 가격 수집
 
-예스24 상품 상세에 표시되는 중고 최저가와 매물 수를 등록된 DiscPedia 음반 ID별로 읽는다. `MARKET_PRICE_SCHEDULING_ENABLED=true`에서 수집 스케줄러를 켤 수 있으며, `MARKET_PRICE_CRON` 기본값은 한국시간 03:10이다. 자동 조회와 가격 이력 보관·표시가 허용되는 범위에서 활성화한다. 중고 상품 상세 링크는 요약과 음반 ID가 일치하는지 확인하는 데만 사용한다. 요약을 확인할 수 없는 날은 기록하지 않는다. [구현 계획](discpedia-client-api-implementation-plan.md#중고-마켓-및-시세-구현-계획)
+예스24 상품 상세에 표시되는 중고 최저가와 매물 수를 등록된 DiscPedia 음반 ID별로 읽는다. `MARKET_PRICE_SCHEDULING_ENABLED=true`에서 수집 스케줄러를 켤 수 있으며, `MARKET_PRICE_CRON` 기본값은 한국시간 03:10이다. 자동 조회와 가격 이력 보관·표시가 허용되는 범위에서 활성화한다. 중고 상품 상세 링크는 요약과 음반 ID가 일치하는지 확인하는 데만 사용한다. 요약을 확인할 수 없는 날은 기록하지 않는다. 시연 또는 당일 재시도에는 `MARKET_PRICE_SCHEDULING_ENABLED=true MARKET_PRICE_RUN_ON_STARTUP=true ./gradlew bootRun`으로 같은 수집기를 앱 시작 시 실행할 수 있다. [구현 계획](discpedia-client-api-implementation-plan.md#중고-마켓-및-시세-구현-계획)
 
 ## 신보·예약판매 알림
 

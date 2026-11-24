@@ -19,8 +19,25 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.Environment;
 
 class Yes24MarketPriceCollectorTests {
+
+	@Test
+	void runsAtStartupOnlyWhenExplicitlyEnabled() {
+		var environment = mock(Environment.class);
+		var collections = mock(CollectionItemRepository.class);
+		var collector = new Yes24MarketPriceCollector(mock(Yes24UsedPriceClient.class), collections,
+				mock(PriceAlertRepository.class), mock(MarketPriceSnapshotRepository.class),
+				mock(MarketPriceSnapshotStore.class), mock(PriceAlertEvaluator.class), Clock.systemUTC(), environment);
+		when(environment.getProperty("app.market-prices.run-on-startup", Boolean.class, false))
+				.thenReturn(false, true);
+
+		collector.collectOnStartup();
+		verify(collections, never()).findAlbumIdsByStatus(CollectionStatus.OWNED);
+		collector.collectOnStartup();
+		verify(collections).findAlbumIdsByStatus(CollectionStatus.OWNED);
+	}
 
 	@Test
 	void collectsDistinctYes24AlbumsAndSkipsPreviouslyRecordedAndUnknownPrices() {
@@ -31,7 +48,7 @@ class Yes24MarketPriceCollectorTests {
 		var store = mock(MarketPriceSnapshotStore.class);
 		var evaluator = mock(PriceAlertEvaluator.class);
 		var clock = Clock.fixed(Instant.parse("2026-11-23T18:10:00Z"), ZoneOffset.UTC);
-		var collector = new Yes24MarketPriceCollector(client, collections, alerts, snapshots, store, evaluator, clock);
+		var collector = new Yes24MarketPriceCollector(client, collections, alerts, snapshots, store, evaluator, clock, mock(Environment.class));
 		var today = LocalDate.of(2026, 11, 24);
 		long observed = CatalogAlbumId.fromYes24(10);
 		long existing = CatalogAlbumId.fromYes24(11);

@@ -70,7 +70,7 @@
 | Collections | `PATCH /collections/{collectionItemId}` | 완료 | 수정 API와 소유자 검증 구현 | 등록된 음반 ID 변경은 제한 |
 | Collections | `DELETE /collections/{collectionItemId}` | 완료 | 삭제 API와 소유자 검증 구현 | soft delete 정책 필요 시 별도 작업 |
 | Market | `GET /catalog/used` | 완료 | 예스24 중고 베스트셀러 상위 최대 200건에 판매 상태·매체·장르 필터와 페이지 적용 | 판매처 전체 매물 탐색 범위 확장은 별도 작업 |
-| Market | 상세 조회·신규 시세 수집 | 보류 | 음반 상세 `used` 응답 형식과 기존 저장 시세 유지 | 판본별 판매 중 매물 확보, 최저가·매물 수 산출 |
+| Market | 상세 조회·신규 시세 수집 | 구현 완료, 기본 수집 비활성화 | 음반 상세의 저장 요약과 예스24 일별 수집기 | 자동 수집 활성화와 다일 검증 |
 
 ## P2 API 구현 상태
 
@@ -81,7 +81,7 @@
 | NTF | `/me/notification-settings`, `/notifications` 하위 6개 API | 완료 | `V1NotificationService`, `Yes24NotificationCollector`, `NotificationQueue`, `NotificationScheduler`. 한국시간 03:00 수집·09:00 인앱 발행 | 클라이언트 화면 연결 |
 | NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
 | NTF | 중고 시세 알림 | 구현 완료, 실제 수집 설정 필요 | 저장 관측값 기준 조건 평가, 인앱 발행 및 FCM 대기열 | 실제 수집 설정과 발행 검증 |
-| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화. [구현 계획](#중고-마켓-및-시세-구현-계획) |
+| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | 완료, 실제 일별 수집은 선택 설정 | `V1P2MarketController`, `Yes24MarketPriceCollector`, 기존 스냅샷 기반 차트·급등락·평가 | 수집 활성화 환경에서 다일 실제 관측 검증. [구현 계획](#중고-마켓-및-시세-구현-계획) |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
@@ -212,7 +212,7 @@
 - `OWNED`, `WISHLIST`, 활성 가격 알림에서 수집할 DiscPedia 음반 ID를 중복 제거한다. 가격 알림만 만든 음반도 포함한다. 최초 일별 실행에서 가격을 관측한 날짜부터 이력을 기록한다. 기존 알라딘 ID의 이력은 기존 ID로 조회한다.
 - 공급처 조회 결과에 최저 등록가, 매물 수, 출처, 관측 시각을 담는다. 대표가와 매물 수는 같은 공급처의 동일한 판본·판매 범위를 사용한다. 원화 이력은 가격 기준이 같은 관측값끼리 비교한다.
 - `market_price_snapshots`와 `MarketPriceSnapshotStore`를 재사용한다. `albumId + 한국시간 날짜`당 한 건만 저장하고, 날짜는 실제 조회 성공 시각으로 잡는다. 공급처가 매물 0건을 명시하면 `representativePrice=null`, `listingCount=0`을 저장한다. 시간 초과, 파싱 오류, 매물 요약 누락은 가격 미확인으로 처리해 그날 관측값을 쓰지 않고 재시도할 수 있게 한다.
-- 수집 결과에 성공·매물 없음·실패 건수를 기록한다. 시연과 장애 복구에는 같은 서비스를 호출하는 수동 실행 경로를 제공한다. 같은 날 재실행 시 이미 저장된 가격과 발행된 알림의 중복을 막는다.
+- 수집 결과에 성공·매물 없음·실패 건수를 기록한다. 시연과 당일 재시도에는 `MARKET_PRICE_RUN_ON_STARTUP=true`로 앱 시작 시 같은 수집기를 실행한다. 같은 날 재실행 시 이미 저장된 가격과 발행된 알림의 중복을 막는다.
 
 ### 2. 시세·마켓 읽기 API
 
@@ -306,3 +306,4 @@
 | 2026-11-24 | 예스24 중고 목록 API 구현 | `GET /catalog/used`에 중고 베스트셀러 매핑, 판매 중 필터와 페이지 적용 | 실제 공급 응답 필드 확인, 통합 테스트 및 `git diff --check` |
 | 2026-11-24 | 컬렉션 목록에 시세 변동 반영 | `GET /collections`가 최근 두 유효 관측을 비교 | 컬렉션·포트폴리오 통합 테스트 및 `git diff --check` |
 | 2026-11-24 | 컬렉션 상세에 시세 변동 반영 | 상세 및 수정 응답이 최근 두 유효 관측을 비교 | 전체 Gradle 테스트와 `git diff --check` |
+| 2026-11-24 | 예스24 시세 실행·검증 정리 | 한국시간 03:10 정기 실행 및 선택적 시작 시 수집, 시세 API 6개 완료 상태 반영 | 전체 Gradle 테스트·bootJar, 격리 MySQL의 기존 알림 제약 전환, 정적 OpenAPI JavaScript 검증 |

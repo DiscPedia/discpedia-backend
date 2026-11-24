@@ -15,6 +15,9 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -34,6 +37,14 @@ class Yes24MarketPriceCollector {
 	private final MarketPriceSnapshotStore store;
 	private final PriceAlertEvaluator evaluator;
 	private final Clock clock;
+	private final Environment environment;
+
+	@EventListener(ApplicationReadyEvent.class)
+	void collectOnStartup() {
+		if (environment.getProperty("app.market-prices.run-on-startup", Boolean.class, false)) {
+			collect();
+		}
+	}
 
 	@Scheduled(cron = "${app.market-prices.cron:0 10 3 * * *}", zone = "Asia/Seoul")
 	void collect() {

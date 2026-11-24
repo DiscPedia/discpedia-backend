@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -29,7 +30,7 @@ public class PriceAlertEvaluator {
 	private final PushOutbox outbox;
 	private final Clock clock;
 
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void evaluate(long albumId, LocalDate date) {
 		var observed = snapshots.findByAladinItemIdAndSnapshotDate(albumId, date).orElse(null);
 		if (observed == null || observed.getRepresentativePrice() == null) {
