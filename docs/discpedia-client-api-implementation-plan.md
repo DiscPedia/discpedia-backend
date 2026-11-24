@@ -53,7 +53,7 @@
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `PUT /me/favorite-artists` | 완료 | 관심 아티스트 저장과 `onboardingCompleted` 처리 구현 | 최대 선택 수 정책 필요 시 validation 추가 |
 | Albums | `GET /catalog` | 완료 | 예스24 음반 검색 및 DiscPedia ID 매핑 | — |
-| Albums | `GET /catalog/{albumId}` | 완료 | 예스24 음반 조회 또는 기존 저장 메타데이터에 리뷰 요약 결합 | 실시간 중고 요약은 공급처 연동 필요 |
+| Albums | `GET /catalog/{albumId}` | 완료 | 예스24 음반 조회 또는 기존 저장 메타데이터에 리뷰 요약 결합 | 마지막 저장 중고 요약과 관측일 제공 |
 | Reviews | `GET /albums/{albumId}/reviews` | 완료 | 기존 `aladin_item_id` 열에 저장한 DiscPedia 음반 ID 기반 목록 조회, `LATEST/RATING_DESC/RATING_ASC` 정렬, `likeCount`/`likedByMe` 응답 구현 | 댓글 실제 도메인은 별도 작업 |
 | Reviews | `POST /albums/{albumId}/reviews` | 완료 | 음반 존재·평점·콘텐츠 검증, 사용자-음반 중복 방지 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
@@ -302,3 +302,4 @@
 | 2026-11-24 | 가격 알림 삭제 API 구현 | `DELETE /price-alerts/{priceAlertId}` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 시세 급등락 API 구현 | `GET /market/movers` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 시세 알림 발행 구현 | 일별 관측 기반 조건 평가, ONCE·REPEAT, 기존 알림함·FCM 발송 연동 | 가격 알림 및 기존 알림 회귀 테스트와 `git diff --check` |
+| 2026-11-24 | 음반 상세 중고 요약 구현 | `GET /catalog/{albumId}`에 마지막 저장 매물가·수·관측일 연결 | 예스24 통합 테스트 및 `git diff --check` |

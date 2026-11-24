@@ -438,6 +438,8 @@ Response `200`:
 
 ### GET `/catalog/{albumId}`
 
+기본 예스24 모드의 `used`에는 마지막 저장 관측의 `usedPrice`, `listingCount`, 한국시간 기준 `observedDate`가 포함된다. 관측값이 없으면 가격은 0, 매물 수와 관측일은 `null`이다. 매물 0건을 확인한 날에는 매물 수 0과 관측일을 반환한다.
+
 DiscPedia 음반 ID로 상품 기본 정보와 리뷰 요약을 조회한다. 예스24 모드에서 `used` 객체는 호환용으로 유지된다. `usedType`과 `subInfo`가 비어 있으면 현재 중고 정보를 제공하지 않는 상태를 뜻한다.
 
 Response `200`:

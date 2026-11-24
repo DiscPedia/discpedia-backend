@@ -589,7 +589,9 @@
 							usedPrice: { type: "integer", example: 39000 },
 							originalPrice: { type: "integer", example: 55000 },
 							usedType: { type: ["string", "null"], example: "userUsed" },
-							subInfo: { type: ["object", "null"], additionalProperties: true }
+							subInfo: { type: ["object", "null"], additionalProperties: true },
+							listingCount: { type: ["integer", "null"], example: 3 },
+							observedDate: { type: ["string", "null"], format: "date" }
 						}
 					},
 					ReviewSummary: {

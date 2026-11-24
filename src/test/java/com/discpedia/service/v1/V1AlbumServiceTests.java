@@ -10,7 +10,9 @@ import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.exception.V1ApiException;
+import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.repository.ReviewRepository;
+import java.time.Clock;
 import com.discpedia.service.aladin.AladinAlbumClient;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import com.discpedia.service.catalog.LegacyAladinCatalogClient;
@@ -33,10 +35,13 @@ class V1AlbumServiceTests {
 	@Mock
 	private ReviewRepository reviewRepository;
 
+	@Mock
+	private MarketPriceSnapshotRepository snapshots;
+
 	@Test
 	void albumDetailCombinesAladinDetailUsedInfoAndReviewSummary() throws Exception {
 		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
-				aladinUsedMusicClient, reviewRepository);
+				aladinUsedMusicClient, reviewRepository, snapshots, Clock.systemUTC());
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
@@ -62,7 +67,7 @@ class V1AlbumServiceTests {
 	@Test
 	void albumDetailIncludesEmptyUsedInfoWhenUsedLookupHasNoItem() {
 		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
-				aladinUsedMusicClient, reviewRepository);
+				aladinUsedMusicClient, reviewRepository, snapshots, Clock.systemUTC());
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
@@ -80,7 +85,7 @@ class V1AlbumServiceTests {
 	@Test
 	void throwsNotFoundWhenAlbumLookupHasNoItem() {
 		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
-				aladinUsedMusicClient, reviewRepository);
+				aladinUsedMusicClient, reviewRepository, snapshots, Clock.systemUTC());
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of()));
 

@@ -40,6 +40,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 @SpringBootTest(properties = {"app.catalog.provider=yes24", "yes24.api-key=test-key"})
@@ -162,6 +163,29 @@ class V1Yes24CatalogIntegrationTests {
 				.andExpect(jsonPath("$.data.totalValue").value(37600))
 				.andExpect(jsonPath("$.data.fallbackCount").value(1))
 				.andExpect(jsonPath("$.data.genreDistribution[0].genre").value("JAZZ"));
+	}
+
+	@Test
+	@Transactional
+	void includesTheNewestObservedUsedPriceAndItsDateInAlbumDetail() throws Exception {
+		String user = user("yes24-used-detail").getId().toString();
+		prices.save(MarketPriceSnapshotEntity.create(YES24_ALBUM_ID, TODAY.minusDays(1), 32_000, 3, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(YES24_ALBUM_ID, TODAY.plusDays(1), 90_000, 1, NOW));
+		server.expect(queryParam("query", "201048079")).andRespond(withSuccess(DETAIL, MediaType.APPLICATION_JSON));
+		server.expect(queryParam("query", "201048079")).andRespond(withSuccess(DETAIL, MediaType.APPLICATION_JSON));
+
+		mvc.perform(get("/api/v1/catalog/{albumId}", YES24_ALBUM_ID).with(jwt().jwt(j -> j.subject(user))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.used.usedPrice").value(32_000))
+				.andExpect(jsonPath("$.data.used.listingCount").value(3))
+				.andExpect(jsonPath("$.data.used.observedDate").value(TODAY.minusDays(1).toString()));
+
+		prices.save(MarketPriceSnapshotEntity.create(YES24_ALBUM_ID, TODAY, null, 0, NOW));
+		mvc.perform(get("/api/v1/catalog/{albumId}", YES24_ALBUM_ID).with(jwt().jwt(j -> j.subject(user))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.used.usedPrice").value(0))
+				.andExpect(jsonPath("$.data.used.listingCount").value(0))
+				.andExpect(jsonPath("$.data.used.observedDate").value(TODAY.toString()));
 	}
 
 	@Test

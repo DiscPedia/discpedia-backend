@@ -17,6 +17,9 @@ public interface MarketPriceSnapshotRepository extends JpaRepository<MarketPrice
 
 	Optional<MarketPriceSnapshotEntity> findByAladinItemIdAndSnapshotDate(long albumId, LocalDate date);
 
+	Optional<MarketPriceSnapshotEntity> findFirstByAladinItemIdAndSnapshotDateLessThanEqualOrderBySnapshotDateDesc(
+			long albumId, LocalDate date);
+
 	Optional<MarketPriceSnapshotEntity>
 			findFirstByAladinItemIdAndSnapshotDateLessThanAndRepresentativePriceIsNotNullOrderBySnapshotDateDesc(
 					long albumId, LocalDate date);
