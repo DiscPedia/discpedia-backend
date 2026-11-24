@@ -76,6 +76,11 @@ public class V1PriceAlertService {
 		return response(alert);
 	}
 
+	@Transactional
+	public void delete(long userId, long id) {
+		alerts.delete(ownedAlert(userId, id));
+	}
+
 	private PriceAlertEntity ownedAlert(long userId, long id) {
 		var alert = alerts.findLockedById(id).orElseThrow(
 				() -> new V1ApiException(HttpStatus.NOT_FOUND, "PRICE_ALERT_NOT_FOUND", "Price alert not found"));

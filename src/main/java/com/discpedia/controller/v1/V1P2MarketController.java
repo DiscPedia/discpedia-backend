@@ -90,13 +90,11 @@ public class V1P2MarketController {
 	}
 
 	@DeleteMapping("/price-alerts/{priceAlertId}")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE)))
-	@Operation(summary = P2ApiContract.STATUS + " 시세 알림 조건 삭제", description = P2ApiContract.DESCRIPTION)
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답: data=null", useReturnTypeSchema = true)
-	public ApiResponse<Void> deletePriceAlert(@PathVariable Long priceAlertId) {
-		throw P2ApiContract.notImplemented();
+	@Operation(summary = "시세 알림 조건 삭제", description = "본인의 시세 알림 조건을 삭제합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "성공: data=null", useReturnTypeSchema = true)
+	public ApiResponse<Void> deletePriceAlert(@AuthenticationPrincipal Jwt jwt, @PathVariable Long priceAlertId) {
+		priceAlerts.delete(Long.parseLong(jwt.getSubject()), priceAlertId);
+		return ApiResponse.ok("Price alert deleted", null);
 	}
 
 	@GetMapping("/market/movers")

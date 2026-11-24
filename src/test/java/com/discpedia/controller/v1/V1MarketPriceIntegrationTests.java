@@ -2,6 +2,7 @@ package com.discpedia.controller.v1;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -156,6 +157,24 @@ class V1MarketPriceIntegrationTests {
 		mvc.perform(patch(endpoint, id).with(jwt().jwt(token -> token.subject(other.getId().toString())))
 				.contentType(json).content("{}")).andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
+	}
+
+	@Test
+	void deletesOnlyTheCallersAlerts() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "delete-owner", "delete-owner@example.com", "Owner", null));
+		var other = users.save(UserEntity.oauth("google", "delete-other", "delete-other@example.com", "Other", null));
+		long id = alerts.save(alert(owner, true, NOW)).getId();
+		var endpoint = "/api/v1/price-alerts/{id}";
+		var authenticated = jwt().jwt(token -> token.subject(owner.getId().toString()));
+
+		mvc.perform(delete(endpoint, id).with(jwt().jwt(token -> token.subject(other.getId().toString()))))
+				.andExpect(status().isForbidden());
+		mvc.perform(delete(endpoint, id).with(authenticated))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data").doesNotExist());
+		mvc.perform(delete(endpoint, id).with(authenticated))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("PRICE_ALERT_NOT_FOUND"));
 	}
 
 	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {
