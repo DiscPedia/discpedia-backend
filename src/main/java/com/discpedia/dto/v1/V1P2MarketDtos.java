@@ -61,7 +61,7 @@ public final class V1P2MarketDtos {
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "true") Boolean active) {
 	}
 
-	@Schema(name = "P2UpdatePriceAlertRequest", description = "보낸 필드만 변경 예정")
+	@Schema(name = "P2UpdatePriceAlertRequest", description = "보낸 필드만 변경")
 	public record UpdatePriceAlertRequest(
 			PriceAlertCondition condition,
 			@Schema(nullable = true, minimum = "1", example = "35000") Integer targetPrice,

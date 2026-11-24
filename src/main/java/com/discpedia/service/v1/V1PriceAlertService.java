@@ -21,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +53,72 @@ public class V1PriceAlertService {
 		return response(alerts.save(PriceAlertEntity.create(user, albumId, album.title(), album.artist(),
 				album.coverUrl(), album.mediaType(), genre, request.condition(), request.targetPrice(),
 				request.changeRateThreshold(), request.repeatPolicy(), request.active(), clock.instant())));
+	}
+
+	@Transactional
+	public PriceAlertResponse update(long userId, long id, JsonNode patch) {
+		var alert = ownedAlert(userId, id);
+		if (!patch.isObject()) {
+			throw invalidCondition();
+		}
+		var condition = readEnum(patch, "condition", alert.getCondition());
+		var repeat = readEnum(patch, "repeatPolicy", alert.getRepeatPolicy());
+		var price = patch.has("targetPrice") ? readPrice(patch.get("targetPrice")) : alert.getTargetPrice();
+		var rate = patch.has("changeRateThreshold")
+				? readRate(patch.get("changeRateThreshold")) : alert.getChangeRateThreshold();
+		var active = patch.get("active");
+		if (active != null && !active.isBoolean()) {
+			throw invalidCondition();
+		}
+		validate(condition, price, rate);
+		alert.update(condition, price, rate, repeat, active == null ? alert.isActive() : active.asBoolean(),
+				clock.instant());
+		return response(alert);
+	}
+
+	private PriceAlertEntity ownedAlert(long userId, long id) {
+		var alert = alerts.findLockedById(id).orElseThrow(
+				() -> new V1ApiException(HttpStatus.NOT_FOUND, "PRICE_ALERT_NOT_FOUND", "Price alert not found"));
+		if (alert.getUser().getId() != userId) {
+			throw new V1ApiException(HttpStatus.FORBIDDEN, "RESOURCE_ACCESS_DENIED", "Price alert access denied");
+		}
+		return alert;
+	}
+
+	private static Integer readPrice(JsonNode value) {
+		if (value.isNull()) {
+			return null;
+		}
+		if (!value.isIntegralNumber() || !value.canConvertToInt()) {
+			throw invalidCondition();
+		}
+		return value.asInt();
+	}
+
+	private static BigDecimal readRate(JsonNode value) {
+		if (value.isNull()) {
+			return null;
+		}
+		if (!value.isNumber()) {
+			throw invalidCondition();
+		}
+		return value.decimalValue();
+	}
+
+	private static <E extends Enum<E>> E readEnum(JsonNode patch, String field, E current) {
+		var value = patch.get(field);
+		if (value == null) {
+			return current;
+		}
+		if (!value.isTextual()) {
+			throw invalidCondition();
+		}
+		try {
+			return Enum.valueOf(current.getDeclaringClass(), value.asText());
+		}
+		catch (IllegalArgumentException ex) {
+			throw invalidCondition();
+		}
 	}
 
 	private static void validate(PriceAlertCondition condition, Integer price, BigDecimal rate) {

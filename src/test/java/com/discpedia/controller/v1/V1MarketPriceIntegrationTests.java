@@ -4,6 +4,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,6 +129,33 @@ class V1MarketPriceIntegrationTests {
 				{"condition":"CHANGE_RATE_DOWN","targetPrice":35000,"changeRateThreshold":10,"repeatPolicy":"ONCE","active":true}
 				""")).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.data.errorCode").value("INVALID_PRICE_ALERT_CONDITION"));
+	}
+
+	@Test
+	void patchesOnlySentFieldsAndEnforcesOwnership() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "patch-owner", "patch-owner@example.com", "Owner", null));
+		var other = users.save(UserEntity.oauth("google", "patch-other", "patch-other@example.com", "Other", null));
+		var id = alerts.save(alert(owner, true, NOW)).getId();
+		var endpoint = "/api/v1/price-alerts/{id}";
+		var json = org.springframework.http.MediaType.APPLICATION_JSON;
+		var authenticated = jwt().jwt(token -> token.subject(owner.getId().toString()));
+
+		mvc.perform(patch(endpoint, id).with(authenticated).contentType(json).content("""
+				{"active":false}
+				""")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.active").value(false))
+				.andExpect(jsonPath("$.data.targetPrice").value(35_000));
+		mvc.perform(patch(endpoint, id).with(authenticated).contentType(json).content("""
+				{"condition":"CHANGE_RATE_DOWN","targetPrice":null,"changeRateThreshold":10}
+				""")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.targetPrice").doesNotExist())
+				.andExpect(jsonPath("$.data.changeRateThreshold").value(10));
+		mvc.perform(patch(endpoint, id).with(authenticated).contentType(json).content("""
+				{"changeRateThreshold":null}
+				""")).andExpect(status().isBadRequest());
+		mvc.perform(patch(endpoint, id).with(jwt().jwt(token -> token.subject(other.getId().toString())))
+				.contentType(json).content("{}")).andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
 	}
 
 	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {

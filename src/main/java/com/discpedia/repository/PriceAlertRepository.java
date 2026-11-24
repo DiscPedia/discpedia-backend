@@ -2,10 +2,13 @@ package com.discpedia.repository;
 
 import com.discpedia.entity.PriceAlertEntity;
 import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 
 public interface PriceAlertRepository extends JpaRepository<PriceAlertEntity, Long> {
@@ -18,4 +21,8 @@ public interface PriceAlertRepository extends JpaRepository<PriceAlertEntity, Lo
 
 	@Query("select distinct a.albumId from PriceAlertEntity a where a.active = true")
 	List<Long> findActiveAlbumIds();
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select a from PriceAlertEntity a where a.id = :id")
+	Optional<PriceAlertEntity> findLockedById(@Param("id") long id);
 }

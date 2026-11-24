@@ -18,6 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -102,5 +103,26 @@ public class PriceAlertEntity {
 		alert.createdAt = now;
 		alert.updatedAt = now;
 		return alert;
+	}
+
+	public void update(PriceAlertCondition condition, Integer price, BigDecimal rate, PriceAlertRepeatPolicy repeat,
+			boolean active, Instant now) {
+		boolean criteriaChanged = this.condition != condition
+				|| !Objects.equals(targetPrice, price) || !sameRate(changeRateThreshold, rate);
+		if (criteriaChanged) {
+			lastTriggeredAt = null;
+		}
+		if (criteriaChanged || repeatPolicy != repeat || this.active != active) {
+			updatedAt = now;
+		}
+		this.condition = condition;
+		this.targetPrice = price;
+		this.changeRateThreshold = rate;
+		this.repeatPolicy = repeat;
+		this.active = active;
+	}
+
+	private static boolean sameRate(BigDecimal saved, BigDecimal requested) {
+		return saved == null ? requested == null : requested != null && saved.compareTo(requested) == 0;
 	}
 }

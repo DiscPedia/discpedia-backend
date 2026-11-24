@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping(value = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -77,14 +78,15 @@ public class V1P2MarketController {
 	}
 
 	@PatchMapping("/price-alerts/{priceAlertId}")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE)))
-	@Operation(summary = P2ApiContract.STATUS + " 시세 알림 조건 수정", description = P2ApiContract.DESCRIPTION + " 보낸 필드만 변경 예정.")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "시세 알림 조건 수정", description = "보낸 필드만 변경합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
 	public ApiResponse<PriceAlertResponse> updatePriceAlert(
-			@PathVariable Long priceAlertId, @RequestBody UpdatePriceAlertRequest request) {
-		throw P2ApiContract.notImplemented();
+			@AuthenticationPrincipal Jwt jwt, @PathVariable Long priceAlertId,
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+					schema = @Schema(implementation = UpdatePriceAlertRequest.class)))
+			@RequestBody JsonNode request) {
+		return ApiResponse.ok("Price alert updated",
+				priceAlerts.update(Long.parseLong(jwt.getSubject()), priceAlertId, request));
 	}
 
 	@DeleteMapping("/price-alerts/{priceAlertId}")
