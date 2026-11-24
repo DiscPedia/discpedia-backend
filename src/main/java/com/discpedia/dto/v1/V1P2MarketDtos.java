@@ -42,7 +42,7 @@ public final class V1P2MarketDtos {
 			@Schema(nullable = true) LocalDate lastSnapshotDate) {
 	}
 
-	@Schema(name = "P2MarketPriceHistory", description = "[2학기 구현 범위: 구현 전] 시세 이력")
+	@Schema(name = "P2MarketPriceHistory", description = "시세 이력")
 	public record MarketPriceHistoryResponse(
 			MarketAlbumSnapshotResponse album,
 			MarketPeriod period,

@@ -120,7 +120,8 @@ class V1P2ApiContractTests {
 	record Endpoint(String method, String relativePath, boolean hasBody, String successCode) {
 		boolean implemented() {
 			return relativePath.equals("/me/notification-settings") || relativePath.startsWith("/notifications")
-					|| relativePath.startsWith("/me/push-devices");
+					|| relativePath.startsWith("/me/push-devices")
+					|| relativePath.equals("/albums/{albumId}/market-prices");
 		}
 
 		String path() {

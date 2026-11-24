@@ -1,0 +1,82 @@
+package com.discpedia.controller.v1;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.entity.MarketPriceSnapshotEntity;
+import com.discpedia.repository.MarketPriceSnapshotRepository;
+import com.discpedia.service.catalog.CatalogAlbum;
+import com.discpedia.service.catalog.CatalogClient;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class V1MarketPriceIntegrationTests {
+
+	private static final long ALBUM_ID = 1_000_000_000_524L;
+	private static final Instant NOW = Instant.parse("2026-11-23T18:10:00Z");
+	private static final LocalDate TODAY = LocalDate.of(2026, 11, 24);
+
+	@Autowired
+	private MockMvc mvc;
+	@Autowired
+	private MarketPriceSnapshotRepository prices;
+	@MockitoBean
+	private CatalogClient catalog;
+	@MockitoBean
+	private Clock clock;
+
+	@BeforeEach
+	void setUp() {
+		when(clock.instant()).thenReturn(NOW);
+		when(catalog.findAlbum(ALBUM_ID)).thenReturn(Optional.of(new CatalogAlbum(
+				ALBUM_ID, "Test LP", "Test artist", MediaType.LP, null, null, null, null, null, null,
+				30_000, 35_000, null, null, null, "MUSIC", null, 0, 0, null, null, 0, null)));
+	}
+
+	@Test
+	void returnsWeeklyHistoryAndUsesOnlyValidPricesForChange() throws Exception {
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY.minusDays(7), 25_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY.minusDays(6), 40_000, 2, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY.minusDays(1), 32_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY, null, 0, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY.plusDays(1), 90_000, 1, NOW));
+
+		mvc.perform(get("/api/v1/albums/{id}/market-prices", ALBUM_ID).with(jwt()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.points.length()").value(3))
+				.andExpect(jsonPath("$.data.points[2].listingCount").value(0))
+				.andExpect(jsonPath("$.data.summary.currentPrice").value(32_000))
+				.andExpect(jsonPath("$.data.summary.lowestPrice").value(32_000))
+				.andExpect(jsonPath("$.data.summary.highestPrice").value(40_000))
+				.andExpect(jsonPath("$.data.summary.changeRate").value(-20.0));
+	}
+
+	@Test
+	void returnsEmptyHistoryAndRejectsAnUnknownAlbum() throws Exception {
+		mvc.perform(get("/api/v1/albums/{id}/market-prices", ALBUM_ID).param("period", "ALL").with(jwt()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.points").isEmpty())
+				.andExpect(jsonPath("$.data.summary.currentPrice").doesNotExist());
+
+		mvc.perform(get("/api/v1/albums/3/market-prices").with(jwt()))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("ALBUM_NOT_FOUND"));
+	}
+}

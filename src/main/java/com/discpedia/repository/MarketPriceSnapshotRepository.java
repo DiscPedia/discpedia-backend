@@ -11,6 +11,9 @@ public interface MarketPriceSnapshotRepository extends JpaRepository<MarketPrice
 
 	boolean existsByAladinItemIdAndSnapshotDate(Long albumId, LocalDate date);
 
+	List<MarketPriceSnapshotEntity> findByAladinItemIdAndSnapshotDateBetweenOrderBySnapshotDateAsc(
+			long albumId, LocalDate from, LocalDate to);
+
 	@Query("""
 			select s from MarketPriceSnapshotEntity s
 			where s.aladinItemId in :albumIds and s.snapshotDate <= :date
