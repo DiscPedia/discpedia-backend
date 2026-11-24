@@ -13,8 +13,8 @@ import com.discpedia.dto.v1.V1P2MarketDtos.PriceAlertResponse;
 import com.discpedia.dto.v1.V1P2MarketDtos.UpdatePriceAlertRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.discpedia.service.v1.V1MarketMoverService;
 import com.discpedia.service.v1.V1MarketPriceService;
 import com.discpedia.service.v1.V1PriceAlertService;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +44,7 @@ import tools.jackson.databind.JsonNode;
 public class V1P2MarketController {
 
 	private final V1MarketPriceService marketPrices;
+	private final V1MarketMoverService movers;
 	private final V1PriceAlertService priceAlerts;
 
 	@GetMapping("/albums/{albumId}/market-prices")
@@ -98,17 +99,14 @@ public class V1P2MarketController {
 	}
 
 	@GetMapping("/market/movers")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE)))
-	@Operation(summary = P2ApiContract.STATUS + " 시세 급등/급락 음반 목록", description = P2ApiContract.DESCRIPTION)
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "시세 급등/급락 음반 목록", description = "기간과 변동 방향에 따라 저장 시세를 조회합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
 	public ApiResponse<PageResponse<MarketMoverResponse>> marketMovers(
 			@RequestParam(defaultValue = "RISE") MarketMoverDirection direction,
 			@RequestParam(defaultValue = "WEEK") MarketMoverPeriod period,
 			@RequestParam(required = false) MusicGenre genre,
 			@RequestParam(defaultValue = "0") @Schema(minimum = "0") int page,
 			@RequestParam(defaultValue = "20") @Schema(minimum = "1", maximum = "50") int size) {
-		throw P2ApiContract.notImplemented();
+		return ApiResponse.ok("Market movers retrieved", movers.find(direction, period, genre, page, size));
 	}
 }

@@ -125,7 +125,8 @@ class V1P2ApiContractTests {
 					|| (method.equals("GET") && relativePath.equals("/me/price-alerts"))
 					|| (method.equals("POST") && relativePath.equals("/albums/{albumId}/price-alerts"))
 					|| (method.equals("PATCH") && relativePath.equals("/price-alerts/{priceAlertId}"))
-					|| (method.equals("DELETE") && relativePath.equals("/price-alerts/{priceAlertId}"));
+					|| (method.equals("DELETE") && relativePath.equals("/price-alerts/{priceAlertId}"))
+					|| (method.equals("GET") && relativePath.equals("/market/movers"));
 		}
 
 		String path() {

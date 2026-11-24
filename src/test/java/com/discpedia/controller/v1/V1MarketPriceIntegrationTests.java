@@ -177,6 +177,31 @@ class V1MarketPriceIntegrationTests {
 				.andExpect(jsonPath("$.data.errorCode").value("PRICE_ALERT_NOT_FOUND"));
 	}
 
+	@Test
+	void ranksOnlyTwoValidObservationsAndPaginatesStableTies() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "movers-owner", "movers-owner@example.com", "Owner", null));
+		for (long id = ALBUM_ID; id < ALBUM_ID + 4; id++) {
+			alerts.save(PriceAlertEntity.create(owner, id, "Ranked LP", "Test artist", null, MediaType.LP,
+					MusicGenre.JAZZ, PriceAlertCondition.AT_OR_BELOW, 35_000, null,
+					PriceAlertRepeatPolicy.ONCE, true, NOW));
+			prices.save(MarketPriceSnapshotEntity.create(id, TODAY.minusDays(1), 20_000, 1, NOW));
+		}
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, TODAY, 24_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID + 1, TODAY, 24_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID + 2, TODAY, 18_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID + 3, TODAY, null, 0, NOW));
+
+		mvc.perform(get("/api/v1/market/movers").param("size", "1").param("genre", "JAZZ").with(jwt()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(2))
+				.andExpect(jsonPath("$.data.items[0].album.aladinItemId").value(ALBUM_ID))
+				.andExpect(jsonPath("$.data.items[0].changeRate").value(20.0));
+		mvc.perform(get("/api/v1/market/movers").param("direction", "FALL").with(jwt()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].album.aladinItemId").value(ALBUM_ID + 2));
+	}
+
 	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {
 		return PriceAlertEntity.create(owner, ALBUM_ID, "Test LP", "Test artist", null, MediaType.LP, MusicGenre.JAZZ,
 				PriceAlertCondition.AT_OR_BELOW, 35_000, null, PriceAlertRepeatPolicy.ONCE, active, now);

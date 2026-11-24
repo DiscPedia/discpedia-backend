@@ -74,7 +74,7 @@
 
 ## P2 API 구현 상태
 
-알림 설정·보관함·FCM 기기 관리 8개 API를 구현했다. 시세 고도화와 공연 관람 기록에서 구현 전인 9개 API는 인증 후 `501 P2_NOT_IMPLEMENTED`를 반환하며, Swagger에서 예정 성공 응답 스키마를 제공한다.
+알림 설정·보관함·FCM 기기 관리 8개 API를 구현했다. 시세 고도화와 공연 관람 기록에서 구현 전인 8개 API는 인증 후 `501 P2_NOT_IMPLEMENTED`를 반환하며, Swagger에서 예정 성공 응답 스키마를 제공한다.
 
 | 영역 | 경로 범위 | 공개 상태 | 구현 근거 | 남은 작업 |
 | --- | --- | --- | --- | --- |
@@ -300,3 +300,4 @@
 | 2026-11-24 | 가격 알림 등록 API 구현 | `POST /albums/{albumId}/price-alerts` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 가격 알림 수정 API 구현 | `PATCH /price-alerts/{priceAlertId}` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 가격 알림 삭제 API 구현 | `DELETE /price-alerts/{priceAlertId}` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
+| 2026-11-24 | 시세 급등락 API 구현 | `GET /market/movers` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
