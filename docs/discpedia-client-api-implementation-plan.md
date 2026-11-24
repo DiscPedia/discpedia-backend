@@ -61,7 +61,7 @@
 | Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 이벤트 후속 처리는 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
-| Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 원래 P2의 직전 시세 대비 변화 정책은 후속 작업 |
+| Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 목록·상세의 직전 유효 시세 대비 변화 제공 |
 | Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | 클라이언트 화면 연결, 개별 음반 시세 차트는 P2 |
 | Collections | `GET /collections` | 완료 | DiscPedia 음반 ID 기반 컬렉션 목록, 필터, 페이지네이션 | 정렬 필드 whitelist 확장은 별도 작업 |
 | Collections | `POST /collections` | 완료 | 음반 상품 스냅샷 등록과 구매 정보 검증 | 중복 등록 정책은 제품 결정 시 보강 |
@@ -305,3 +305,4 @@
 | 2026-11-24 | 음반 상세 중고 요약 구현 | `GET /catalog/{albumId}`에 마지막 저장 매물가·수·관측일 연결 | 예스24 통합 테스트 및 `git diff --check` |
 | 2026-11-24 | 예스24 중고 목록 API 구현 | `GET /catalog/used`에 중고 베스트셀러 매핑, 판매 중 필터와 페이지 적용 | 실제 공급 응답 필드 확인, 통합 테스트 및 `git diff --check` |
 | 2026-11-24 | 컬렉션 목록에 시세 변동 반영 | `GET /collections`가 최근 두 유효 관측을 비교 | 컬렉션·포트폴리오 통합 테스트 및 `git diff --check` |
+| 2026-11-24 | 컬렉션 상세에 시세 변동 반영 | 상세 및 수정 응답이 최근 두 유효 관측을 비교 | 전체 Gradle 테스트와 `git diff --check` |

@@ -790,8 +790,8 @@
 						type: "object",
 						properties: {
 							currentEstimatedPrice: { type: "integer", example: 55000 },
-							priceChangeRate: { type: "number", example: 22.0 },
-							priceChangeAmount: { type: "integer", example: 10000 }
+							priceChangeRate: { type: ["number", "null"], example: 22.0 },
+							priceChangeAmount: { type: ["integer", "null"], example: 10000 }
 						}
 					},
 					MarketAlbum: {

@@ -20,7 +20,7 @@
 4. `fallbackCount`는 기존 추정가를 사용한 컬렉션 항목 수다. 가격의 합계는 원 단위 정수 `long`으로 처리한다.
 5. 중고 공급처 연동 전에는 신규 시세를 생성하지 않는다. [예스24 API 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)를 참고한다.
 
-컬렉션 목록·상세의 `currentEstimatedPrice`와 요약 `totalValue`도 동일한 평가 정책을 사용한다. 목록·상세의 `priceChangeAmount`와 `priceChangeRate`는 기존 **구매가 대비** 의미를 유지한다. 포트폴리오의 `changeAmount`와 `changeRate`는 **전월 대비 총 가치 변화**다.
+컬렉션 목록·상세의 `currentEstimatedPrice`와 요약 `totalValue`도 동일한 평가 정책을 사용한다. 목록·상세의 `priceChangeAmount`와 `priceChangeRate`는 **직전 유효 시세 대비 변화**다. 유효 관측이 두 건 미만이면 두 값은 `null`이다. 포트폴리오의 `changeAmount`와 `changeRate`는 **전월 대비 총 가치 변화**다.
 
 `GET /collections/summary`의 `totalValue`는 `OWNED`만 합산한다. 기존 `counts.total`, `lp`, `cd`, `etc`는 위시리스트를 포함하는 기존 계약을 유지하고, 순수 보유 수는 포트폴리오의 `ownedCount`로 조회한다.
 

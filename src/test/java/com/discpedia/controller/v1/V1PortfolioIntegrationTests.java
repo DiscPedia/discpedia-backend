@@ -81,6 +81,25 @@ class V1PortfolioIntegrationTests {
 	}
 
 	@Test
+	void displaysPreviousMarketPriceChangeInCollectionDetail() throws Exception {
+		var owner = user("collection-market-detail");
+		var item = collections.save(item(owner, 1009L, CollectionStatus.OWNED, "음반>팝", 55_000));
+		var auth = jwt().jwt(token -> token.subject(owner.getId().toString()));
+		prices.save(MarketPriceSnapshotEntity.create(1009L, TODAY.minusDays(1), 40_000, 1, NOW));
+
+		mockMvc.perform(get("/api/v1/collections/{id}", item.getId()).with(auth))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.marketValue.currentEstimatedPrice").value(40_000))
+				.andExpect(jsonPath("$.data.marketValue.priceChangeRate").doesNotExist());
+
+		prices.save(MarketPriceSnapshotEntity.create(1009L, TODAY, 35_000, 1, NOW));
+		mockMvc.perform(get("/api/v1/collections/{id}", item.getId()).with(auth))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.marketValue.priceChangeAmount").value(-5_000))
+				.andExpect(jsonPath("$.data.marketValue.priceChangeRate").value(-12.5));
+	}
+
+	@Test
 	void collectionListComparesLatestAndPreviousValidPricesAndNullsMissingComparison() throws Exception {
 		var owner = user("collection-market-change");
 		collections.save(item(owner, 1007L, CollectionStatus.OWNED, "음반>팝", 50_000));

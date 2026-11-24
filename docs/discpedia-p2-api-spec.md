@@ -461,7 +461,7 @@ Response `200` item 예시:
 - `GET /collections/summary`의 `totalValue`: `OWNED` 항목만 합산한 최신 평가 금액(`int64`).
 - 컬렉션 등록·수정·삭제 때와 일별 스케줄러에서 사용자별 당일 총액을 기록한다. 월별 추이·전월 대비 변화·보유 개수 기준 장르 분포는 `GET /portfolio/report`로 조회한다.
 
-현재 컬렉션의 `priceChangeAmount`, `priceChangeRate`는 구매가 대비 의미를 유지한다. 원래 P2 명세의 **직전 유효 시세 스냅샷 대비 변화 및 nullable 변경**은 후속 작업이며 이번 포트폴리오 구현에는 적용하지 않는다.
+컬렉션 목록·상세의 `priceChangeAmount`, `priceChangeRate`는 최근 두 유효 관측값을 비교한다. 유효 관측이 두 건 미만이면 두 필드는 `null`이다. 저장 시세가 없는 음반은 기존 추정가를 현재 평가액으로 유지한다.
 
 ## 5. 공연 관람 기록 API (CON)
 

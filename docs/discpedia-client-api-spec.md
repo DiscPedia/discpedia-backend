@@ -722,7 +722,7 @@ Response `200`:
 
 ### GET `/collections`
 
-목록과 상세의 `currentEstimatedPrice`는 최신 유효 시세(없으면 기존 추정가)다. 목록의 `priceChangeAmount`, `priceChangeRate`는 직전 유효 시세 대비 변화이며, 유효 관측이 두 건 미만이면 `null`이다.
+목록과 상세의 `currentEstimatedPrice`는 최신 유효 시세(없으면 기존 추정가)다. 목록·상세의 `priceChangeAmount`, `priceChangeRate`는 직전 유효 시세 대비 변화이며, 유효 관측이 두 건 미만이면 `null`이다.
 
 내 컬렉션 목록을 조회한다.
 

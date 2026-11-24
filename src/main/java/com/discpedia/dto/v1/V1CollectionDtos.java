@@ -86,7 +86,7 @@ public final class V1CollectionDtos {
 
 	public record CollectionMarketValueResponse(
 			@Schema(example = "55000") int currentEstimatedPrice,
-			@Schema(example = "22.0") double priceChangeRate,
-			@Schema(example = "10000") int priceChangeAmount) {
+			@Schema(nullable = true, example = "22.0") BigDecimal priceChangeRate,
+			@Schema(nullable = true, example = "10000") Integer priceChangeAmount) {
 	}
 }
