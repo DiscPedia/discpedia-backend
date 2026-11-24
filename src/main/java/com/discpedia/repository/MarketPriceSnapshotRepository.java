@@ -3,6 +3,7 @@ package com.discpedia.repository;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +14,12 @@ public interface MarketPriceSnapshotRepository extends JpaRepository<MarketPrice
 
 	List<MarketPriceSnapshotEntity> findByAladinItemIdAndSnapshotDateBetweenOrderBySnapshotDateAsc(
 			long albumId, LocalDate from, LocalDate to);
+
+	Optional<MarketPriceSnapshotEntity> findByAladinItemIdAndSnapshotDate(long albumId, LocalDate date);
+
+	Optional<MarketPriceSnapshotEntity>
+			findFirstByAladinItemIdAndSnapshotDateLessThanAndRepresentativePriceIsNotNullOrderBySnapshotDateDesc(
+					long albumId, LocalDate date);
 
 	@Query("""
 			select s from MarketPriceSnapshotEntity s

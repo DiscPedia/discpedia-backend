@@ -23,8 +23,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "album_notifications",
-		uniqueConstraints = @UniqueConstraint(name = "uk_notifications_user_type_album",
-				columnNames = {"user_id", "type", "album_id"}),
+		uniqueConstraints = @UniqueConstraint(name = "uk_notifications_album_event",
+				columnNames = {"user_id", "type", "album_id", "event_key"}),
 		indexes = {
 				@Index(name = "ix_notifications_due", columnList = "published_at, scheduled_at"),
 				@Index(name = "ix_notifications_inbox", columnList = "user_id, published_at, id")})
@@ -44,6 +44,9 @@ public class NotificationEntity {
 
 	@Column(name = "album_id", nullable = false, updatable = false)
 	private long albumId;
+
+	@Column(name = "event_key", nullable = false, updatable = false, columnDefinition = "varchar(64) default 'album'")
+	private String eventKey = "album";
 
 	@Column(nullable = false, updatable = false, length = 100)
 	private String title;
@@ -77,6 +80,14 @@ public class NotificationEntity {
 	public static NotificationEntity schedule(UserEntity user, NotificationType type, long albumId, String title,
 			String body, String imageUrl, Instant scheduledAt) {
 		return new NotificationEntity(user, type, albumId, title, body, imageUrl, scheduledAt);
+	}
+
+	public static NotificationEntity forPriceAlert(UserEntity user, NotificationType type, long albumId,
+			String title, String body, String imageUrl, Instant now, String eventKey) {
+		var notification = schedule(user, type, albumId, title, body, imageUrl, now);
+		notification.eventKey = eventKey;
+		notification.publish(now);
+		return notification;
 	}
 
 	public void publish(Instant now) {

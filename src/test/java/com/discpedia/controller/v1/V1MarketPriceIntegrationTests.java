@@ -14,9 +14,12 @@ import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.dto.v1.P2ApiEnums.PriceAlertCondition;
 import com.discpedia.dto.v1.P2ApiEnums.PriceAlertRepeatPolicy;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
+import com.discpedia.entity.NotificationSettingsEntity;
 import com.discpedia.entity.PriceAlertEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.PriceAlertRepository;
+import com.discpedia.repository.NotificationSettingsRepository;
+import com.discpedia.service.notification.PriceAlertEvaluator;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.service.catalog.CatalogAlbum;
@@ -51,6 +54,10 @@ class V1MarketPriceIntegrationTests {
 	private UserRepository users;
 	@Autowired
 	private PriceAlertRepository alerts;
+	@Autowired
+	private NotificationSettingsRepository settings;
+	@Autowired
+	private PriceAlertEvaluator evaluator;
 	@MockitoBean
 	private CatalogClient catalog;
 	@MockitoBean
@@ -200,6 +207,57 @@ class V1MarketPriceIntegrationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.totalItems").value(1))
 				.andExpect(jsonPath("$.data.items[0].album.aladinItemId").value(ALBUM_ID + 2));
+	}
+
+	@Test
+	void evaluatesRepeatAlertsOnlyAfterAValidPriceLeavesAndReentersTheCondition() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "repeat-owner", "repeat-owner@example.com", "Owner", null));
+		var preferences = NotificationSettingsEntity.defaults(owner);
+		preferences.update(null, null, null, null, true, NOW.minusSeconds(86_400));
+		settings.save(preferences);
+		alerts.save(PriceAlertEntity.create(owner, ALBUM_ID, "Test LP", "Test artist", null, MediaType.LP,
+				MusicGenre.JAZZ, PriceAlertCondition.AT_OR_BELOW, 35_000, null,
+				PriceAlertRepeatPolicy.REPEAT, true, NOW.minusSeconds(86_400 * 7)));
+
+		observe(TODAY.minusDays(4), 34_000, 1);
+		evaluator.evaluate(ALBUM_ID, TODAY.minusDays(4));
+		observe(TODAY.minusDays(3), null, 0);
+		observe(TODAY.minusDays(2), 33_000, 1);
+		observe(TODAY.minusDays(1), 36_000, 1);
+		observe(TODAY, 35_000, 1);
+
+		mvc.perform(get("/api/v1/notifications").param("type", "PRICE_TARGET_REACHED")
+						.with(jwt().jwt(token -> token.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(2));
+	}
+
+	@Test
+	void deactivatesAOnceAlertAfterPublishingAndKeepsAlertsOptIn() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "once-owner", "once-owner@example.com", "Owner", null));
+		var other = users.save(UserEntity.oauth("google", "opt-out", "opt-out@example.com", "Opt out", null));
+		var preferences = NotificationSettingsEntity.defaults(owner);
+		preferences.update(null, null, null, null, true, NOW.minusSeconds(86_400));
+		settings.save(preferences);
+		var once = alerts.save(alert(owner, true, NOW.minusSeconds(86_400 * 3)));
+		var optedOut = alerts.save(alert(other, true, NOW.minusSeconds(86_400 * 3)));
+
+		observe(TODAY.minusDays(1), 34_000, 1);
+		observe(TODAY, 30_000, 1);
+
+		org.assertj.core.api.Assertions.assertThat(once.isActive()).isFalse();
+		org.assertj.core.api.Assertions.assertThat(once.getLastTriggeredAt()).isEqualTo(NOW);
+		org.assertj.core.api.Assertions.assertThat(optedOut.isActive()).isTrue();
+		mvc.perform(get("/api/v1/notifications").param("type", "PRICE_TARGET_REACHED")
+						.with(jwt().jwt(token -> token.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(1));
+	}
+
+	private void observe(LocalDate date, Integer price, int count) {
+		prices.save(MarketPriceSnapshotEntity.create(ALBUM_ID, date, price, count,
+				NOW.minusSeconds(86_400 * java.time.temporal.ChronoUnit.DAYS.between(date, TODAY))));
+		evaluator.evaluate(ALBUM_ID, date);
 	}
 
 	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {

@@ -18,6 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -78,6 +79,11 @@ public class PriceAlertEntity {
 
 	private Instant lastTriggeredAt;
 
+	private LocalDate lastEvaluatedDate;
+
+	@Column(columnDefinition = "boolean default false", nullable = false)
+	private boolean conditionMatched;
+
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -111,6 +117,10 @@ public class PriceAlertEntity {
 				|| !Objects.equals(targetPrice, price) || !sameRate(changeRateThreshold, rate);
 		if (criteriaChanged) {
 			lastTriggeredAt = null;
+			lastEvaluatedDate = null;
+		}
+		if (criteriaChanged || (!this.active && active)) {
+			conditionMatched = false;
 		}
 		if (criteriaChanged || repeatPolicy != repeat || this.active != active) {
 			updatedAt = now;
@@ -120,6 +130,20 @@ public class PriceAlertEntity {
 		this.changeRateThreshold = rate;
 		this.repeatPolicy = repeat;
 		this.active = active;
+	}
+
+	public boolean evaluate(LocalDate date, boolean matched, Instant now) {
+		if (!active || (lastEvaluatedDate != null && !date.isAfter(lastEvaluatedDate))) {
+			return false;
+		}
+		lastEvaluatedDate = date;
+		boolean triggered = matched && !conditionMatched;
+		conditionMatched = matched;
+		if (triggered) {
+			lastTriggeredAt = now;
+			active = repeatPolicy == PriceAlertRepeatPolicy.REPEAT;
+		}
+		return triggered;
 	}
 
 	private static boolean sameRate(BigDecimal saved, BigDecimal requested) {

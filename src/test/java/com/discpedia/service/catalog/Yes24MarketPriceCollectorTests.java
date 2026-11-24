@@ -10,6 +10,7 @@ import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.repository.PriceAlertRepository;
+import com.discpedia.service.notification.PriceAlertEvaluator;
 import com.discpedia.service.portfolio.MarketPriceSnapshotStore;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,8 +29,9 @@ class Yes24MarketPriceCollectorTests {
 		var alerts = mock(PriceAlertRepository.class);
 		var snapshots = mock(MarketPriceSnapshotRepository.class);
 		var store = mock(MarketPriceSnapshotStore.class);
+		var evaluator = mock(PriceAlertEvaluator.class);
 		var clock = Clock.fixed(Instant.parse("2026-11-23T18:10:00Z"), ZoneOffset.UTC);
-		var collector = new Yes24MarketPriceCollector(client, collections, alerts, snapshots, store, clock);
+		var collector = new Yes24MarketPriceCollector(client, collections, alerts, snapshots, store, evaluator, clock);
 		var today = LocalDate.of(2026, 11, 24);
 		long observed = CatalogAlbumId.fromYes24(10);
 		long existing = CatalogAlbumId.fromYes24(11);
@@ -45,6 +47,8 @@ class Yes24MarketPriceCollectorTests {
 		collector.collect();
 
 		verify(client).find(observed);
+		verify(evaluator).evaluate(observed, today);
+		verify(evaluator).evaluate(existing, today);
 		verify(client, never()).find(existing);
 		verify(client, never()).find(100L);
 		verify(store).store(argThat(snapshot -> snapshot.getAladinItemId() == observed

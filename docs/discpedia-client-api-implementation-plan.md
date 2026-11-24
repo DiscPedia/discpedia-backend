@@ -80,7 +80,7 @@
 | --- | --- | --- | --- | --- |
 | NTF | `/me/notification-settings`, `/notifications` 하위 6개 API | 완료 | `V1NotificationService`, `Yes24NotificationCollector`, `NotificationQueue`, `NotificationScheduler`. 한국시간 03:00 수집·09:00 인앱 발행 | 클라이언트 화면 연결 |
 | NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
-| NTF | 중고 시세 알림 | 보류 | 신규 중고 시세 수집 필요 | 시세 알림 조건 평가·발행 |
+| NTF | 중고 시세 알림 | 구현 완료, 실제 수집 설정 필요 | 저장 관측값 기준 조건 평가, 인앱 발행 및 FCM 대기열 | 실제 수집 설정과 발행 검증 |
 | MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화. [구현 계획](#중고-마켓-및-시세-구현-계획) |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | [2학기 구현 범위: 구현 전] | `V1ConcertRecordController`, `V1ConcertRecordDtos` | 서비스·저장 모델·소유자 검증·입력 검증 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
@@ -301,3 +301,4 @@
 | 2026-11-24 | 가격 알림 수정 API 구현 | `PATCH /price-alerts/{priceAlertId}` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 가격 알림 삭제 API 구현 | `DELETE /price-alerts/{priceAlertId}` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
 | 2026-11-24 | 시세 급등락 API 구현 | `GET /market/movers` 구현 및 계약 문서 반영 | MockMvc/API 계약 테스트 및 `git diff --check` |
+| 2026-11-24 | 시세 알림 발행 구현 | 일별 관측 기반 조건 평가, ONCE·REPEAT, 기존 알림함·FCM 발송 연동 | 가격 알림 및 기존 알림 회귀 테스트와 `git diff --check` |

@@ -5,6 +5,7 @@ import com.discpedia.entity.MarketPriceSnapshotEntity;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.repository.PriceAlertRepository;
+import com.discpedia.service.notification.PriceAlertEvaluator;
 import com.discpedia.service.portfolio.CollectionValuationService;
 import com.discpedia.service.portfolio.MarketPriceSnapshotStore;
 import java.time.Clock;
@@ -31,6 +32,7 @@ class Yes24MarketPriceCollector {
 	private final PriceAlertRepository alerts;
 	private final MarketPriceSnapshotRepository snapshots;
 	private final MarketPriceSnapshotStore store;
+	private final PriceAlertEvaluator evaluator;
 	private final Clock clock;
 
 	@Scheduled(cron = "${app.market-prices.cron:0 10 3 * * *}", zone = "Asia/Seoul")
@@ -64,6 +66,7 @@ class Yes24MarketPriceCollector {
 	private boolean collect(long albumId) {
 		var today = LocalDate.ofInstant(clock.instant(), CollectionValuationService.ZONE);
 		if (snapshots.existsByAladinItemIdAndSnapshotDate(albumId, today)) {
+			evaluator.evaluate(albumId, today);
 			return false;
 		}
 		var quote = client.find(albumId);
@@ -73,15 +76,18 @@ class Yes24MarketPriceCollector {
 		var fetchedAt = clock.instant();
 		var date = LocalDate.ofInstant(fetchedAt, CollectionValuationService.ZONE);
 		var price = quote.orElseThrow();
+		boolean stored;
 		try {
-			return store.store(MarketPriceSnapshotEntity.create(
+			stored = store.store(MarketPriceSnapshotEntity.create(
 					albumId, date, price.price(), price.listingCount(), fetchedAt));
 		}
 		catch (DataIntegrityViolationException ex) {
-			if (snapshots.existsByAladinItemIdAndSnapshotDate(albumId, date)) {
-				return false;
+			if (!snapshots.existsByAladinItemIdAndSnapshotDate(albumId, date)) {
+				throw ex;
 			}
-			throw ex;
+			stored = false;
 		}
+		evaluator.evaluate(albumId, date);
+		return stored;
 	}
 }

@@ -25,4 +25,8 @@ public interface PriceAlertRepository extends JpaRepository<PriceAlertEntity, Lo
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select a from PriceAlertEntity a where a.id = :id")
 	Optional<PriceAlertEntity> findLockedById(@Param("id") long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select a from PriceAlertEntity a where a.albumId = :albumId and a.active = true order by a.user.id, a.id")
+	List<PriceAlertEntity> findActiveForUpdate(@Param("albumId") long albumId);
 }
