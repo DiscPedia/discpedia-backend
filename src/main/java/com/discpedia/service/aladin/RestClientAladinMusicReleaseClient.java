@@ -5,11 +5,13 @@ import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
+@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
 public class RestClientAladinMusicReleaseClient implements AladinMusicReleaseClient {
 
 	private static final Logger log = LoggerFactory.getLogger(RestClientAladinMusicReleaseClient.class);

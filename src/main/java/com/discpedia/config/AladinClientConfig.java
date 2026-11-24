@@ -2,6 +2,7 @@ package com.discpedia.config;
 
 import java.net.URI;
 import java.time.Duration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -13,11 +14,13 @@ import tools.jackson.databind.ObjectMapper;
 public class AladinClientConfig {
 
 	@Bean
+	@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
 	RestClient aladinRestClient(AladinProperties properties) {
 		return restClient(properties.getMusicNewReleases().getTimeout());
 	}
 
 	@Bean
+	@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
 	RestClient aladinUsedMusicRestClient(AladinProperties properties) {
 		return restClient(properties.getUsedMusic().getTimeout());
 	}

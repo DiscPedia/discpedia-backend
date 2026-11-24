@@ -10,7 +10,7 @@ import com.discpedia.dto.v1.V1MarketDtos.MarketAlbumResponse;
 import com.discpedia.dto.v1.V1NewReleaseDtos.NewReleaseResponse;
 import com.discpedia.service.v1.V1AlbumService;
 import com.discpedia.service.v1.V1MarketService;
-import com.discpedia.service.v1.V1NewReleaseService;
+import com.discpedia.service.v1.NewReleaseFeed;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,16 +30,16 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/aladin")
-@Tag(name = "V1 Aladin", description = "클라이언트 알라딘 음반 API 명세")
+@RequestMapping({"/api/v1/catalog", "/api/v1/aladin"})
+@Tag(name = "V1 Catalog", description = "음반 검색, 상세, 신보, 중고 매물")
 public class V1AladinController {
 
 	private final V1AlbumService albumService;
-	private final V1NewReleaseService newReleaseService;
+	private final NewReleaseFeed newReleaseService;
 	private final V1MarketService marketService;
 
 	@GetMapping
-	@Operation(summary = "알라딘 음반 검색", description = "알라딘 음반 상품을 앨범명과 가수명으로 검색합니다.")
+	@Operation(summary = "음반 검색", description = "음반 상품을 앨범명과 가수명으로 검색합니다.")
 	@SecurityRequirement(name = "bearerAuth")
 	public AlbumSearchResponse searchAlbums(
 			@RequestParam @NotBlank String q,
@@ -50,14 +50,14 @@ public class V1AladinController {
 	}
 
 	@GetMapping("/{aladinItemId}")
-	@Operation(summary = "알라딘 음반 상세 조회")
+	@Operation(summary = "음반 상세 조회")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<AlbumDetailResponse> album(@AuthenticationPrincipal Jwt jwt, @PathVariable Long aladinItemId) {
 		return ApiResponse.ok("Album detail retrieved", albumService.album(userId(jwt), aladinItemId));
 	}
 
 	@GetMapping("/new-releases")
-	@Operation(summary = "알라딘 저장 신보 목록")
+	@Operation(summary = "신보 목록")
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<NewReleaseResponse>> newReleases(
 			@RequestParam(required = false) MediaType mediaType,
@@ -68,7 +68,10 @@ public class V1AladinController {
 	}
 
 	@GetMapping("/used")
-	@Operation(summary = "알라딘 최신 중고 음반 목록")
+	@Operation(summary = "최신 중고 음반 목록")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(
+			responseCode = "503", description = "예스24 모드에서는 USED_MARKET_UNAVAILABLE을 반환합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<MarketAlbumResponse>> usedAlbums(
 			@RequestParam(required = false) MediaType mediaType,

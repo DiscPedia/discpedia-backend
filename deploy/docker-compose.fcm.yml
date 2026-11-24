@@ -1,0 +1,12 @@
+services:
+  app:
+    environment:
+      FCM_ENABLED: ${FCM_ENABLED:-true}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Set FIREBASE_PROJECT_ID}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/fcm_credentials
+    secrets:
+      - fcm_credentials
+
+secrets:
+  fcm_credentials:
+    file: ${FCM_CREDENTIALS_HOST_PATH:?Set FCM_CREDENTIALS_HOST_PATH}

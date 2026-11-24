@@ -26,6 +26,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
+	implementation("com.google.firebase:firebase-admin:9.12.0")
 	implementation("org.thymeleaf.extras:thymeleaf-extras-springsecurity6")
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
@@ -41,4 +42,57 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+val envAssignment = Regex("""(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)""")
+val singleQuotedEnvValue = Regex("""'((?:\\'|[^'])*)'\s*(?:#.*)?""")
+val doubleQuotedEnvValue = Regex(""""((?:\\.|[^"\\])*)"\s*(?:#.*)?""")
+val envInlineComment = Regex("""\s+#""")
+val envEscapes = mapOf('n' to "\n", 'r' to "\r", 't' to "\t", '"' to "\"", '\\' to "\\")
+val envEscape = Regex("""\\([nrt"\\])""")
+
+fun readLocalEnvironment(envFile: File): Map<String, String> = buildMap {
+	if (!envFile.exists()) return@buildMap
+	envFile.forEachLine(Charsets.UTF_8) { line ->
+		val trimmed = line.trim()
+		if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEachLine
+
+		val entry = envAssignment.matchEntire(trimmed)
+			?: throw GradleException("Invalid project .env entry. Use KEY=value.")
+		val (key, rawValue) = entry.destructured
+		val value = rawValue.trimStart()
+		val parsed = when {
+			value.startsWith("'") -> singleQuotedEnvValue.matchEntire(value)?.groupValues?.get(1)?.replace("\\'", "'")
+			value.startsWith("\"") -> doubleQuotedEnvValue.matchEntire(value)?.groupValues?.get(1)?.let { quoted ->
+				envEscape.replace(quoted) { envEscapes.getValue(it.groupValues[1].single()) }
+			}
+			else -> rawValue.take(envInlineComment.find(rawValue)?.range?.first ?: rawValue.length).trim()
+		} ?: throw GradleException("Invalid quoted value for $key in the project .env.")
+		put(key, parsed)
+	}
+}
+
+fun JavaExec.useLocalEnvironment(envFile: File) {
+	doFirst {
+		environment(readLocalEnvironment(envFile).filterKeys { it !in environment })
+		val credentials = environment["FCM_CREDENTIALS_HOST_PATH"]?.toString()
+		if (!environment.containsKey("GOOGLE_APPLICATION_CREDENTIALS") && !credentials.isNullOrBlank()) {
+			val path = envFile.parentFile.resolve(credentials).toPath().normalize()
+			environment("GOOGLE_APPLICATION_CREDENTIALS", path.toString())
+		}
+	}
+}
+
+val localEnvFile = layout.projectDirectory.file(".env").asFile
+
+tasks.named<JavaExec>("bootRun") {
+	useLocalEnvironment(localEnvFile)
+}
+
+tasks.register<JavaExec>("checkFcmConnection") {
+	group = "verification"
+	description = "Validate Firebase credentials with an FCM request in dry-run mode."
+	classpath = sourceSets.test.get().runtimeClasspath
+	mainClass = "com.discpedia.config.FcmConnectionCheck"
+	useLocalEnvironment(localEnvFile)
 }

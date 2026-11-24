@@ -31,7 +31,7 @@ class V1P2ApiContractTests {
 	private MockMvc mockMvc;
 
 	@ParameterizedTest
-	@MethodSource("endpoints")
+	@MethodSource("pendingEndpoints")
 	void authenticatedRequestsReturnNotImplemented(Endpoint endpoint) throws Exception {
 		var builder = request(HttpMethod.valueOf(endpoint.method()), endpoint.url())
 				.with(jwt().jwt(jwt -> jwt.subject("1")));
@@ -57,7 +57,7 @@ class V1P2ApiContractTests {
 	}
 
 	@Test
-	void openApiExposesOnlyRequestedP2OperationsWithFutureResponseSchemas() throws Exception {
+	void openApiExposesImplementedAndPendingP2Operations() throws Exception {
 		String document = mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
@@ -65,9 +65,16 @@ class V1P2ApiContractTests {
 		for (Endpoint endpoint : endpoints().toList()) {
 			String operationPath = "$.paths['" + endpoint.path() + "']." + endpoint.method().toLowerCase();
 			String summary = JsonPath.read(document, operationPath + ".summary");
-			assertThat(summary).startsWith(STATUS);
 			Map<String, Object> responses = JsonPath.read(document, operationPath + ".responses");
-			assertThat(responses).containsKeys("501", endpoint.successCode());
+			if (endpoint.implemented()) {
+				assertThat(summary).doesNotStartWith(STATUS);
+				assertThat(responses).doesNotContainKey("501");
+			}
+			else {
+				assertThat(summary).startsWith(STATUS);
+				assertThat(responses).containsKey("501");
+			}
+			assertThat(responses).containsKey(endpoint.successCode());
 			Map<String, Object> successSchema = JsonPath.read(document,
 					operationPath + ".responses['" + endpoint.successCode() + "'].content['application/json'].schema");
 			assertThat(successSchema).containsKey("$ref");
@@ -77,6 +84,11 @@ class V1P2ApiContractTests {
 		assertThat(paths.keySet()).noneMatch(path -> path.contains("rankings") || path.contains("medals")
 				|| path.equals("/api/v1/users/{userId}/profile"));
 		assertThat(document).contains("P2NotificationSettings", "P2CreatePriceAlertRequest", "P2ConcertRecordDetail");
+		assertThat(document).doesNotContain("preorderReminderTimings");
+	}
+
+	static Stream<Endpoint> pendingEndpoints() {
+		return endpoints().filter(endpoint -> !endpoint.implemented());
 	}
 
 	static Stream<Endpoint> endpoints() {
@@ -106,6 +118,11 @@ class V1P2ApiContractTests {
 	}
 
 	record Endpoint(String method, String relativePath, boolean hasBody, String successCode) {
+		boolean implemented() {
+			return relativePath.equals("/me/notification-settings") || relativePath.startsWith("/notifications")
+					|| relativePath.startsWith("/me/push-devices");
+		}
+
 		String path() {
 			return "/api/v1" + relativePath;
 		}

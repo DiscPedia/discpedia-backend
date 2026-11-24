@@ -1,7 +1,5 @@
 package com.discpedia.service.v1;
 
-import com.discpedia.dto.aladin.AladinMusicReleaseItem;
-import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.PageResponse;
@@ -14,12 +12,11 @@ import com.discpedia.dto.v1.V1CollectionDtos.CollectionItemResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionMarketValueResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CollectionSummaryResponse;
 import com.discpedia.dto.v1.V1CollectionDtos.CreateCollectionRequest;
-import com.discpedia.entity.AladinMusicReleaseType;
 import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.CollectionItemRepository;
-import com.discpedia.service.aladin.AladinMusicReleaseClient;
+import com.discpedia.service.catalog.CatalogClient;
 import com.discpedia.service.portfolio.CollectionValuationService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class V1CollectionService {
 
 	private final CollectionItemRepository collectionItemRepository;
-	private final AladinMusicReleaseClient aladinMusicReleaseClient;
+	private final CatalogClient catalog;
 	private final CollectionValuationService valuation;
 	private final V1PortfolioService portfolio;
 
@@ -73,19 +70,20 @@ public class V1CollectionService {
 
 	@Transactional
 	public CollectionCreatedResponse create(Long userId, CreateCollectionRequest request) {
-		AladinMusicReleaseItem album = aladinItem(request.aladinItemId());
+		var album = catalog.findCollectionAlbum(request.aladinItemId())
+				.orElseThrow(() -> notFound("ALADIN_ITEM_NOT_FOUND", "Album not found"));
 		UserEntity user = portfolio.lockUser(userId);
 		CollectionItemEntity saved = collectionItemRepository.save(CollectionItemEntity.create(
 				user,
-				album.itemId(),
-				nullToEmpty(album.title()),
-				nullToEmpty(album.author()),
-				album.pubDate(),
-				mediaType(album),
+				album.id(),
+				album.title(),
+				album.artist(),
+				album.releaseDate(),
+				album.mediaType(),
 				album.categoryName(),
-				album.cover(),
-				nullToZero(album.priceStandard()),
-				nullToZero(album.priceSales()),
+				album.coverUrl(),
+				album.listPrice(),
+				album.salePrice(),
 				request.status(),
 				request.condition(),
 				request.purchasePrice(),
@@ -110,7 +108,7 @@ public class V1CollectionService {
 			throw new V1ApiException(
 					HttpStatus.BAD_REQUEST,
 					"ALADIN_ITEM_MISMATCH",
-					"Collection item Aladin item cannot be changed");
+					"Collection item album cannot be changed");
 		}
 		item.update(
 				request.status(),
@@ -200,37 +198,6 @@ public class V1CollectionService {
 
 	private static String blankToNull(String value) {
 		return value == null || value.isBlank() ? null : value;
-	}
-
-	private AladinMusicReleaseItem aladinItem(Long aladinItemId) {
-		AladinMusicReleaseResponse response = aladinMusicReleaseClient.fetchMusicReleaseDetail(aladinItemId);
-		if (response == null || response.items().isEmpty()) {
-			throw notFound("ALADIN_ITEM_NOT_FOUND", "Aladin item not found");
-		}
-		AladinMusicReleaseItem item = response.items().get(0);
-		if (item.itemId() == null || !item.itemId().equals(aladinItemId)) {
-			throw notFound("ALADIN_ITEM_NOT_FOUND", "Aladin item not found");
-		}
-		return item;
-	}
-
-	private static MediaType mediaType(AladinMusicReleaseItem item) {
-		AladinMusicReleaseType type = AladinMusicReleaseType.fromTitle(item.title());
-		if (type == AladinMusicReleaseType.LP) {
-			return MediaType.LP;
-		}
-		if (type == AladinMusicReleaseType.CD) {
-			return MediaType.CD;
-		}
-		return MediaType.ETC;
-	}
-
-	private static int nullToZero(Integer value) {
-		return value == null ? 0 : value;
-	}
-
-	private static String nullToEmpty(String value) {
-		return value == null ? "" : value;
 	}
 
 	private static V1ApiException notFound(String code, String message) {

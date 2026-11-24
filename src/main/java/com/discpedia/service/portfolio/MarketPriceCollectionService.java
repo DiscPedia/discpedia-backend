@@ -12,6 +12,7 @@ import com.discpedia.service.v1.V1PortfolioService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,10 @@ public class MarketPriceCollectionService {
 		int saved = 0;
 		int skipped = 0;
 		int failed = 0;
-		for (Long albumId : collections.findAlbumIdsByStatus(CollectionStatus.OWNED)) {
+		List<Long> albumIds = client.isUnavailable()
+				? List.of()
+				: collections.findAlbumIdsByStatus(CollectionStatus.OWNED);
+		for (Long albumId : albumIds) {
 			try {
 				if (collectAlbum(albumId)) {
 					saved++;

@@ -6,12 +6,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RequiredArgsConstructor
 @RestController
+@ConditionalOnProperty(name = "app.catalog.provider", havingValue = "aladin")
 @RequestMapping("/admin/aladin/music-new-releases")
 @Tag(name = "Aladin Music Release Admin", description = "알라딘 음반 신간 수집 관리자 API")
 public class AladinMusicReleaseAdminController {

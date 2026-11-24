@@ -13,6 +13,7 @@ import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.service.aladin.AladinAlbumClient;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
+import com.discpedia.service.catalog.LegacyAladinCatalogClient;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +35,8 @@ class V1AlbumServiceTests {
 
 	@Test
 	void albumDetailCombinesAladinDetailUsedInfoAndReviewSummary() throws Exception {
-		V1AlbumService service = new V1AlbumService(aladinAlbumClient, aladinUsedMusicClient, reviewRepository);
+		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
+				aladinUsedMusicClient, reviewRepository);
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
@@ -59,7 +61,8 @@ class V1AlbumServiceTests {
 
 	@Test
 	void albumDetailIncludesEmptyUsedInfoWhenUsedLookupHasNoItem() {
-		V1AlbumService service = new V1AlbumService(aladinAlbumClient, aladinUsedMusicClient, reviewRepository);
+		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
+				aladinUsedMusicClient, reviewRepository);
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
@@ -76,7 +79,8 @@ class V1AlbumServiceTests {
 
 	@Test
 	void throwsNotFoundWhenAlbumLookupHasNoItem() {
-		V1AlbumService service = new V1AlbumService(aladinAlbumClient, aladinUsedMusicClient, reviewRepository);
+		V1AlbumService service = new V1AlbumService(new LegacyAladinCatalogClient(aladinAlbumClient, null),
+				aladinUsedMusicClient, reviewRepository);
 		when(aladinAlbumClient.fetchAlbumDetail(111222333L))
 				.thenReturn(new AladinMusicReleaseResponse(List.of()));
 

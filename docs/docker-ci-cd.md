@@ -2,17 +2,23 @@
 
 이 문서는 `discpedia`를 Docker Compose로 실행하고, GitHub Actions에서 GHCR 이미지 빌드 후 SSH 서버에 배포하는 방법을 정리합니다.
 
-## 로컬 Docker 실행
+## 로컬 설정과 실행
 
 1. `.env.example`을 참고해 `.env`를 만듭니다.
-2. OAuth, JWT, Aladin 값은 실제 로컬 테스트에 맞게 채웁니다.
-3. 앱과 MySQL을 함께 실행합니다.
+2. DB, OAuth, JWT, 예스24 API 값을 로컬 환경에 맞게 채웁니다. FCM을 켜려면 같은 파일의 `FCM_CREDENTIALS_HOST_PATH`에 Git 저장소 밖에 보관한 JSON 키의 절대 경로를 넣습니다. [FCM 설정](fcm.md#서버-설정)
+3. Docker로 앱과 MySQL을 실행하려면 아래 명령을 사용합니다. FCM을 켠 경우 FCM Compose 파일을 함께 적용합니다.
 
 ```bash
+# 기본 실행
 docker compose up --build
+
+# FCM_ENABLED=true인 로컬 설정으로 실행
+docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up --build
 ```
 
-기본 접속 주소는 `http://localhost:8080`입니다. Compose 환경에서는 `DB_URL=jdbc:mysql://mysql:3306/discpedia`를 사용합니다. `./gradlew bootRun`으로 직접 실행할 때는 로컬 MySQL 기준으로 `DB_URL=jdbc:mysql://localhost:3306/discpedia`를 사용하세요.
+기본 접속 주소는 `http://localhost:8080`입니다. `./gradlew bootRun`과 `./gradlew checkFcmConnection`도 프로젝트 루트의 같은 `.env`를 읽으며, 이미 지정한 셸 환경 변수가 우선합니다. `DB_URL`에는 직접 실행할 때 접근할 로컬 MySQL 주소를 쓰세요. Compose는 앱 컨테이너에 내부 MySQL 주소를 넘깁니다. Docker용 MySQL 계정이 로컬 MySQL과 다르면 같은 `.env`에 `MYSQL_USER`와 `MYSQL_PASSWORD`를 지정하세요. 기존 Docker 볼륨을 재사용할 때는 그 볼륨의 기존 계정 값을 사용합니다. [예스24 음반 카탈로그 연동](yes24-catalog.md)
+
+`.env`에는 한 줄에 한 개씩 `KEY=value` 형식을 사용합니다. 경로는 변수를 참조하는 대신 절대 경로를 쓰고 공백이나 `$`·`#`이 포함된 값은 작은따옴표로 감쌉니다. 예전 `.env.yes24`와 `.env.fcm`을 사용했다면 값을 `.env`로 옮깁니다. Git 제외 로컬 Spring 프로필에 DB나 OAuth 값이 직접 들어 있다면 해당 값도 옮기고 프로필의 중복 설정을 정리합니다.
 
 ## CI
 
@@ -25,13 +31,15 @@ docker compose up --build
 
 ## CD
 
-`.github/workflows/deploy.yml`은 `main` 브랜치 push 또는 수동 실행(`workflow_dispatch`)에서 동작합니다.
+`.github/workflows/deploy.yml`은 `main` 브랜치에 push하거나 Actions에서 `main`을 선택해 수동 실행하면 동작합니다.
 
 1. `./gradlew test`
 2. Docker 이미지 빌드
 3. GHCR에 `latest`, commit SHA 태그 푸시
-4. SSH 서버에 compose 파일 업로드
-5. 서버에 보관된 `.env`를 사용해 `docker compose pull && docker compose up -d`
+4. `PROD_ENV_FILE`을 해석하고 `FCM_ENABLED=true`인 경우 FCM JSON을 검증합니다.
+5. 서버 호스트 키를 확인한 SSH 연결로 Compose 설정과 운영 환경 파일을 전송합니다. FCM을 켠 경우 JSON도 전송합니다.
+6. 서버의 임시 디렉터리에서 Compose 설정을 확인하고 해당 커밋의 이미지를 다운로드합니다. FCM을 켠 경우 앱 컨테이너의 실행 사용자로 키 파일 읽기도 확인합니다.
+7. 검증이 끝나면 `DEPLOY_PATH/.env`와 Compose 파일을 갱신하고 앱을 실행합니다. FCM을 켠 경우에만 오버레이를 적용합니다.
 
 이미지 이름은 `ghcr.io/<owner>/<repo>` 형식이며, Actions에서 저장소 이름을 소문자로 변환해 사용합니다.
 
@@ -46,8 +54,11 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 | `SERVER_USER` | SSH 사용자 |
 | `SERVER_SSH_KEY` | SSH private key |
 | `DEPLOY_PATH` | 서버 배포 경로. 예: `/opt/discpedia` |
+| `SERVER_KNOWN_HOSTS` | 위 서버 주소와 포트에 대응하는, 검증된 OpenSSH `known_hosts` 행 |
+| `PROD_ENV_FILE` | 운영 `.env` 전체 내용 |
+| `FCM_CREDENTIALS_JSON` | `FCM_ENABLED=true`일 때 필요한 Firebase 서비스 계정 JSON 전체 내용 |
 
-운영 `.env`는 `deploy/.env.prod.example`을 참고해 서버의 `DEPLOY_PATH/.env`에 직접 만듭니다. GitHub Actions는 이 파일을 업로드하거나 덮어쓰지 않습니다. 최소한 다음 값은 운영 값으로 바꿔야 합니다.
+`PROD_ENV_FILE`은 [운영 예시](../deploy/.env.prod.example)를 참고해 실제 값이 들어 있는 운영 `.env` 전체로 등록합니다. 기존 서버에서 이전할 때는 기존 DB·OAuth·JWT 값과 운영 URL을 유지하세요. `${...}` 같은 문자가 있는 비밀값을 그대로 읽어야 한다면 작은따옴표로 감쌉니다. 예시에서 교체하거나 확인할 값은 다음과 같습니다.
 
 - `MYSQL_ROOT_PASSWORD`
 - `DB_USERNAME`
@@ -57,12 +68,22 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `KAKAO_CLIENT_ID`
 - `KAKAO_CLIENT_SECRET`
 - `JWT_SECRET`
-- `ALADIN_TTB_KEY`
+- `YES24_API_KEY`
 - `APP_OPENAPI_SERVER_URL` (`https://discpedia.roundtable02.com`처럼 Swagger가 호출할 API 서버 URL)
 - `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
-`DISCPEDIA_IMAGE`는 `ghcr.io/<owner>/<repo>:latest`로 설정합니다. Actions 배포 중에는 현재 저장소의 이미지 주소를 환경 변수로 전달하며, 서버의 `.env`를 수정하지 않습니다. GitHub Secrets에 남아 있는 기존 `PROD_ENV_FILE`은 서버 `.env`를 준비한 뒤 삭제할 수 있습니다.
+기기 푸시를 사용하려면 `PROD_ENV_FILE`에 `FCM_ENABLED=true`와 `FIREBASE_PROJECT_ID=discpedia-a724c`를 넣고, `FCM_CREDENTIALS_JSON`에 서비스 계정 JSON 원문을 저장합니다. 배포 시 `FCM_CREDENTIALS_HOST_PATH`와 컨테이너의 `GOOGLE_APPLICATION_CREDENTIALS`를 자동으로 지정합니다. `FCM_ENABLED=false`이면 인앱 알림을 계속 사용하며, 배포가 관리하던 서버의 키 파일은 서비스 갱신 후 삭제합니다. [FCM 서버 설정](fcm.md#서버-설정)
+
+`DISCPEDIA_IMAGE`는 배포가 커밋 SHA 태그로 지정합니다. 파일을 준비했다면 CLI로도 등록할 수 있습니다.
+
+```bash
+gh secret set PROD_ENV_FILE -R DiscPedia/discpedia-backend < /secure/path/production.env
+gh secret set SERVER_KNOWN_HOSTS -R DiscPedia/discpedia-backend < /secure/path/server.known_hosts
+gh secret set FCM_CREDENTIALS_JSON -R DiscPedia/discpedia-backend < /secure/path/fcm-credentials.json
+```
+
+`SERVER_KNOWN_HOSTS`에는 기존에 신원을 검증해 둔 SSH 호스트 키를 사용합니다. 기존 기록을 추출할 때 포트가 22면 `ssh-keygen -F '호스트'`, 다른 포트면 `ssh-keygen -F '[호스트]:포트'`를 사용합니다. 기록이 없다면 신뢰할 수 있는 서버 콘솔에서 `/etc/ssh/ssh_host_ed25519_key.pub`를 확인하고 동일한 주소 형식으로 행을 구성합니다. 서버나 호스트 키가 바뀌면 이 Secret도 갱신합니다.
 
 ## 서버 최초 준비
 
@@ -74,13 +95,9 @@ docker compose version
 sudo mkdir -p /opt/discpedia
 sudo chown "$USER":"$USER" /opt/discpedia
 cd /opt/discpedia
-umask 077
-touch .env
-chmod 600 .env
-${EDITOR:-vi} .env
 ```
 
-`.env`에는 `deploy/.env.prod.example`의 항목을 복사하고 실제 운영 값을 입력합니다. 비밀값을 명령행 인수나 Git 저장소에 넣지 마세요. 첫 배포 전에 `.env`를 완성해야 합니다. 파일을 수정했다면 앱 컨테이너에 적용하기 위해 `docker compose up -d --force-recreate app`을 실행합니다. MySQL 초기화 이후에는 `.env`의 DB 비밀번호만 바꿔도 기존 DB 사용자 비밀번호가 바뀌지 않으므로 별도 변경 작업이 필요합니다.
+이후 설정 변경은 GitHub Secrets에서 하고 `Build and Deploy`를 수동으로 다시 실행합니다. MySQL 초기화 이후에는 `PROD_ENV_FILE`의 DB 비밀번호를 수정하는 것과 별도로 기존 DB 사용자 비밀번호도 변경해야 합니다.
 
 방화벽 또는 클라우드 보안 그룹에서 SSH 포트와 앱 포트(기본 `8080`)를 허용합니다.
 
@@ -90,9 +107,9 @@ Actions 배포가 끝난 뒤 서버에서 다음 명령으로 상태를 확인�
 
 ```bash
 cd /opt/discpedia
-docker compose ps
-docker compose logs --tail=100 app
-docker compose logs --tail=100 mysql
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=100 app
+docker compose -f docker-compose.yml logs --tail=100 mysql
 ```
 
 GHCR 이미지는 GitHub 저장소의 Packages 탭에서 확인할 수 있습니다.

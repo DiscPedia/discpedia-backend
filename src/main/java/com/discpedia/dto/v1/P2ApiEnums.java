@@ -13,10 +13,6 @@ public final class P2ApiEnums {
 		FCM, APNS
 	}
 
-	public enum PreorderReminderTiming {
-		DAY_BEFORE, START_DAY
-	}
-
 	public enum NotificationReadFilter {
 		ALL, UNREAD, READ
 	}

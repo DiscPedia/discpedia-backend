@@ -15,7 +15,7 @@ final class P2ApiContract {
 			    "status": 501,
 			    "error": "Not Implemented",
 			    "errorCode": "P2_NOT_IMPLEMENTED",
-			    "path": "/api/v1/notifications",
+			    "path": "/api/v1/me/price-alerts",
 			    "fieldErrors": {}
 			  },
 			  "timestamp": "2026-10-01T00:00:00Z"

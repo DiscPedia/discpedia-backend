@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class V1P2MarketController {
 
 	@GetMapping("/albums/{albumId}/market-prices")
-	@Operation(summary = P2ApiContract.STATUS + " 음반 시세 이력/차트 조회", description = P2ApiContract.DESCRIPTION + " albumId는 알라딘 itemId.")
+	@Operation(summary = P2ApiContract.STATUS + " 음반 시세 이력/차트 조회", description = P2ApiContract.DESCRIPTION + " albumId는 DiscPedia 음반 ID입니다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
 	public ApiResponse<MarketPriceHistoryResponse> marketPrices(
 			@PathVariable Long albumId,

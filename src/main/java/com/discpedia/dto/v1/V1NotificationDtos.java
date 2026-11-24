@@ -1,7 +1,6 @@
 package com.discpedia.dto.v1;
 
 import com.discpedia.dto.v1.P2ApiEnums.NotificationType;
-import com.discpedia.dto.v1.P2ApiEnums.PreorderReminderTiming;
 import com.discpedia.dto.v1.P2ApiEnums.PushPlatform;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
@@ -13,33 +12,31 @@ public final class V1NotificationDtos {
 	private V1NotificationDtos() {
 	}
 
-	@Schema(name = "P2NotificationSettings", description = "[2학기 구현 범위: 구현 전] 알림 수신 설정")
+	@Schema(name = "P2NotificationSettings", description = "알림 수신 설정")
 	public record NotificationSettingsResponse(
 			boolean notificationsEnabled,
-			boolean pushEnabled,
+			@Schema(description = "기기에 FCM 푸시를 받을지 여부") boolean pushEnabled,
 			boolean artistNewReleaseEnabled,
 			boolean preorderReminderEnabled,
-			List<PreorderReminderTiming> preorderReminderTimings,
-			boolean priceAlertEnabled,
-			OffsetDateTime updatedAt) {
+			@Schema(description = "중고 시세 알림 수신 설정. 시세 알림 연동 전") boolean priceAlertEnabled,
+			@Schema(nullable = true) OffsetDateTime updatedAt) {
 	}
 
-	@Schema(name = "P2UpdateNotificationSettingsRequest", description = "보낸 필드만 변경 예정")
+	@Schema(name = "P2UpdateNotificationSettingsRequest", description = "보낸 필드만 변경")
 	public record UpdateNotificationSettingsRequest(
 			Boolean notificationsEnabled,
 			Boolean pushEnabled,
 			Boolean artistNewReleaseEnabled,
 			Boolean preorderReminderEnabled,
-			List<PreorderReminderTiming> preorderReminderTimings,
 			Boolean priceAlertEnabled) {
 	}
 
 	@Schema(name = "P2RegisterPushDeviceRequest")
 	public record RegisterPushDeviceRequest(
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID installationId,
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) PushPlatform platform,
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "provider 발급 토큰. 응답에 반환하지 않음",
-					example = "provider-issued-push-token") String token,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"FCM"}) PushPlatform platform,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "클라이언트의 FCM 등록 토큰",
+					example = "fcm-registration-token") String token,
 			@Schema(example = "2.0.0") String appVersion) {
 	}
 
@@ -47,7 +44,7 @@ public final class V1NotificationDtos {
 	public record PushDeviceResponse(
 			@Schema(example = "21") long deviceId,
 			UUID installationId,
-			PushPlatform platform,
+			@Schema(allowableValues = {"FCM"}) PushPlatform platform,
 			boolean active,
 			OffsetDateTime updatedAt) {
 	}

@@ -47,6 +47,12 @@ aladin:
     lookup-endpoint: https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx
 
 app:
+  catalog:
+    provider: aladin
+  notifications:
+    scheduling-enabled: false
+    fcm:
+      enabled: false
   portfolio:
     scheduling-enabled: false
   openapi:
