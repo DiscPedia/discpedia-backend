@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: deploy-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -20,6 +20,7 @@ env:
 jobs:
   build-and-deploy:
     name: Build image and deploy over SSH
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -66,82 +67,16 @@ jobs:
             ${{ steps.image.outputs.latest }}
             ${{ steps.image.outputs.sha }}
 
-      - name: Validate deployment secrets
+      - name: Deploy on server
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || '22' }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          test -n "$SERVER_HOST" || (echo "SERVER_HOST secret is required" && exit 1)
-          test -n "$SERVER_USER" || (echo "SERVER_USER secret is required" && exit 1)
-          test -n "$SERVER_SSH_KEY" || (echo "SERVER_SSH_KEY secret is required" && exit 1)
-          test -n "$DEPLOY_PATH" || (echo "DEPLOY_PATH secret is required" && exit 1)
-
-      - name: Prepare deployment files
-        run: |
-          mkdir -p .deploy
-          cp deploy/docker-compose.prod.yml .deploy/docker-compose.yml
-          cp deploy/docker-compose.fcm.yml .deploy/docker-compose.fcm.yml
-
-      - name: Create deployment directory
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            set -eu
-            mkdir -p "${{ secrets.DEPLOY_PATH }}"
-
-      - name: Upload deployment files
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          source: ".deploy/docker-compose.yml,.deploy/docker-compose.fcm.yml"
-          target: ${{ secrets.DEPLOY_PATH }}
-          strip_components: 1
-
-      - name: Deploy on server
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          port: ${{ secrets.SERVER_PORT || 22 }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            set -eu
-            cd "${{ secrets.DEPLOY_PATH }}"
-            test -s .env || (echo ".env file is missing on server" && exit 1)
-            export DISCPEDIA_IMAGE="${{ steps.image.outputs.latest }}"
-            set -- -f docker-compose.yml
-            compose_environment=$(docker compose "$@" config --environment)
-            fcm_enabled=$(printf '%s\n' "$compose_environment" | sed -n 's/^FCM_ENABLED=//p')
-            unset compose_environment
-            case "$fcm_enabled" in
-              [Tt][Rr][Uu][Ee])
-                fcm_enabled=true
-                set -- "$@" -f docker-compose.fcm.yml
-                ;;
-              ''|[Ff][Aa][Ll][Ss][Ee])
-                fcm_enabled=false
-                ;;
-              *)
-                echo "FCM_ENABLED must be true or false." >&2
-                exit 1
-                ;;
-            esac
-            docker compose "$@" config --quiet
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker compose "$@" pull
-            if [ "$fcm_enabled" = true ]; then
-              docker compose "$@" run --rm --no-deps --entrypoint sh app -ec \
-                'test -f "$GOOGLE_APPLICATION_CREDENTIALS" && test -r "$GOOGLE_APPLICATION_CREDENTIALS" && test -s "$GOOGLE_APPLICATION_CREDENTIALS"' \
-                || { echo "The app container cannot read a nonempty FCM credential file." >&2; exit 1; }
-            fi
-            docker compose "$@" up -d
-            docker image prune -f
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+          FCM_CREDENTIALS_JSON: ${{ secrets.FCM_CREDENTIALS_JSON }}
+          DISCPEDIA_IMAGE: ${{ steps.image.outputs.sha }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy/send.sh

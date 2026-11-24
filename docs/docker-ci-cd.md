@@ -31,15 +31,15 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up --build
 
 ## CD
 
-`.github/workflows/deploy.yml`은 `main` 브랜치 push 또는 수동 실행(`workflow_dispatch`)에서 동작합니다.
+`.github/workflows/deploy.yml`은 `main` 브랜치에 push하거나 Actions에서 `main`을 선택해 수동 실행하면 동작합니다.
 
 1. `./gradlew test`
 2. Docker 이미지 빌드
 3. GHCR에 `latest`, commit SHA 태그 푸시
-4. SSH 서버에 운영 Compose 파일과 FCM Compose 파일 업로드
-5. 서버 `.env`에서 `FCM_ENABLED=true`이면 FCM Compose 파일을 추가합니다. 값이 `false`이거나 비어 있으면 운영 Compose 파일만 사용합니다.
-6. 선택한 Compose 설정 검증 및 이미지 다운로드. FCM을 켠 경우 앱 컨테이너에서 키 파일을 읽을 수 있는지도 확인합니다. 검증에 실패하면 `docker compose up -d` 전에 배포를 중단합니다.
-7. 선택한 Compose 파일로 `docker compose up -d` 실행
+4. `PROD_ENV_FILE`을 해석하고 `FCM_ENABLED=true`인 경우 FCM JSON을 검증합니다.
+5. 서버 호스트 키를 확인한 SSH 연결로 Compose 설정과 운영 환경 파일을 전송합니다. FCM을 켠 경우 JSON도 전송합니다.
+6. 서버의 임시 디렉터리에서 Compose 설정을 확인하고 해당 커밋의 이미지를 다운로드합니다. FCM을 켠 경우 앱 컨테이너의 실행 사용자로 키 파일 읽기도 확인합니다.
+7. 검증이 끝나면 `DEPLOY_PATH/.env`와 Compose 파일을 갱신하고 앱을 실행합니다. FCM을 켠 경우에만 오버레이를 적용합니다.
 
 이미지 이름은 `ghcr.io/<owner>/<repo>` 형식이며, Actions에서 저장소 이름을 소문자로 변환해 사용합니다.
 
@@ -54,8 +54,11 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 | `SERVER_USER` | SSH 사용자 |
 | `SERVER_SSH_KEY` | SSH private key |
 | `DEPLOY_PATH` | 서버 배포 경로. 예: `/opt/discpedia` |
+| `SERVER_KNOWN_HOSTS` | 위 서버 주소와 포트에 대응하는, 검증된 OpenSSH `known_hosts` 행 |
+| `PROD_ENV_FILE` | 운영 `.env` 전체 내용 |
+| `FCM_CREDENTIALS_JSON` | `FCM_ENABLED=true`일 때 필요한 Firebase 서비스 계정 JSON 전체 내용 |
 
-운영 `.env`는 `deploy/.env.prod.example`을 참고해 서버의 `DEPLOY_PATH/.env`에 직접 만듭니다. GitHub Actions는 이 파일을 업로드하거나 덮어쓰지 않습니다. 최소한 다음 값은 운영 값으로 바꿔야 합니다.
+`PROD_ENV_FILE`은 [운영 예시](../deploy/.env.prod.example)를 참고해 실제 값이 들어 있는 운영 `.env` 전체로 등록합니다. 기존 서버에서 이전할 때는 기존 DB·OAuth·JWT 값과 운영 URL을 유지하세요. `${...}` 같은 문자가 있는 비밀값을 그대로 읽어야 한다면 작은따옴표로 감쌉니다. 예시에서 교체하거나 확인할 값은 다음과 같습니다.
 
 - `MYSQL_ROOT_PASSWORD`
 - `DB_USERNAME`
@@ -70,9 +73,17 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 - `APP_OAUTH_REDIRECT_BASE_URLS` (`http://localhost:5173`, `https://discpedia-frontend.vercel.app`처럼 OAuth 인가 코드가 돌아올 프론트엔드 callback base URL들을 쉼표로 구분)
 - `APP_CORS_ALLOWED_ORIGINS` (`https://api.example.com`, `https://example.com`, `http://<EC2_PUBLIC_IP>:8080`처럼 Swagger UI 또는 프론트엔드를 여는 Origin을 쉼표로 구분)
 
-FCM 기기 푸시를 사용하려면 서버 `.env`에 `FCM_ENABLED=true`, `FIREBASE_PROJECT_ID`, `FCM_CREDENTIALS_HOST_PATH`를 설정하세요. JSON 키 파일은 서버에 직접 보관합니다. [FCM 서버 설정](fcm.md#서버-설정)
+기기 푸시를 사용하려면 `PROD_ENV_FILE`에 `FCM_ENABLED=true`와 `FIREBASE_PROJECT_ID=discpedia-a724c`를 넣고, `FCM_CREDENTIALS_JSON`에 서비스 계정 JSON 원문을 저장합니다. 배포 시 `FCM_CREDENTIALS_HOST_PATH`와 컨테이너의 `GOOGLE_APPLICATION_CREDENTIALS`를 자동으로 지정합니다. `FCM_ENABLED=false`이면 인앱 알림을 계속 사용하며, 배포가 관리하던 서버의 키 파일은 서비스 갱신 후 삭제합니다. [FCM 서버 설정](fcm.md#서버-설정)
 
-`DISCPEDIA_IMAGE`는 `ghcr.io/<owner>/<repo>:latest`로 설정합니다. Actions 배포 중에는 현재 저장소의 이미지 주소를 환경 변수로 전달하며, 서버의 `.env`를 수정하지 않습니다. GitHub Secrets에 남아 있는 기존 `PROD_ENV_FILE`은 서버 `.env`를 준비한 뒤 삭제할 수 있습니다.
+`DISCPEDIA_IMAGE`는 배포가 커밋 SHA 태그로 지정합니다. 파일을 준비했다면 CLI로도 등록할 수 있습니다.
+
+```bash
+gh secret set PROD_ENV_FILE -R DiscPedia/discpedia-backend < /secure/path/production.env
+gh secret set SERVER_KNOWN_HOSTS -R DiscPedia/discpedia-backend < /secure/path/server.known_hosts
+gh secret set FCM_CREDENTIALS_JSON -R DiscPedia/discpedia-backend < /secure/path/fcm-credentials.json
+```
+
+`SERVER_KNOWN_HOSTS`에는 기존에 신원을 검증해 둔 SSH 호스트 키를 사용합니다. 기존 기록을 추출할 때 포트가 22면 `ssh-keygen -F '호스트'`, 다른 포트면 `ssh-keygen -F '[호스트]:포트'`를 사용합니다. 기록이 없다면 신뢰할 수 있는 서버 콘솔에서 `/etc/ssh/ssh_host_ed25519_key.pub`를 확인하고 동일한 주소 형식으로 행을 구성합니다. 서버나 호스트 키가 바뀌면 이 Secret도 갱신합니다.
 
 ## 서버 최초 준비
 
@@ -84,13 +95,9 @@ docker compose version
 sudo mkdir -p /opt/discpedia
 sudo chown "$USER":"$USER" /opt/discpedia
 cd /opt/discpedia
-umask 077
-touch .env
-chmod 600 .env
-${EDITOR:-vi} .env
 ```
 
-`.env`에는 `deploy/.env.prod.example`의 항목을 복사하고 실제 운영 값을 입력합니다. 비밀값을 명령행 인수나 Git 저장소에 넣지 마세요. 첫 배포 전에 `.env`를 완성해야 합니다. 설정을 수정한 뒤에는 `Build and Deploy` 워크플로를 수동으로 다시 실행하면 앱에 적용됩니다. MySQL 초기화 이후에는 `.env`의 DB 비밀번호만 바꿔도 기존 DB 사용자 비밀번호가 바뀌지 않으므로 별도 변경 작업이 필요합니다.
+이후 설정 변경은 GitHub Secrets에서 하고 `Build and Deploy`를 수동으로 다시 실행합니다. MySQL 초기화 이후에는 `PROD_ENV_FILE`의 DB 비밀번호를 수정하는 것과 별도로 기존 DB 사용자 비밀번호도 변경해야 합니다.
 
 방화벽 또는 클라우드 보안 그룹에서 SSH 포트와 앱 포트(기본 `8080`)를 허용합니다.
 

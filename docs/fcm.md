@@ -22,14 +22,14 @@ FCM_CREDENTIALS_HOST_PATH='/absolute/path/to/fcm-credentials.json'
 
 ## Docker Compose에서 자격 증명 연결
 
-JSON 자격 증명을 쓰는 경우 `.env`에 `FCM_ENABLED=true`, `FIREBASE_PROJECT_ID=discpedia-a724c`, `FCM_CREDENTIALS_HOST_PATH`를 설정한다. 호스트 경로는 Git 외부의 파일을 가리킨다. [FCM Compose 설정](../deploy/docker-compose.fcm.yml)은 앱에만 `fcm_credentials`를 마운트하고 ADC의 컨테이너 경로를 지정한다.
+로컬 Docker Compose에서는 `.env`에 `FCM_ENABLED=true`, `FIREBASE_PROJECT_ID=discpedia-a724c`, `FCM_CREDENTIALS_HOST_PATH`를 설정한다. 호스트 경로는 Git 외부의 파일을 가리킨다. [FCM Compose 설정](../deploy/docker-compose.fcm.yml)은 앱에만 `fcm_credentials`를 마운트하고 ADC의 컨테이너 경로를 지정한다.
 
 ```bash
 docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml config --quiet
 docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up -d --build app
 ```
 
-운영 배포 워크플로는 `docker-compose.fcm.yml`을 서버 배포 디렉터리에 올리고 `FCM_ENABLED=true`인 경우에만 명시적으로 적용한다. 예전에 서버에 `docker-compose.override.yml`을 복사했다면 정리할 수 있다. Linux에서는 컨테이너의 `discpedia` 실행 사용자에 JSON 파일 읽기 권한을 부여한다. Docker Compose는 호스트 파일을 읽기 전용으로 마운트하며, 워크플로는 앱 컨테이너의 실행 사용자로 파일 읽기를 확인한다. [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
+운영에서는 GitHub Actions Secrets의 `PROD_ENV_FILE`에 `FCM_ENABLED=true`, `FIREBASE_PROJECT_ID=discpedia-a724c`를 넣고 `FCM_CREDENTIALS_JSON`에 서비스 계정 JSON을 등록한다. 워크플로는 FCM을 켰을 때만 키를 전송한다. 컨테이너에서 읽을 수 있는지 확인한 뒤 서버의 접근 제한된 디렉터리에 키를 설치하고 오버레이를 적용한다. [운영 배포 설정](docker-ci-cd.md#github-secrets)
 
 ## 모바일 또는 웹 앱 연결
 
