@@ -23,7 +23,9 @@ YES24_TIMEOUT=5s
 | `GET /api/v1/catalog/new-releases` | `GET /v1/category/newproduct` | 음반 카테고리 `003`을 등록일순으로 조회한다. 매체·장르 필터는 최근 최대 200건을 대상으로 적용하고 5분간 메모리에 보관한다. |
 | `GET /api/v1/catalog/used` | 연동 전 | 예스24 모드에서 `503 USED_MARKET_UNAVAILABLE`을 반환한다. |
 
-기존 `/api/v1/aladin` 경로는 같은 응답을 제공하는 호환 경로다. 기존 `aladinItemId` JSON 필드 및 DB 열의 이름을 유지한다. 예스24 상품에 부여한 DiscPedia 음반 ID는 검색 결과에서 받아 상세, 리뷰, 컬렉션에 그대로 사용한다. 기존 알라딘 음반은 저장된 상품 스냅샷을 조회한다. 두 공급처의 같은 판본을 자동 연결하는 기능은 후속 작업이다. [클라이언트 API 명세](discpedia-client-api-spec.md)
+기존 `/api/v1/aladin` 경로는 같은 응답을 제공하는 호환 경로다. 기존 `aladinItemId` JSON 필드 및 DB 열의 이름을 유지한다. 예스24 상품에 부여한 DiscPedia 음반 ID는 검색 결과에서 받아 상세, 리뷰, 컬렉션에 그대로 사용한다. 기존 알라딘 음반은 저장된 상품 스냅샷을 조회한다. [클라이언트 API 명세](discpedia-client-api-spec.md)
+
+출시 시 기존 DB와 음반 ID를 그대로 사용한다. 기존 알라딘 리뷰·컬렉션·위시리스트는 기존 음반 ID에 남으며, 예스24 상품 상세는 예스24에 할당된 음반 ID의 기록을 사용한다. [출시 DB 유지 결정](discpedia-client-api-implementation-plan.md#출시-db-유지-결정)
 
 `goodsType`은 LP/CD 구분에, `goodsSortNm`은 DiscPedia 장르 분류에 사용한다. `publishDate`는 발매일이며 응답에서 `YYYY-MM-DD`로 정규화한다. `itemStatus`는 음반 상세의 `stockStatus`로 반환한다. 상품 링크는 예스24 원본 상세 링크를 제공한다. [예스24 검색](https://developers.yes24.com/api-doc/goods-item-list) · [상품 상세](https://developers.yes24.com/api-doc/goods-item-detail) · [신상품 조회](https://developers.yes24.com/api-doc/category-newproduct)
 
@@ -34,6 +36,10 @@ YES24_TIMEOUT=5s
 - 검정치마 *TEAM BABY* 동일 LP 판본의 신품 및 중고 상품에 같은 바코드가 있었지만, 제목·바코드 검색과 바코드 상세 조회에서는 신품만 반환됐다. 확인한 API로는 음반별 판매 중 매물 전체, 최저가, 매물 수를 확보할 수 없었다. 매물 ID가 있는 경우 조회되는 가격은 등록 판매가이며 거래 체결가는 제공되지 않는다. [중고 매물 사례](https://www.yes24.com/product/goods/117228145) · [예스24 API 카탈로그](https://developers.yes24.com/docs/catalog)
 
 현재 포트폴리오는 저장 시세와 컬렉션 추정가를 사용한다. 시세 수집을 재개하려면 공급처와 판본 매칭, 가격 집계 범위를 확정해야 한다. [포트폴리오 평가 정책](portfolio.md#가격-평가-정책)
+
+## 일별 중고 가격 수집
+
+예스24 상품 상세에 표시되는 중고 최저가와 매물 수를 등록된 DiscPedia 음반 ID별로 읽는다. `MARKET_PRICE_SCHEDULING_ENABLED=true`에서 수집 스케줄러를 켤 수 있으며, `MARKET_PRICE_CRON` 기본값은 한국시간 03:10이다. 자동 조회와 가격 이력 보관·표시가 허용되는 범위에서 활성화한다. 중고 상품 상세 링크는 요약과 음반 ID가 일치하는지 확인하는 데만 사용한다. 요약을 확인할 수 없는 날은 기록하지 않는다. [구현 계획](discpedia-client-api-implementation-plan.md#중고-마켓-및-시세-구현-계획)
 
 ## 신보·예약판매 알림
 

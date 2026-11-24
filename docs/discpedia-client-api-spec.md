@@ -90,6 +90,8 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 
 `albumId`와 기존 JSON 필드명 `aladinItemId`는 DiscPedia에서 사용하는 동일한 숫자 ID다. 클라이언트는 검색·신보 응답에 포함된 ID를 그대로 상세, 리뷰, 위시리스트, 컬렉션에 전달한다. 기존 알라딘 ID는 그대로 사용하며, 예스24 상품에는 기존 ID와 겹치지 않는 별도 범위를 사용한다. 기존 알라딘 음반 상세는 DB에 남은 신보·컬렉션·리뷰의 상품 정보로 조회한다.
 
+리뷰와 컬렉션(위시리스트 포함)은 저장된 음반 ID를 기준으로 조회한다. 알라딘과 예스24에 같은 판본이 있어도 각 상품은 별개의 음반 ID로 조회된다. [출시 DB 유지 결정](discpedia-client-api-implementation-plan.md#출시-db-유지-결정)
+
 ## Endpoint 요약
 
 | 영역 | Method | Endpoint | 설명 | 인증 |

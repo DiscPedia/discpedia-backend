@@ -15,6 +15,15 @@ class Yes24ClientConfig {
 
 	@Bean
 	RestClient yes24RestClient(@Value("${yes24.timeout:5s}") Duration timeout) {
+		return client("https://apis.yes24.com/v1", timeout);
+	}
+
+	@Bean
+	RestClient yes24ProductRestClient(@Value("${yes24.timeout:5s}") Duration timeout) {
+		return client("https://www.yes24.com", timeout);
+	}
+
+	private static RestClient client(String baseUrl, Duration timeout) {
 		var httpClient = HttpClient.newBuilder()
 				.connectTimeout(timeout)
 				.followRedirects(HttpClient.Redirect.NEVER)
@@ -22,7 +31,7 @@ class Yes24ClientConfig {
 		var requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		requestFactory.setReadTimeout(timeout);
 		return RestClient.builder()
-				.baseUrl("https://apis.yes24.com/v1")
+				.baseUrl(baseUrl)
 				.requestFactory(requestFactory)
 				.build();
 	}
