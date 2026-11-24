@@ -121,7 +121,8 @@ class V1P2ApiContractTests {
 		boolean implemented() {
 			return relativePath.equals("/me/notification-settings") || relativePath.startsWith("/notifications")
 					|| relativePath.startsWith("/me/push-devices")
-					|| relativePath.equals("/albums/{albumId}/market-prices");
+					|| relativePath.equals("/albums/{albumId}/market-prices")
+					|| (method.equals("GET") && relativePath.equals("/me/price-alerts"));
 		}
 
 		String path() {

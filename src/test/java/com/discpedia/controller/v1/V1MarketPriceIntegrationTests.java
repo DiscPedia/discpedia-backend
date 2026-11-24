@@ -7,7 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
+import com.discpedia.dto.v1.P2ApiEnums.PriceAlertCondition;
+import com.discpedia.dto.v1.P2ApiEnums.PriceAlertRepeatPolicy;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
+import com.discpedia.entity.PriceAlertEntity;
+import com.discpedia.entity.UserEntity;
+import com.discpedia.repository.PriceAlertRepository;
+import com.discpedia.repository.UserRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.service.catalog.CatalogAlbum;
 import com.discpedia.service.catalog.CatalogClient;
@@ -37,6 +44,10 @@ class V1MarketPriceIntegrationTests {
 	private MockMvc mvc;
 	@Autowired
 	private MarketPriceSnapshotRepository prices;
+	@Autowired
+	private UserRepository users;
+	@Autowired
+	private PriceAlertRepository alerts;
 	@MockitoBean
 	private CatalogClient catalog;
 	@MockitoBean
@@ -78,5 +89,30 @@ class V1MarketPriceIntegrationTests {
 		mvc.perform(get("/api/v1/albums/3/market-prices").with(jwt()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.data.errorCode").value("ALBUM_NOT_FOUND"));
+	}
+
+	@Test
+	void listsOnlyTheCallersAlertsInUpdatedOrderAndFiltersByActive() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "alert-owner", "alert-owner@example.com", "Owner", null));
+		var other = users.save(UserEntity.oauth("google", "alert-other", "alert-other@example.com", "Other", null));
+		var active = alerts.save(alert(owner, true, NOW.minusSeconds(60)));
+		var inactive = alerts.save(alert(owner, false, NOW));
+		alerts.save(alert(other, true, NOW));
+
+		var authenticated = jwt().jwt(token -> token.subject(owner.getId().toString()));
+		mvc.perform(get("/api/v1/me/price-alerts").with(authenticated))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(2))
+				.andExpect(jsonPath("$.data.items[0].priceAlertId").value(inactive.getId()));
+		mvc.perform(get("/api/v1/me/price-alerts").param("active", "true").with(authenticated))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].priceAlertId").value(active.getId()))
+				.andExpect(jsonPath("$.data.items[0].album.aladinItemId").value(ALBUM_ID));
+	}
+
+	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {
+		return PriceAlertEntity.create(owner, ALBUM_ID, "Test LP", "Test artist", null, MediaType.LP, MusicGenre.JAZZ,
+				PriceAlertCondition.AT_OR_BELOW, 35_000, null, PriceAlertRepeatPolicy.ONCE, active, now);
 	}
 }

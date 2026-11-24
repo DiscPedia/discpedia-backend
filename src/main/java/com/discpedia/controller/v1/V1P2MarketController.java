@@ -16,10 +16,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.discpedia.service.v1.V1MarketPriceService;
+import com.discpedia.service.v1.V1PriceAlertService;
 import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class V1P2MarketController {
 
 	private final V1MarketPriceService marketPrices;
+	private final V1PriceAlertService priceAlerts;
 
 	@GetMapping("/albums/{albumId}/market-prices")
 	@Operation(summary = "음반 시세 이력/차트 조회", description = "저장된 일별 중고 시세를 날짜순으로 조회합니다.")
@@ -49,16 +53,15 @@ public class V1P2MarketController {
 	}
 
 	@GetMapping("/me/price-alerts")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE)))
-	@Operation(summary = P2ApiContract.STATUS + " 내 시세 알림 조건 목록", description = P2ApiContract.DESCRIPTION + " 최근 수정순.")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "내 시세 알림 조건 목록", description = "본인의 조건을 최근 수정순으로 조회합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
 	public ApiResponse<PageResponse<PriceAlertResponse>> priceAlerts(
+			@AuthenticationPrincipal Jwt jwt,
 			@RequestParam(required = false) Boolean active,
 			@RequestParam(defaultValue = "0") @Schema(minimum = "0") int page,
 			@RequestParam(defaultValue = "20") @Schema(minimum = "1", maximum = "50") int size) {
-		throw P2ApiContract.notImplemented();
+		return ApiResponse.ok("Price alerts retrieved",
+				priceAlerts.list(Long.parseLong(jwt.getSubject()), active, page, size));
 	}
 
 	@PostMapping("/albums/{albumId}/price-alerts")

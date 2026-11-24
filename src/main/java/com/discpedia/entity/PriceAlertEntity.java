@@ -1,0 +1,106 @@
+package com.discpedia.entity;
+
+import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
+import com.discpedia.dto.v1.P2ApiEnums.PriceAlertCondition;
+import com.discpedia.dto.v1.P2ApiEnums.PriceAlertRepeatPolicy;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Entity
+@Table(name = "price_alerts", indexes = {
+		@Index(name = "ix_price_alerts_user_updated", columnList = "user_id, updated_at, id"),
+		@Index(name = "ix_price_alerts_album_active", columnList = "album_id, active")
+})
+public class PriceAlertEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "user_id", nullable = false, updatable = false)
+	private UserEntity user;
+
+	@Column(name = "album_id", nullable = false, updatable = false)
+	private long albumId;
+
+	@Column(nullable = false, length = 300)
+	private String albumTitle;
+
+	@Column(nullable = false, length = 300)
+	private String albumArtist;
+
+	@Column(length = 1000)
+	private String albumCoverUrl;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private MediaType albumMediaType;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 30)
+	private MusicGenre albumGenre;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "condition_type", nullable = false, length = 24)
+	private PriceAlertCondition condition;
+
+	private Integer targetPrice;
+
+	@Column(precision = 38, scale = 18)
+	private BigDecimal changeRateThreshold;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 10)
+	private PriceAlertRepeatPolicy repeatPolicy;
+
+	@Column(nullable = false)
+	private boolean active;
+
+	private Instant lastTriggeredAt;
+
+	@Column(nullable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(nullable = false)
+	private Instant updatedAt;
+
+	public static PriceAlertEntity create(UserEntity user, long albumId, String title, String artist, String coverUrl,
+			MediaType mediaType, MusicGenre genre, PriceAlertCondition condition, Integer targetPrice,
+			BigDecimal changeRateThreshold, PriceAlertRepeatPolicy repeatPolicy, boolean active, Instant now) {
+		var alert = new PriceAlertEntity();
+		alert.user = user;
+		alert.albumId = albumId;
+		alert.albumTitle = title;
+		alert.albumArtist = artist;
+		alert.albumCoverUrl = coverUrl;
+		alert.albumMediaType = mediaType;
+		alert.albumGenre = genre;
+		alert.condition = condition;
+		alert.targetPrice = targetPrice;
+		alert.changeRateThreshold = changeRateThreshold;
+		alert.repeatPolicy = repeatPolicy;
+		alert.active = active;
+		alert.createdAt = now;
+		alert.updatedAt = now;
+		return alert;
+	}
+}
