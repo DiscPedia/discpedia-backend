@@ -1,6 +1,7 @@
 package com.discpedia.repository;
 
 import com.discpedia.entity.PriceAlertEntity;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,4 +15,7 @@ public interface PriceAlertRepository extends JpaRepository<PriceAlertEntity, Lo
 			and (:active is null or a.active = :active)
 			""")
 	Page<PriceAlertEntity> findForUser(@Param("userId") long userId, @Param("active") Boolean active, Pageable pageable);
+
+	@Query("select distinct a.albumId from PriceAlertEntity a where a.active = true")
+	List<Long> findActiveAlbumIds();
 }

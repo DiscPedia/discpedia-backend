@@ -3,6 +3,7 @@ package com.discpedia.controller.v1;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +110,24 @@ class V1MarketPriceIntegrationTests {
 				.andExpect(jsonPath("$.data.totalItems").value(1))
 				.andExpect(jsonPath("$.data.items[0].priceAlertId").value(active.getId()))
 				.andExpect(jsonPath("$.data.items[0].album.aladinItemId").value(ALBUM_ID));
+	}
+
+	@Test
+	void createsAnAlertWithoutACollectionAndRejectsIncompatibleThresholds() throws Exception {
+		var owner = users.save(UserEntity.oauth("google", "alert-create", "alert-create@example.com", "Owner", null));
+		var authenticated = jwt().jwt(token -> token.subject(owner.getId().toString()));
+		var endpoint = "/api/v1/albums/{id}/price-alerts";
+		var json = org.springframework.http.MediaType.APPLICATION_JSON;
+
+		mvc.perform(post(endpoint, ALBUM_ID).with(authenticated).contentType(json).content("""
+				{"condition":"AT_OR_BELOW","targetPrice":35000,"repeatPolicy":"ONCE","active":true}
+				""")).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.album.aladinItemId").value(ALBUM_ID))
+				.andExpect(jsonPath("$.data.targetPrice").value(35_000));
+		mvc.perform(post(endpoint, ALBUM_ID).with(authenticated).contentType(json).content("""
+				{"condition":"CHANGE_RATE_DOWN","targetPrice":35000,"changeRateThreshold":10,"repeatPolicy":"ONCE","active":true}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_PRICE_ALERT_CONDITION"));
 	}
 
 	private static PriceAlertEntity alert(UserEntity owner, boolean active, Instant now) {

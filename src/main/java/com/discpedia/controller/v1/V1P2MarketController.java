@@ -20,7 +20,9 @@ import com.discpedia.service.v1.V1PriceAlertService;
 import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -65,14 +67,13 @@ public class V1P2MarketController {
 	}
 
 	@PostMapping("/albums/{albumId}/price-alerts")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE)))
-	@Operation(summary = P2ApiContract.STATUS + " 시세 알림 조건 등록", description = P2ApiContract.DESCRIPTION + " 목표가 또는 변동률 조건.")
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "구현 예정 응답", useReturnTypeSchema = true)
-	public ApiResponse<PriceAlertResponse> createPriceAlert(
-			@PathVariable Long albumId, @RequestBody CreatePriceAlertRequest request) {
-		throw P2ApiContract.notImplemented();
+	@Operation(summary = "시세 알림 조건 등록", description = "목표가 또는 변동률 조건을 등록합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "성공", useReturnTypeSchema = true)
+	public ResponseEntity<ApiResponse<PriceAlertResponse>> createPriceAlert(
+			@AuthenticationPrincipal Jwt jwt, @PathVariable Long albumId,
+			@RequestBody CreatePriceAlertRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Price alert created",
+				priceAlerts.create(Long.parseLong(jwt.getSubject()), albumId, request)));
 	}
 
 	@PatchMapping("/price-alerts/{priceAlertId}")

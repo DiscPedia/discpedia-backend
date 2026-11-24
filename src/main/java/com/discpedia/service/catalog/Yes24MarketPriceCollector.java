@@ -4,6 +4,7 @@ import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
+import com.discpedia.repository.PriceAlertRepository;
 import com.discpedia.service.portfolio.CollectionValuationService;
 import com.discpedia.service.portfolio.MarketPriceSnapshotStore;
 import java.time.Clock;
@@ -27,6 +28,7 @@ class Yes24MarketPriceCollector {
 
 	private final Yes24UsedPriceClient client;
 	private final CollectionItemRepository collections;
+	private final PriceAlertRepository alerts;
 	private final MarketPriceSnapshotRepository snapshots;
 	private final MarketPriceSnapshotStore store;
 	private final Clock clock;
@@ -35,6 +37,7 @@ class Yes24MarketPriceCollector {
 	void collect() {
 		var ids = new TreeSet<>(collections.findAlbumIdsByStatus(CollectionStatus.OWNED));
 		ids.addAll(collections.findAlbumIdsByStatus(CollectionStatus.WISHLIST));
+		ids.addAll(alerts.findActiveAlbumIds());
 		int saved = 0;
 		int skipped = 0;
 		int failed = 0;
