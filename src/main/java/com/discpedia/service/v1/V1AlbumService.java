@@ -7,6 +7,10 @@ import com.discpedia.dto.v1.V1AlbumDtos.AlbumSearchResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumUsedInfoResponse;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ReviewRepository;
+import com.discpedia.repository.MarketPriceSnapshotRepository;
+import com.discpedia.service.portfolio.CollectionValuationService;
+import java.time.Clock;
+import java.time.LocalDate;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import com.discpedia.service.catalog.CatalogAlbum;
 import com.discpedia.service.catalog.CatalogClient;
@@ -22,6 +26,8 @@ public class V1AlbumService {
 	private final CatalogClient catalog;
 	private final AladinUsedMusicClient usedMusic;
 	private final ReviewRepository reviewRepository;
+	private final MarketPriceSnapshotRepository prices;
+	private final Clock clock;
 
 	public AlbumSearchResponse searchAlbums(String query, String artist, int limit, int offset) {
 		validateSearchParameters(limit, offset);
@@ -40,7 +46,7 @@ public class V1AlbumService {
 				album.salePrice(), album.listPrice(), album.description(), album.isbn(), album.isbn13(),
 				album.mallType(), album.stockStatus(), album.mileage(), album.salesPoint(), album.adult(),
 				album.fixedPrice(), album.customerReviewRank(), album.extraInfo(),
-				usedInfo(albumId), V1AlbumMapper.reviewSummary(reviews));
+				usedInfo(album), V1AlbumMapper.reviewSummary(reviews));
 	}
 
 	CatalogAlbum requireAlbum(long albumId) {
@@ -48,14 +54,22 @@ public class V1AlbumService {
 				.orElseThrow(() -> new V1ApiException(HttpStatus.NOT_FOUND, "ALBUM_NOT_FOUND", "Album not found"));
 	}
 
-	private AlbumUsedInfoResponse usedInfo(Long albumId) {
+	private AlbumUsedInfoResponse usedInfo(CatalogAlbum album) {
+		long albumId = album.id();
+		if (usedMusic.isUnavailable()) {
+			var today = LocalDate.ofInstant(clock.instant(), CollectionValuationService.ZONE);
+			return prices.findFirstByAladinItemIdAndSnapshotDateLessThanEqualOrderBySnapshotDateDesc(albumId, today)
+					.map(snapshot -> new AlbumUsedInfoResponse(nullToZero(snapshot.getRepresentativePrice()),
+							album.listPrice(), null, null, snapshot.getListingCount(), snapshot.getSnapshotDate()))
+					.orElseGet(() -> new AlbumUsedInfoResponse(0, 0, null, null, null, null));
+		}
 		AladinUsedMusicResponse response = usedMusic.fetchUsedMusicDetail(albumId);
 		var item = response == null || response.items().isEmpty() ? null : response.items().get(0);
-		if (item == null || !albumId.equals(item.itemId())) {
-			return new AlbumUsedInfoResponse(0, 0, null, null);
+		if (item == null || !Long.valueOf(albumId).equals(item.itemId())) {
+			return new AlbumUsedInfoResponse(0, 0, null, null, null, null);
 		}
 		return new AlbumUsedInfoResponse(
-				nullToZero(item.priceSales()), nullToZero(item.priceStandard()), item.usedType(), item.subInfo());
+				nullToZero(item.priceSales()), nullToZero(item.priceStandard()), item.usedType(), item.subInfo(), null, null);
 	}
 
 	private static AlbumResponse toAlbumResponse(CatalogAlbum item) {

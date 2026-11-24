@@ -134,7 +134,7 @@ class V1AladinControllerTests {
 						true,
 						0,
 						null,
-						new AlbumUsedInfoResponse(39000, 55000, "userUsed", null),
+						new AlbumUsedInfoResponse(39000, 55000, "userUsed", null, null, null),
 						new ReviewSummaryResponse(4.5, 2, Map.of("5", 1, "4", 1, "3", 0, "2", 0, "1", 0))));
 		V1AladinController controller = new V1AladinController(v1AlbumService, v1NewReleaseService, v1MarketService);
 
