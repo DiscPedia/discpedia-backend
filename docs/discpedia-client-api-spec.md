@@ -4,7 +4,7 @@
 
 이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
 
-P2(2학기) 기능의 계약은 [P2 API 명세](discpedia-p2-api-spec.md)를 참고한다. 예스24 신보·예약판매 인앱 알림, FCM 기기 등록·해제와 푸시 발송을 지원한다. 중고 시세 고도화와 공연 관람 기록에 해당하는 14개 API는 `501 P2_NOT_IMPLEMENTED`를 반환한다.
+P2(2학기) 기능의 계약은 [P2 API 명세](discpedia-p2-api-spec.md)를 참고한다. 예스24 신보·예약판매 인앱 알림, FCM 기기 등록·해제와 푸시 발송, 시세 차트·가격 알림·급등락 조회를 지원한다. 구현 전인 공연 관람 기록 8개 API는 `501 P2_NOT_IMPLEMENTED`를 반환한다.
 
 `GET /portfolio/report`는 보유 음반의 사용자별 가치 이력을 제공한다. [내 포트폴리오](portfolio.md)
 
@@ -122,7 +122,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Portfolio | GET | `/portfolio/report` | 내 총 가치·월별 추이·장르 분포 | Y |
-| Market | GET | `/catalog/used` | 중고 거래 음반 목록. 예스24 모드에서는 503 | Y |
+| Market | GET | `/catalog/used` | 판매 중인 예스24 중고 음반 베스트셀러 목록 | Y |
 
 ## 인증 API
 
