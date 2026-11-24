@@ -81,6 +81,26 @@ class V1PortfolioIntegrationTests {
 	}
 
 	@Test
+	void collectionListComparesLatestAndPreviousValidPricesAndNullsMissingComparison() throws Exception {
+		var owner = user("collection-market-change");
+		collections.save(item(owner, 1007L, CollectionStatus.OWNED, "음반>팝", 50_000));
+		collections.save(item(owner, 1008L, CollectionStatus.OWNED, "음반>팝", 30_000));
+		prices.save(MarketPriceSnapshotEntity.create(1007L, TODAY.minusDays(2), 40_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(1007L, TODAY.minusDays(1), null, 0, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(1007L, TODAY, 32_000, 1, NOW));
+		prices.save(MarketPriceSnapshotEntity.create(1008L, TODAY, 29_000, 1, NOW));
+		var auth = jwt().jwt(token -> token.subject(owner.getId().toString()));
+
+		mockMvc.perform(get("/api/v1/collections").param("sort", "id,asc").with(auth))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].currentEstimatedPrice").value(32_000))
+				.andExpect(jsonPath("$.data.items[0].priceChangeAmount").value(-8_000))
+				.andExpect(jsonPath("$.data.items[0].priceChangeRate").value(-20.0))
+				.andExpect(jsonPath("$.data.items[1].currentEstimatedPrice").value(29_000))
+				.andExpect(jsonPath("$.data.items[1].priceChangeAmount").doesNotExist());
+	}
+
+	@Test
 	void returnsOwnedValueGenreCountsAndMonthlyHistoryWithoutWishlistOrOtherUsers() throws Exception {
 		UserEntity user = user("portfolio-owner");
 		collections.save(item(user, 1001L, CollectionStatus.OWNED, "음반>록", 50000));

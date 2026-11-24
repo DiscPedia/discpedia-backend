@@ -6,6 +6,7 @@ import com.discpedia.dto.v1.ApiEnums.MediaType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public final class V1CollectionDtos {
@@ -42,8 +43,8 @@ public final class V1CollectionDtos {
 			AlbumCondition condition,
 			@Schema(example = "45000") int purchasePrice,
 			@Schema(example = "55000") int currentEstimatedPrice,
-			@Schema(example = "22.0") double priceChangeRate,
-			@Schema(example = "10000") int priceChangeAmount) {
+			@Schema(nullable = true, example = "22.0") BigDecimal priceChangeRate,
+			@Schema(nullable = true, example = "10000") Integer priceChangeAmount) {
 	}
 
 	public record CreateCollectionRequest(

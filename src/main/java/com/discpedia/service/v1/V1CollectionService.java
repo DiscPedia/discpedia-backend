@@ -18,6 +18,7 @@ import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.service.catalog.CatalogClient;
 import com.discpedia.service.portfolio.CollectionValuationService;
+import com.discpedia.service.portfolio.CollectionValuationService.MarketValue;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -64,8 +65,8 @@ public class V1CollectionService {
 				status,
 				blankToNull(q),
 				V1PageSupport.pageRequest(page, size, sort));
-		Map<Long, Integer> prices = valuation.prices(items.getContent());
-		return V1PageSupport.toResponse(items, item -> toItemResponse(item, valuation.price(item, prices)));
+		var values = valuation.marketValues(items.getContent());
+		return V1PageSupport.toResponse(items, item -> toItemResponse(item, marketValue(item, values)));
 	}
 
 	@Transactional
@@ -146,7 +147,7 @@ public class V1CollectionService {
 		return toDetail(item, valuation.price(item, valuation.prices(List.of(item))));
 	}
 
-	private static CollectionItemResponse toItemResponse(CollectionItemEntity item, int price) {
+	private static CollectionItemResponse toItemResponse(CollectionItemEntity item, MarketValue value) {
 		return new CollectionItemResponse(
 				item.getId(),
 				new CollectionAlbumResponse(
@@ -159,9 +160,13 @@ public class V1CollectionService {
 				item.getStatus(),
 				item.getCondition(),
 				item.getPurchasePrice(),
-				price,
-				changeRate(item, price),
-				price - item.getPurchasePrice());
+				value.price(),
+				value.changeRate(),
+				value.changeAmount());
+	}
+
+	private static MarketValue marketValue(CollectionItemEntity item, Map<Long, MarketValue> values) {
+		return values.getOrDefault(item.getAladinItemId(), new MarketValue(item.getCurrentEstimatedPrice(), null));
 	}
 
 	private static CollectionItemDetailResponse toDetail(CollectionItemEntity item, int price) {

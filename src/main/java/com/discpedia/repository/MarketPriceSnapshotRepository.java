@@ -26,6 +26,17 @@ public interface MarketPriceSnapshotRepository extends JpaRepository<MarketPrice
 
 	@Query("""
 			select s from MarketPriceSnapshotEntity s
+			where s.aladinItemId in :albumIds and s.snapshotDate <= :date and s.representativePrice is not null
+				and (select count(n.id) from MarketPriceSnapshotEntity n
+					where n.aladinItemId = s.aladinItemId and n.snapshotDate > s.snapshotDate
+						and n.snapshotDate <= :date and n.representativePrice is not null) < 2
+			order by s.aladinItemId, s.snapshotDate desc
+			""")
+	List<MarketPriceSnapshotEntity> findLatestTwoValidPrices(
+			@Param("albumIds") List<Long> albumIds, @Param("date") LocalDate date);
+
+	@Query("""
+			select s from MarketPriceSnapshotEntity s
 			where s.aladinItemId in :albumIds and s.snapshotDate <= :date
 				and s.representativePrice is not null
 				and not exists (
