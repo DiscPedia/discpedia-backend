@@ -75,6 +75,8 @@ Repository Settings > Secrets and variables > Actions에 다음 값을 등록합
 
 기기 푸시를 사용하려면 `PROD_ENV_FILE`에 `FCM_ENABLED=true`와 `FIREBASE_PROJECT_ID=discpedia-a724c`를 넣고, `FCM_CREDENTIALS_JSON`에 서비스 계정 JSON 원문을 저장합니다. 배포 시 `FCM_CREDENTIALS_HOST_PATH`와 컨테이너의 `GOOGLE_APPLICATION_CREDENTIALS`를 자동으로 지정합니다. `FCM_ENABLED=false`이면 인앱 알림을 계속 사용하며, 배포가 관리하던 서버의 키 파일은 서비스 갱신 후 삭제합니다. [FCM 서버 설정](fcm.md#서버-설정)
 
+운영 Compose는 `MARKET_PRICE_SCHEDULING_ENABLED`가 비어 있으면 예스24 시세 수집을 켭니다. 기본 실행 시각은 한국시간 03:10입니다. 운영에서 수집을 중지하려면 `PROD_ENV_FILE`에 `MARKET_PRICE_SCHEDULING_ENABLED=false`를 지정하고 다시 배포합니다. [예스24 일별 시세 수집](yes24-catalog.md#일별-중고-가격-수집)
+
 `DISCPEDIA_IMAGE`는 배포가 커밋 SHA 태그로 지정합니다. 파일을 준비했다면 CLI로도 등록할 수 있습니다.
 
 ```bash

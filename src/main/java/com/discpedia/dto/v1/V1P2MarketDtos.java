@@ -42,7 +42,7 @@ public final class V1P2MarketDtos {
 			@Schema(nullable = true) LocalDate lastSnapshotDate) {
 	}
 
-	@Schema(name = "P2MarketPriceHistory", description = "[2학기 구현 범위: 구현 전] 시세 이력")
+	@Schema(name = "P2MarketPriceHistory", description = "시세 이력")
 	public record MarketPriceHistoryResponse(
 			MarketAlbumSnapshotResponse album,
 			MarketPeriod period,
@@ -61,7 +61,7 @@ public final class V1P2MarketDtos {
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "true") Boolean active) {
 	}
 
-	@Schema(name = "P2UpdatePriceAlertRequest", description = "보낸 필드만 변경 예정")
+	@Schema(name = "P2UpdatePriceAlertRequest", description = "보낸 필드만 변경")
 	public record UpdatePriceAlertRequest(
 			PriceAlertCondition condition,
 			@Schema(nullable = true, minimum = "1", example = "35000") Integer targetPrice,

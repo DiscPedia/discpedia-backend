@@ -9,6 +9,7 @@ import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.service.aladin.AladinUsedMusicClient;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -23,7 +24,7 @@ class V1MarketServiceTests {
 
 	@Test
 	void returnsLatestUsedMusicFromAladin() throws Exception {
-		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient, Optional.empty());
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20)).thenReturn(new AladinUsedMusicResponse(
 				17541,
 				1,
@@ -59,7 +60,7 @@ class V1MarketServiceTests {
 
 	@Test
 	void clampsPageAndSizeAndMapsUnknownMediaTypeSafely() throws Exception {
-		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient, Optional.empty());
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 50)).thenReturn(new AladinUsedMusicResponse(
 				1,
 				1,
@@ -86,7 +87,7 @@ class V1MarketServiceTests {
 
 	@Test
 	void scansAdditionalUsedMusicPagesWhenFilteringByMediaTypeOnly() throws Exception {
-		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient, Optional.empty());
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 1)).thenReturn(new AladinUsedMusicResponse(
 				2,
 				1,
@@ -125,7 +126,7 @@ class V1MarketServiceTests {
 
 	@Test
 	void filtersUsedMusicByGenreCategoryIdsAndMediaTypeWithDeduplication() throws Exception {
-		V1MarketService service = new V1MarketService(aladinUsedMusicClient);
+		V1MarketService service = new V1MarketService(aladinUsedMusicClient, Optional.empty());
 		when(aladinUsedMusicClient.fetchLatestUsedMusic(1, 20, 6752)).thenReturn(new AladinUsedMusicResponse(
 				2,
 				1,

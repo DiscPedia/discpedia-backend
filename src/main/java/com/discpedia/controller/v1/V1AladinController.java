@@ -68,9 +68,9 @@ public class V1AladinController {
 	}
 
 	@GetMapping("/used")
-	@Operation(summary = "최신 중고 음반 목록")
+	@Operation(summary = "중고 음반 목록", description = "예스24 모드는 판매 중인 중고 베스트셀러를 제공합니다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "503", description = "예스24 모드에서는 USED_MARKET_UNAVAILABLE을 반환합니다.")
+			responseCode = "503", description = "공급처에 연결할 수 없습니다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
 	@SecurityRequirement(name = "bearerAuth")
 	public ApiResponse<PageResponse<MarketAlbumResponse>> usedAlbums(

@@ -2,6 +2,7 @@ package com.discpedia.dto.v1;
 
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
@@ -63,7 +64,9 @@ public final class V1AlbumDtos {
 			@Schema(example = "39000") int usedPrice,
 			@Schema(example = "55000") int originalPrice,
 			@Schema(example = "userUsed") String usedType,
-			JsonNode subInfo) {
+			JsonNode subInfo,
+			@Schema(nullable = true, description = "저장 관측의 중고 매물 수") Integer listingCount,
+			@Schema(nullable = true, description = "한국시간 기준 시세 관측일") LocalDate observedDate) {
 	}
 
 	public record ReviewSummaryResponse(

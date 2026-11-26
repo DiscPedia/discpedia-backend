@@ -75,6 +75,10 @@ app:
   portfolio:
     scheduling-enabled: ${PORTFOLIO_SCHEDULING_ENABLED:true}
     cron: "${PORTFOLIO_SNAPSHOT_CRON:0 30 23 * * *}"
+  market-prices:
+    scheduling-enabled: ${MARKET_PRICE_SCHEDULING_ENABLED:false}
+    cron: "${MARKET_PRICE_CRON:0 10 3 * * *}"
+    run-on-startup: ${MARKET_PRICE_RUN_ON_STARTUP:false}
   openapi:
     server-url: ${APP_OPENAPI_SERVER_URL:}
   oauth:

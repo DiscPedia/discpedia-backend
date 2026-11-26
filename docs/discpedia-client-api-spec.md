@@ -4,7 +4,7 @@
 
 이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
 
-P2(2학기) 기능의 계약은 [P2 API 명세](discpedia-p2-api-spec.md)를 참고한다. 예스24 신보·예약판매 인앱 알림, FCM 기기 등록·해제와 푸시 발송을 지원한다. 중고 시세 고도화와 공연 관람 기록에 해당하는 14개 API는 `501 P2_NOT_IMPLEMENTED`를 반환한다.
+P2(2학기) 기능의 계약은 [P2 API 명세](discpedia-p2-api-spec.md)를 참고한다. 예스24 신보·예약판매 인앱 알림, FCM 기기 등록·해제와 푸시 발송, 시세 차트·가격 알림·급등락 조회를 지원한다. 구현 전인 공연 관람 기록 8개 API는 `501 P2_NOT_IMPLEMENTED`를 반환한다.
 
 `GET /portfolio/report`는 보유 음반의 사용자별 가치 이력을 제공한다. [내 포트폴리오](portfolio.md)
 
@@ -90,6 +90,8 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 
 `albumId`와 기존 JSON 필드명 `aladinItemId`는 DiscPedia에서 사용하는 동일한 숫자 ID다. 클라이언트는 검색·신보 응답에 포함된 ID를 그대로 상세, 리뷰, 위시리스트, 컬렉션에 전달한다. 기존 알라딘 ID는 그대로 사용하며, 예스24 상품에는 기존 ID와 겹치지 않는 별도 범위를 사용한다. 기존 알라딘 음반 상세는 DB에 남은 신보·컬렉션·리뷰의 상품 정보로 조회한다.
 
+리뷰와 컬렉션(위시리스트 포함)은 저장된 음반 ID를 기준으로 조회한다. 알라딘과 예스24에 같은 판본이 있어도 각 상품은 별개의 음반 ID로 조회된다. [출시 DB 유지 결정](discpedia-client-api-implementation-plan.md#출시-db-유지-결정)
+
 ## Endpoint 요약
 
 | 영역 | Method | Endpoint | 설명 | 인증 |
@@ -120,7 +122,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Collections | DELETE | `/collections/{collectionItemId}` | 컬렉션 삭제 | Y |
 | Collections | GET | `/collections/summary` | 컬렉션 총 가치/통계 | Y |
 | Portfolio | GET | `/portfolio/report` | 내 총 가치·월별 추이·장르 분포 | Y |
-| Market | GET | `/catalog/used` | 중고 거래 음반 목록. 예스24 모드에서는 503 | Y |
+| Market | GET | `/catalog/used` | 판매 중인 예스24 중고 음반 베스트셀러 목록 | Y |
 
 ## 인증 API
 
@@ -436,6 +438,8 @@ Response `200`:
 
 ### GET `/catalog/{albumId}`
 
+기본 예스24 모드의 `used`에는 마지막 저장 관측의 `usedPrice`, `listingCount`, 한국시간 기준 `observedDate`가 포함된다. 관측값이 없으면 가격은 0, 매물 수와 관측일은 `null`이다. 매물 0건을 확인한 날에는 매물 수 0과 관측일을 반환한다.
+
 DiscPedia 음반 ID로 상품 기본 정보와 리뷰 요약을 조회한다. 예스24 모드에서 `used` 객체는 호환용으로 유지된다. `usedType`과 `subInfo`가 비어 있으면 현재 중고 정보를 제공하지 않는 상태를 뜻한다.
 
 Response `200`:
@@ -718,7 +722,7 @@ Response `200`:
 
 ### GET `/collections`
 
-목록과 상세의 `currentEstimatedPrice`는 최신 유효 시세(없으면 기존 추정가)다. `priceChangeAmount`, `priceChangeRate`는 구매가 대비 변화이며, 실제 시세가 구매가보다 낮으면 음수가 될 수 있다.
+목록과 상세의 `currentEstimatedPrice`는 최신 유효 시세(없으면 기존 추정가)다. 목록·상세의 `priceChangeAmount`, `priceChangeRate`는 직전 유효 시세 대비 변화이며, 유효 관측이 두 건 미만이면 `null`이다.
 
 내 컬렉션 목록을 조회한다.
 
@@ -885,7 +889,7 @@ Response `200`:
 
 ### GET `/catalog/used`
 
-예스24는 개별 중고 매물 상세와 중고 베스트셀러의 가격을 제공한다. 현재 앱에서 해당 목록을 연결하는 작업과 음반별 판매 중 매물 전체를 확보하는 작업은 남아 있다. 기본 모드에서는 `503 USED_MARKET_UNAVAILABLE`을 응답한다. 아래 계약과 예시는 기존 알라딘 연동에서 사용한 중고 목록 형식이다.
+기본 예스24 모드는 중고 음반 종합 베스트셀러 상위 최대 200건 중 판매 중이고 가격이 확인된 상품을 순위순으로 제공한다. 매체·장르 필터와 페이지는 이 범위에 적용하며, 공급처 응답은 5분간 메모리에 보관한다. `usedType`은 `yes24Used`이며 `productUrl`은 예스24 매물 상세 링크다. 아래 예시는 알라딘 호환 모드의 형식이다.
 
 알라딘 `ItemList` API의 `QueryType=ItemNewAll`, `SearchTarget=Used`, `SubSearchTarget=Music` 조합으로 최신 등록순 중고 음반 상품을 조회한다.
 상세 조회는 목록 응답의 `aladinItemId`를 사용한다.

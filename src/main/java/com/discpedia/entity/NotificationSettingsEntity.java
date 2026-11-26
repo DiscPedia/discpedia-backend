@@ -77,7 +77,7 @@ public class NotificationSettingsEntity {
 		return notificationsEnabled && switch (type) {
 			case ARTIST_NEW_RELEASE -> artistNewReleaseEnabled;
 			case PREORDER_REMINDER -> preorderReminderEnabled;
-			default -> false;
+			case PRICE_TARGET_REACHED, PRICE_CHANGE -> priceAlertEnabled;
 		};
 	}
 }
