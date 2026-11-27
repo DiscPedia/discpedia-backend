@@ -29,6 +29,8 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
 	boolean existsByUserIdAndAladinItemId(Long userId, Long aladinItemId);
 
+	List<ReviewEntity> findByUserIdAndRatingGreaterThanEqual(long userId, double rating, Pageable pageable);
+
 	long countByUserId(Long userId);
 
 	@Query("select avg(r.rating) from ReviewEntity r where r.aladinItemId = :aladinItemId")
