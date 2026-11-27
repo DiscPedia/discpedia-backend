@@ -121,6 +121,56 @@ class V1AiRecommendationIntegrationTests {
 				.andExpect(jsonPath("$.data.items.length()").value(4));
 	}
 
+	@Test
+	void chatInheritsBudgetAndRecommendsVerifiedCd() throws Exception {
+		var auth = user("recommendation-chat-cd");
+		when(model.generate(anyString(), any())).thenReturn(mapper.readTree("""
+				{"criteriaChanges":{"mediaType":"CD"},"cheaper":false,"candidates":[
+				  {"title":"First","artist":"Artist","reason":"차분한 기타 연주"},
+				  {"title":"Second","artist":"Artist","reason":"밤에 듣기 좋은 음반"}
+				]}
+				"""));
+		searchedAlbum(301, "First", MediaType.CD, 49000);
+		searchedAlbum(302, "Second", MediaType.CD, 51000);
+
+		mvc.perform(post("/api/v1/ai/chat").with(auth).contentType("application/json").content("""
+						{"text":"CD로도 보여줘","previousCriteria":{"mediaType":"LP","maxPrice":50000}}
+						"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.criteria.mediaType").value("CD"))
+				.andExpect(jsonPath("$.data.criteria.maxPrice").value(50000))
+				.andExpect(jsonPath("$.data.items.length()").value(1))
+				.andExpect(jsonPath("$.data.items[0].albumId").value(301));
+	}
+
+	@Test
+	void chatAsksForBudgetWhenCheaperHasNoBaseline() throws Exception {
+		var auth = user("recommendation-chat-budget");
+		when(model.generate(anyString(), any())).thenReturn(mapper.readTree("""
+				{"criteriaChanges":{"usedOnly":true},"cheaper":true,"candidates":[]}
+				"""));
+
+		mvc.perform(post("/api/v1/ai/chat").with(auth).contentType("application/json").content("""
+						{"text":"중고로 더 싸게"}
+						"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reply").value("얼마 이하의 음반을 찾으세요?"))
+				.andExpect(jsonPath("$.data.criteria.usedOnly").value(true))
+				.andExpect(jsonPath("$.data.items").isEmpty());
+		verifyNoInteractions(catalog);
+	}
+
+	@Test
+	void chatRejectsInvalidInputsWithoutCallingModel() throws Exception {
+		var auth = user("recommendation-chat-invalid");
+		mvc.perform(post("/api/v1/ai/chat")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/v1/ai/chat").with(auth).contentType("application/json").content("""
+						{"text":"음반 추천","previousCriteria":{"maxPrice":-10}}
+						"""))
+				.andExpect(status().isBadRequest());
+		verifyNoInteractions(model, catalog);
+	}
+
 	private void generateRecommendations() {
 		when(model.generate(anyString(), any())).thenReturn(mapper.readTree("""
 				{
@@ -141,8 +191,12 @@ class V1AiRecommendationIntegrationTests {
 	}
 
 	private void searchedAlbum(long id, String title) {
-		var album = new CatalogAlbum(id, title, "Artist", MediaType.LP, null, null, null, null, null,
-				"가요>인디", 41000, 45000, null, null, null, "MUSIC", "판매중", 0, 0, false, null, 0, null);
+		searchedAlbum(id, title, MediaType.LP, 41000);
+	}
+
+	private void searchedAlbum(long id, String title, MediaType mediaType, int price) {
+		var album = new CatalogAlbum(id, title, "Artist", mediaType, null, null, null, null, null,
+				"가요>인디", price, price, null, null, null, "MUSIC", "판매중", 0, 0, false, null, 0, null);
 		when(catalog.search(eq(title + " Artist"), anyInt(), eq(0)))
 				.thenReturn(new CatalogClient.AlbumPage(List.of(album), 1));
 	}

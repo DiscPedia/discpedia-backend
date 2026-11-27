@@ -2,7 +2,11 @@ package com.discpedia.dto.v1;
 
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.entity.AiRecommendationFeedbackEntity.Action;
+import com.discpedia.service.ai.AiSearchCriteria;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,5 +34,12 @@ public final class V1AiDtos {
 	public record WeeklyRecommendationResponse(RecommendationStatus status, LocalDate weekStart, Instant generatedAt,
 			boolean stale, String tasteSummary, List<String> tasteTags, AnalysisCounts analysisCounts,
 			List<RecommendationCard> items) {
+	}
+
+	public record ChatRequest(@NotBlank @Size(max = 500) String text, @Valid AiSearchCriteria previousCriteria) {
+	}
+
+	public record ChatResponse(String reply, AiSearchCriteria criteria, List<RecommendationCard> items,
+			List<String> suggestedReplies) {
 	}
 }

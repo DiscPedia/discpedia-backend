@@ -1,6 +1,6 @@
 # DiscPedia AI 음반 추천 구현 계획
 
-현재 모델 연동·후보 검증과 주간 추천·피드백(1~2단계)을 구현했다. 대상은 홈의 추천 요약, 주간 AI 추천, AI에게 물어보기다.
+현재 모델 연동·후보 검증, 주간 추천·피드백, 대화형 추천(1~3단계)을 구현했다. 대상은 홈의 추천 요약, 주간 AI 추천, AI에게 물어보기다.
 
 - [홈 추천 요약](https://www.figma.com/design/rlRk6PTek7hKGaJ26I1Ei7/%EC%A1%B8%ED%94%84?node-id=594-271&m=dev)
 - [주간 AI 추천](https://www.figma.com/design/rlRk6PTek7hKGaJ26I1Ei7/%EC%A1%B8%ED%94%84?node-id=594-345&m=dev)
@@ -75,3 +75,4 @@ LLM이 추천 순서대로 앨범명, 아티스트, 추천 이유를 제안한�
 
 - 1단계는 MockRestServiceServer로 JSON 모드와 오류 처리를, Mockito로 실제 상품 매칭·예산·시세 기준을 검증했다. 전체 `./gradlew test`가 통과했다.
 - 2단계는 H2와 MockMvc로 사용자별 결과, 홈과 상세의 순서, 피드백의 멱등성·소유권, 갱신 실패 시 이전 결과 보존, 요청 검증을 확인했다. 전체 `./gradlew test`가 통과했다.
+- 3단계는 MockMvc로 매체 변경 시 예산 유지, 검증 결과 반환, 비교 가격 확인 질문, JWT와 잘못된 요청 검증을 확인했다. 전체 `./gradlew test`가 통과했다.
