@@ -5,6 +5,8 @@ import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
+import com.discpedia.service.ai.AiAlbumIdentityMatcher.Comparison;
+import com.discpedia.service.ai.AiAlbumIdentityMatcher.Offer;
 import com.discpedia.service.catalog.CatalogAlbum;
 import com.discpedia.service.catalog.CatalogClient;
 import com.discpedia.service.portfolio.CollectionValuationService;
@@ -12,21 +14,26 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 class AiAlbumVerifier {
 
 	private static final int SEARCH_LIMIT = 10;
+	private static final int MAX_COMPARISON_OFFERS = 5;
 	private static final Pattern TITLE_FORMAT = Pattern.compile(
 			"(?iu)(?:\\s*[\\[(](?:[^\\])]*\\s)?(?:\\d*LP|\\d*CD|VINYL)[\\])]|\\s+(?:LP|CD|VINYL))$");
 	private static final Pattern ARTIST_EDITION = Pattern.compile("\\s+(?:정규\\s*)?\\d+집$");
@@ -39,25 +46,30 @@ class AiAlbumVerifier {
 
 	private final CatalogClient catalog;
 	private final MarketPriceSnapshotRepository prices;
+	private final AiAlbumIdentityMatcher identityMatcher;
 	private final Clock clock;
 	private final int usedPriceMaxAgeDays;
 
-	AiAlbumVerifier(CatalogClient catalog, MarketPriceSnapshotRepository prices, Clock clock,
+	AiAlbumVerifier(CatalogClient catalog, MarketPriceSnapshotRepository prices, AiAlbumIdentityMatcher identityMatcher,
+			Clock clock,
 			@Value("${app.ai.used-price-max-age-days:7}") int usedPriceMaxAgeDays) {
 		if (usedPriceMaxAgeDays < 0) {
 			throw new IllegalArgumentException("AI used price maximum age cannot be negative");
 		}
 		this.catalog = catalog;
 		this.prices = prices;
+		this.identityMatcher = identityMatcher;
 		this.clock = clock;
 		this.usedPriceMaxAgeDays = usedPriceMaxAgeDays;
 	}
 
 	List<AiVerifiedAlbum> verify(List<AiAlbumCandidate> candidates, AiSearchCriteria criteria, Set<Long> excluded) {
 		LocalDate today = LocalDate.ofInstant(clock.instant(), CollectionValuationService.ZONE);
-		var result = new LinkedHashMap<Long, AiVerifiedAlbum>();
+		var checks = new ArrayList<CandidateCheck>();
 		var searched = new HashSet<List<String>>();
+		var exactIds = new HashSet<Long>();
 		boolean catalogFailed = false;
+		boolean usedOnly = Boolean.TRUE.equals(criteria.usedOnly());
 		for (AiAlbumCandidate candidate : candidates.stream().limit(AiModelOutput.MAX_CANDIDATES).toList()) {
 			if (!searched.add(List.of(titleKey(candidate.title()), artistKey(candidate.artist())))) {
 				continue;
@@ -73,55 +85,138 @@ class AiAlbumVerifier {
 				}
 				throw ex;
 			}
-			match(items, candidate, criteria, excluded, today).ifPresent(album -> result.putIfAbsent(album.albumId(), album));
-			if (result.size() == AiModelOutput.MAX_ITEMS) {
+			var offers = eligibleOffers(items, criteria, excluded, today);
+			var exact = offers.stream().filter(offer -> exactMatch(offer.album(), candidate))
+					.min(offerOrder(usedOnly));
+			checks.add(new CandidateCheck(candidate, exact, offers.stream().limit(MAX_COMPARISON_OFFERS).toList()));
+			exact.ifPresent(offer -> exactIds.add(offer.album().id()));
+			if (exactIds.size() == AiModelOutput.MAX_ITEMS) {
 				break;
 			}
 		}
+
+		Map<Integer, Set<Long>> modelMatches = compareUnclearOffers(checks, !exactIds.isEmpty());
+		var result = verifiedAlbums(checks, modelMatches, usedOnly, today);
 		if (result.isEmpty() && catalogFailed) {
 			throw new V1ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_CATALOG_UNAVAILABLE", "Album catalog is unavailable");
+		}
+		return result;
+	}
+
+	private Map<Integer, Set<Long>> compareUnclearOffers(List<CandidateCheck> checks, boolean hasExactMatch) {
+		var comparisons = new ArrayList<Comparison>();
+		for (int index = 0; index < checks.size(); index++) {
+			var check = checks.get(index);
+			if (check.exact().isEmpty() && !check.offers().isEmpty()) {
+				var candidate = check.candidate();
+				var offers = check.offers().stream().map(EligibleOffer::album).map(Offer::of).toList();
+				comparisons.add(new Comparison(index, candidate.title(), candidate.artist(), offers));
+			}
+		}
+		if (comparisons.isEmpty()) {
+			return Map.of();
+		}
+		try {
+			return identityMatcher.match(comparisons);
+		}
+		catch (V1ApiException ex) {
+			if (!hasExactMatch || !ex.getStatus().is5xxServerError()) {
+				throw ex;
+			}
+			log.warn("ai_album_identity_match_failed code={}", ex.getErrorCode());
+			return Map.of();
+		}
+	}
+
+	private List<AiVerifiedAlbum> verifiedAlbums(List<CandidateCheck> checks, Map<Integer, Set<Long>> modelMatches,
+			boolean usedOnly, LocalDate today) {
+		var result = new LinkedHashMap<Long, AiVerifiedAlbum>();
+		for (int index = 0; index < checks.size(); index++) {
+			var check = checks.get(index);
+			Set<Long> matchedIds = modelMatches.getOrDefault(index, Set.of());
+			var offer = check.exact().or(() -> check.offers().stream()
+					.filter(item -> matchedIds.contains(item.album().id()))
+					.min(offerOrder(usedOnly)));
+			if (offer.isPresent() && !result.containsKey(offer.get().album().id())) {
+				var verified = toCard(offer.get(), check.candidate(), usedOnly, today);
+				result.put(verified.albumId(), verified);
+				if (result.size() == AiModelOutput.MAX_ITEMS) {
+					break;
+				}
+			}
 		}
 		return List.copyOf(result.values());
 	}
 
-	private Optional<AiVerifiedAlbum> match(List<CatalogAlbum> items, AiAlbumCandidate candidate,
-			AiSearchCriteria criteria, Set<Long> excluded, LocalDate today) {
-		var matches = new ArrayList<AiVerifiedAlbum>();
+	private List<EligibleOffer> eligibleOffers(List<CatalogAlbum> items, AiSearchCriteria criteria,
+			Set<Long> excluded, LocalDate today) {
+		var offers = new ArrayList<EligibleOffer>();
 		var seen = new HashSet<Long>();
+		boolean usedOnly = Boolean.TRUE.equals(criteria.usedOnly());
 		for (CatalogAlbum album : items) {
-			if (excluded.contains(album.id()) || !seen.add(album.id()) || !matchesAlbum(album, candidate, criteria)) {
+			if (excluded.contains(album.id()) || !seen.add(album.id()) || !meetsCatalogCriteria(album, criteria)) {
 				continue;
 			}
-			var price = usedPrice(album.id(), today);
-			Integer salePrice = album.salePrice() > 0 ? album.salePrice() : null;
-			boolean usedOnly = Boolean.TRUE.equals(criteria.usedOnly());
-			Integer priceToCompare = usedOnly ? price.map(MarketPriceSnapshotEntity::getRepresentativePrice).orElse(null)
-					: salePrice;
-			if ((usedOnly && priceToCompare == null)
-					|| (criteria.maxPrice() != null && (priceToCompare == null || priceToCompare > criteria.maxPrice()))) {
+			var used = usedOnly ? usedPrice(album.id(), today).orElse(null) : null;
+			Integer price = usedOnly
+					? (used == null ? null : used.getRepresentativePrice())
+					: salePrice(album);
+			if ((usedOnly && price == null)
+					|| (criteria.maxPrice() != null && (price == null || price > criteria.maxPrice()))) {
 				continue;
 			}
-			matches.add(new AiVerifiedAlbum(album.id(), album.title(), album.artist(), album.coverUrl(), album.mediaType(),
-					salePrice, price.map(MarketPriceSnapshotEntity::getRepresentativePrice).orElse(null),
-					price.map(MarketPriceSnapshotEntity::getSnapshotDate).orElse(null), safeReason(candidate.reason())));
-			if (matches.size() > 1) {
-				return Optional.empty();
-			}
+			offers.add(new EligibleOffer(album, used, price));
 		}
-		return matches.stream().findFirst();
+		return offers;
 	}
 
-	private static boolean matchesAlbum(CatalogAlbum album, AiAlbumCandidate candidate, AiSearchCriteria criteria) {
+	private AiVerifiedAlbum toCard(EligibleOffer offer, AiAlbumCandidate candidate, boolean usedOnly, LocalDate today) {
+		var album = offer.album();
+		var used = usedOnly ? Optional.ofNullable(offer.used()) : usedPrice(album.id(), today);
+		String artist = album.artist().isBlank() ? candidate.artist() : album.artist();
+		return new AiVerifiedAlbum(album.id(), album.title(), artist, album.coverUrl(), album.mediaType(), salePrice(album),
+				used.map(MarketPriceSnapshotEntity::getRepresentativePrice).orElse(null),
+				used.map(MarketPriceSnapshotEntity::getSnapshotDate).orElse(null), safeReason(candidate.reason()));
+	}
+
+	private static Comparator<EligibleOffer> offerOrder(boolean usedOnly) {
+		return Comparator.<EligibleOffer, Boolean>comparing(offer -> !usedOnly && !inStock(offer.album().stockStatus()))
+				.thenComparing(EligibleOffer::price, Comparator.nullsLast(Integer::compareTo))
+				.thenComparingLong(offer -> offer.album().id());
+	}
+
+	private static boolean inStock(String stockStatus) {
+		return stockStatus != null && Set.of("판매중", "instock").contains(normalize(stockStatus));
+	}
+
+	private static Integer salePrice(CatalogAlbum album) {
+		return album.salePrice() > 0 ? album.salePrice() : null;
+	}
+
+	private static boolean exactMatch(CatalogAlbum album, AiAlbumCandidate candidate) {
 		String title = titleKey(candidate.title());
 		String artist = artistKey(candidate.artist());
+		return !title.isEmpty() && (title.equals(titleKey(album.title())) || title.equals(catalogTitleKey(album)))
+				&& !artist.isEmpty() && artist.equals(artistKey(album.artist()));
+	}
+
+	private static boolean meetsCatalogCriteria(CatalogAlbum album, AiSearchCriteria criteria) {
 		return album.id() > 0 && album.mediaType() != null && album.mediaType() != MediaType.ETC
 				&& !Boolean.TRUE.equals(album.adult())
-				&& !title.isEmpty() && (title.equals(titleKey(album.title())) || title.equals(catalogTitleKey(album)))
-				&& !artist.isEmpty() && artist.equals(artistKey(album.artist()))
+				&& !isUsedListing(album)
 				&& (criteria.mediaType() == null || album.mediaType() == criteria.mediaType())
 				&& matchesGenre(album, criteria.genre())
 				&& matchesRegion(album.categoryName(), criteria.region())
 				&& (Boolean.TRUE.equals(criteria.usedOnly()) || available(album.stockStatus()));
+	}
+
+	private static boolean isUsedListing(CatalogAlbum album) {
+		return album.title().stripLeading().startsWith("[중고]")
+				|| (album.categoryName() != null && album.categoryName().contains("중고음반"));
+	}
+
+	Optional<MarketPriceSnapshotEntity> recentUsedPrice(long albumId) {
+		return usedPrice(albumId, LocalDate.ofInstant(clock.instant(), CollectionValuationService.ZONE));
 	}
 
 	private Optional<MarketPriceSnapshotEntity> usedPrice(long albumId, LocalDate today) {
@@ -187,5 +282,11 @@ class AiAlbumVerifier {
 	private static String normalize(String value) {
 		return NON_ALPHANUMERIC.matcher(Normalizer.normalize(value, Normalizer.Form.NFKC)
 				.toLowerCase(Locale.ROOT)).replaceAll("");
+	}
+
+	private record CandidateCheck(AiAlbumCandidate candidate, Optional<EligibleOffer> exact, List<EligibleOffer> offers) {
+	}
+
+	private record EligibleOffer(CatalogAlbum album, MarketPriceSnapshotEntity used, Integer price) {
 	}
 }

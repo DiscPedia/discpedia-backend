@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public final class V1AiDtos {
 
@@ -41,5 +42,15 @@ public final class V1AiDtos {
 
 	public record ChatResponse(String reply, AiSearchCriteria criteria, List<RecommendationCard> items,
 			List<String> suggestedReplies) {
+	}
+
+	public record ConversationResponse(UUID conversationId, int lastTurnNumber, Instant createdAt, Instant updatedAt) {
+	}
+
+	public record ConversationMessageRequest(@NotNull UUID clientMessageId, @NotBlank @Size(max = 500) String text) {
+	}
+
+	public record ConversationMessageResponse(int turnNumber, UUID clientMessageId, String text,
+			ChatResponse response, Instant createdAt) {
 	}
 }

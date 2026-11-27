@@ -78,7 +78,8 @@
 | --- | --- | --- | --- |
 | 주간 추천 | `GET /ai/recommendations/current`, `POST /ai/recommendations/refresh` | 구현 완료 | 실제 모델 설정과 호출 검증, 운영 배치 활성화 |
 | 피드백 | `PUT /ai/recommendations/feedback/{albumId}` | 구현 완료 | 추천 화면 연동과 기존 위시리스트 입력 규칙 확인 |
-| 대화형 추천 | `POST /ai/chat` | 구현 완료 | 실제 모델 호출 검증, 직전 조건과 후속 질문 버튼의 클라이언트 연동 |
+| 대화형 추천 | `POST /ai/chat` | 구현 완료 | 후속 질문 버튼 클라이언트 연동 |
+| 대화방과 압축 | `GET/POST /ai/conversations`, `GET/POST /ai/conversations/{id}/messages` | 구현 완료 | 대화방 목록과 메시지 클라이언트 연동 |
 
 [AI 음반 추천 구현 계획과 환경 변수](discpedia-ai-recommendation-implementation-plan.md) · [클라이언트 API 계약](discpedia-client-api-spec.md#ai-음반-추천-api)
 
@@ -318,3 +319,5 @@
 | 2026-11-24 | 컬렉션 상세에 시세 변동 반영 | 상세 및 수정 응답이 최근 두 유효 관측을 비교 | 전체 Gradle 테스트와 `git diff --check` |
 | 2026-11-24 | 예스24 시세 실행·검증 정리 | 한국시간 03:10 정기 실행 및 선택적 시작 시 수집, 시세 API 6개 완료 상태 반영 | Gradle 테스트 213개와 bootJar 통과. 격리 MySQL 9.3에서 기존 알림 보존·반복 알림 제약 전환 확인. 예스24 실측 1건 저장 후 같은 날 재실행 시 한 건 유지 확인. 정적 OpenAPI JavaScript 검증 |
 | 2026-11-27 | AI 음반 추천 | LLM 후보의 카탈로그 매칭, 주간 추천·피드백·채팅 4개 API, 신규 테이블 3개 구현 | 전체 Gradle 테스트 228개와 bootJar 통과. 격리 MySQL 9.3 스키마 추가 및 기존 사용자 보존, 예스24 실제 검색 응답, 정적·런타임 OpenAPI 확인. 실제 LLM 호출은 모델 설정 후 검증 |
+| 2026-11-27 | AI 대화방과 문맥 압축 | 대화방·메시지 4개 API, 원본 보관, 롤링 요약, 이전 추천 카드·중고가 조회 추가 | Gradle 테스트 234개와 bootJar 통과. 실제 Luna 가상 대화 압축·참조, 격리 MySQL 9.3 스키마 추가와 인증된 대화방 API 확인 |
+| 2026-11-27 | AI 대화방 후속 기능 | 이전 추천 검색, 중고가 비교, 대체 매체 검색, 명시적 위시리스트 저장 추가. 대화 응답 저장 열 확장 | Gradle 테스트 237개와 bootJar 통과. 실제 Luna·예스24, 격리 MySQL로 네 가지 시나리오와 기존 열 업그레이드 확인 |

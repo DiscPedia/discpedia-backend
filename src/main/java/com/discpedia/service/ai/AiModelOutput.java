@@ -15,8 +15,12 @@ final class AiModelOutput {
 	}
 
 	static List<AiAlbumCandidate> candidates(JsonNode output) {
+		return candidateArray(output.path("candidates"));
+	}
+
+	static List<AiAlbumCandidate> candidateArray(JsonNode node) {
 		var candidates = new ArrayList<AiAlbumCandidate>();
-		for (JsonNode candidate : array(output.path("candidates"), MAX_CANDIDATES)) {
+		for (JsonNode candidate : array(node, MAX_CANDIDATES)) {
 			candidates.add(new AiAlbumCandidate(text(candidate.path("title"), 200),
 					text(candidate.path("artist"), 160), text(candidate.path("reason"), 400)));
 		}
@@ -47,6 +51,22 @@ final class AiModelOutput {
 			throw invalid();
 		}
 		return value;
+	}
+
+	static <T extends Enum<T>> T enumValue(Class<T> type, JsonNode value) {
+		try {
+			return Enum.valueOf(type, text(value, 32));
+		}
+		catch (IllegalArgumentException ex) {
+			throw invalid();
+		}
+	}
+
+	static int positiveInt(JsonNode value) {
+		if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() <= 0) {
+			throw invalid();
+		}
+		return value.asInt();
 	}
 
 	static V1ApiException invalid() {

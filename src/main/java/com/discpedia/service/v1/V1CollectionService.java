@@ -1,5 +1,6 @@
 package com.discpedia.service.v1;
 
+import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.PageResponse;
@@ -16,6 +17,7 @@ import com.discpedia.entity.CollectionItemEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.CollectionItemRepository;
+import com.discpedia.service.catalog.CatalogAlbum;
 import com.discpedia.service.catalog.CatalogClient;
 import com.discpedia.service.portfolio.CollectionValuationService;
 import com.discpedia.service.portfolio.CollectionValuationService.MarketValue;
@@ -72,6 +74,21 @@ public class V1CollectionService {
 		var album = catalog.findCollectionAlbum(request.aladinItemId())
 				.orElseThrow(() -> notFound("ALADIN_ITEM_NOT_FOUND", "Album not found"));
 		UserEntity user = portfolio.lockUser(userId);
+		var saved = saveItem(user, album, request);
+		portfolio.recordCurrent(userId);
+		return new CollectionCreatedResponse(saved.getId());
+	}
+
+	@Transactional
+	public void addToWishlist(long userId, CatalogAlbum album) {
+		UserEntity user = portfolio.lockUser(userId);
+		if (!collectionItemRepository.existsByUserIdAndAladinItemIdAndStatus(userId, album.id(), CollectionStatus.WISHLIST)) {
+			saveItem(user, album, new CreateCollectionRequest(album.id(), CollectionStatus.WISHLIST, AlbumCondition.NEW,
+					0, null, null, null));
+		}
+	}
+
+	private CollectionItemEntity saveItem(UserEntity user, CatalogAlbum album, CreateCollectionRequest request) {
 		CollectionItemEntity saved = collectionItemRepository.save(CollectionItemEntity.create(
 				user,
 				album.id(),
@@ -90,8 +107,7 @@ public class V1CollectionService {
 				request.purchasePlace(),
 				request.memo()));
 		saved.classifyGenre(album.categoryId());
-		portfolio.recordCurrent(userId);
-		return new CollectionCreatedResponse(saved.getId());
+		return saved;
 	}
 
 	@Transactional(readOnly = true)

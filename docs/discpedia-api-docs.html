@@ -955,6 +955,42 @@
 				}
 			}
 		});
+		const conversationPagination = [
+			{ name: "page", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
+			{ name: "size", in: "query", schema: { type: "integer", minimum: 1, maximum: 50, default: 20 } }
+		];
+		const conversationId = { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } };
+		openApiSpec.paths["/ai/conversations"] = {
+			get: {
+				tags: [aiTag], summary: "내 AI 대화방 조회", security: auth, parameters: conversationPagination,
+				responses: { "200": ok("Conversations retrieved", pageOf(ref("AiConversation"))), "401": aiErrors["401"] }
+			},
+			post: {
+				tags: [aiTag], summary: "새 AI 대화방 생성", security: auth,
+				responses: { "201": ok("Conversation created", ref("AiConversation")), "401": aiErrors["401"] }
+			}
+		};
+		openApiSpec.paths["/ai/conversations/{id}/messages"] = {
+			get: {
+				tags: [aiTag], summary: "대화방의 원본 메시지 조회", security: auth,
+				parameters: [conversationId, ...conversationPagination],
+				responses: { "200": ok("Conversation messages retrieved", pageOf(ref("AiConversationTurn"))),
+					"401": aiErrors["401"], "404": { description: "AI_CONVERSATION_NOT_FOUND" } }
+			},
+			post: {
+				tags: [aiTag], summary: "대화방에 새 질문 전송", security: auth, parameters: [conversationId],
+					description: "이전 추천 검색·중고가 비교, 명시한 대체 매체 검색, 선택한 음반의 위시리스트 저장을 지원합니다.",
+				requestBody: { required: true, content: json(ref("AiConversationMessageRequest")) },
+				responses: {
+					"201": ok("Conversation turn saved", ref("AiConversationTurn")),
+					"400": { description: "Invalid message" },
+					"404": { description: "AI_CONVERSATION_NOT_FOUND" },
+					"409": { description: "AI_CONVERSATION_CHANGED 또는 AI_CONVERSATION_MESSAGE_ID_CONFLICT" },
+					...aiErrors
+				}
+			}
+		};
+
 		Object.assign(openApiSpec.components.schemas, {
 			AiSearchCriteria: {
 				type: "object",
@@ -997,6 +1033,32 @@
 						}
 					},
 					items: aiCards
+				}
+			},
+			AiConversation: {
+				type: "object",
+				properties: {
+					conversationId: { type: "string", format: "uuid" },
+					lastTurnNumber: { type: "integer", minimum: 0 },
+					createdAt: { type: "string", format: "date-time" },
+					updatedAt: { type: "string", format: "date-time" }
+				}
+			},
+			AiConversationMessageRequest: {
+				type: "object", required: ["clientMessageId", "text"],
+				properties: {
+					clientMessageId: { type: "string", format: "uuid" },
+					text: { type: "string", minLength: 1, maxLength: 500 }
+				}
+			},
+			AiConversationTurn: {
+				type: "object",
+				properties: {
+					turnNumber: { type: "integer", minimum: 1 },
+					clientMessageId: { type: "string", format: "uuid" },
+					text: { type: "string" },
+					response: ref("AiChatResponse"),
+					createdAt: { type: "string", format: "date-time" }
 				}
 			},
 			AiChatResponse: {
