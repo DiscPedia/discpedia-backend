@@ -71,6 +71,8 @@ app:
     api-key: ${AI_MODEL_API_KEY:}
     timeout: ${AI_MODEL_TIMEOUT:12s}
     used-price-max-age-days: ${AI_USED_PRICE_MAX_AGE_DAYS:7}
+    weekly-scheduling-enabled: ${AI_WEEKLY_SCHEDULING_ENABLED:false}
+    weekly-cron: "${AI_WEEKLY_CRON:0 0 6 * * MON}"
   catalog:
     provider: ${CATALOG_PROVIDER:yes24}
   notifications:
