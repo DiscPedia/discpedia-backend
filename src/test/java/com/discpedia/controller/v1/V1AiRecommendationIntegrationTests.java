@@ -1,5 +1,6 @@
 package com.discpedia.controller.v1;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -23,6 +24,9 @@ import com.discpedia.service.catalog.CatalogClient;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +36,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:ai_recommendation;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
@@ -122,6 +127,33 @@ class V1AiRecommendationIntegrationTests {
 	}
 
 	@Test
+	void concurrentRefreshesPublishOnlyOneResultForTheSameVersion() throws Exception {
+		var auth = user("recommendation-concurrent");
+		generateRecommendations();
+		var bothGenerating = new CountDownLatch(2);
+		when(model.generate(anyString(), any())).thenAnswer(invocation -> {
+			bothGenerating.countDown();
+			assertThat(bothGenerating.await(5, TimeUnit.SECONDS)).isTrue();
+			return modelOutput();
+		});
+
+		var executor = Executors.newFixedThreadPool(2);
+		try {
+			var first = executor.submit(() -> mvc.perform(post(BASE + "/refresh").with(auth))
+					.andReturn().getResponse().getStatus());
+			var second = executor.submit(() -> mvc.perform(post(BASE + "/refresh").with(auth))
+					.andReturn().getResponse().getStatus());
+			assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(200, 409);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+		mvc.perform(get(BASE + "/current").with(auth)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items.length()").value(4));
+	}
+
+	@Test
 	void chatInheritsBudgetAndRecommendsVerifiedCd() throws Exception {
 		var auth = user("recommendation-chat-cd");
 		when(model.generate(anyString(), any())).thenReturn(mapper.readTree("""
@@ -172,7 +204,15 @@ class V1AiRecommendationIntegrationTests {
 	}
 
 	private void generateRecommendations() {
-		when(model.generate(anyString(), any())).thenReturn(mapper.readTree("""
+		when(model.generate(anyString(), any())).thenReturn(modelOutput());
+		searchedAlbum(101, "First");
+		searchedAlbum(102, "Second");
+		searchedAlbum(103, "Third");
+		searchedAlbum(104, "Fourth");
+	}
+
+	private JsonNode modelOutput() {
+		return mapper.readTree("""
 				{
 				  "tasteSummary":"인디 록을 추천해요",
 				  "tasteTags":["#인디록"],
@@ -183,11 +223,7 @@ class V1AiRecommendationIntegrationTests {
 				    {"title":"Fourth","artist":"Artist","reason":"네 번째 추천"}
 				  ]
 				}
-				"""));
-		searchedAlbum(101, "First");
-		searchedAlbum(102, "Second");
-		searchedAlbum(103, "Third");
-		searchedAlbum(104, "Fourth");
+				""");
 	}
 
 	private void searchedAlbum(long id, String title) {

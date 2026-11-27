@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.dto.v1.ApiEnums.MusicGenre;
 import com.discpedia.entity.MarketPriceSnapshotEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
@@ -77,6 +78,23 @@ class AiAlbumVerifierTests {
 	}
 
 	@Test
+	void matchesYes24DecoratedTitlesAndTreatsBroadLpGenreAsUnknown() {
+		search("TEAM BABY 검정치마", album(21, "검정치마 (The Black Skirts) 3집 - Part.1 [Team Baby]",
+				"검정치마", CD, 16000));
+		var cd = verifier().verify(List.of(candidate("TEAM BABY", "검정치마")),
+				new AiSearchCriteria(CD, 50000, null, null, null, null), Set.of());
+		assertThat(cd).extracting(AiVerifiedAlbum::albumId).containsExactly(21L);
+
+		search("집 한로로", album(22, "한로로 (HANRORO) - 2nd LP '집' [2LP]", "한로로 (HANRORO)", LP,
+				45000, "CD/LP-가요 LP"));
+		var lp = verifier().verify(List.of(candidate("집", "한로로")),
+				new AiSearchCriteria(LP, 50000, null,
+						MusicGenre.INDIE_ROCK, AiSearchCriteria.Region.DOMESTIC, null),
+				Set.of());
+		assertThat(lp).extracting(AiVerifiedAlbum::albumId).containsExactly(22L);
+	}
+
+	@Test
 	void distinguishesCatalogOutageFromEmptyResults() {
 		when(catalog.search(eq("First Artist"), anyInt(), eq(0)))
 				.thenThrow(new V1ApiException(HttpStatus.SERVICE_UNAVAILABLE, "CATALOG_UNAVAILABLE", "provider error"));
@@ -105,7 +123,11 @@ class AiAlbumVerifierTests {
 	}
 
 	private static CatalogAlbum album(long id, String title, String artist, MediaType media, int price) {
+		return album(id, title, artist, media, price, "가요>인디");
+	}
+
+	private static CatalogAlbum album(long id, String title, String artist, MediaType media, int price, String category) {
 		return new CatalogAlbum(id, title, artist, media, null, "https://example.com/cover", null, null, null,
-				"가요>인디", price, price, null, null, null, "MUSIC", "판매중", 0, 0, false, null, 0, null);
+				category, price, price, null, null, null, "MUSIC", "판매중", 0, 0, false, null, 0, null);
 	}
 }

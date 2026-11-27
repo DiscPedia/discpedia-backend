@@ -4,6 +4,8 @@
 
 이 문서는 Figma UI 분석 문서인 `docs/figma-ui-analysis.md`를 바탕으로 클라이언트 앱 구현에 필요한 REST API 계약을 정리한다. 현재 저장소에는 기존 협업 에디터용 API가 일부 구현되어 있으므로, 이 문서의 DiscPedia API는 신규 구현 대상 명세로 본다.
 
+홈과 대화형 음반 추천은 [AI 음반 추천 API](#ai-음반-추천-api)를 참고한다.
+
 P2(2학기) 기능의 계약은 [P2 API 명세](discpedia-p2-api-spec.md)를 참고한다. 예스24 신보·예약판매 인앱 알림, FCM 기기 등록·해제와 푸시 발송, 시세 차트·가격 알림·급등락 조회를 지원한다. 구현 전인 공연 관람 기록 8개 API는 `501 P2_NOT_IMPLEMENTED`를 반환한다.
 
 `GET /portfolio/report`는 보유 음반의 사용자별 가치 이력을 제공한다. [내 포트폴리오](portfolio.md)
@@ -935,6 +937,70 @@ Response `200`:
   "timestamp": "2026-05-03T12:00:00Z"
 }
 ```
+
+## AI 음반 추천 API
+
+모든 AI 요청은 JWT Bearer 인증을 사용한다. 응답의 `albumId`는 기존 음반 상세와 컬렉션에 사용하는 DiscPedia 음반 ID다. 서버가 카탈로그에서 확인한 후보를 최대 5장 반환한다. 분위기와 세부 장르는 모델이 후보를 고르는 데 사용한다. 판매가와 중고가는 원화이며 확인되지 않은 값은 `null`이다. 중고가가 있는 카드에는 `usedPriceObservedDate`를 함께 반환한다.
+
+### GET `/ai/recommendations/current`
+
+최근 주간 추천을 조회한다. `limit`은 1~5이며 기본값은 5다. 홈에는 `limit=3`을 사용한다. 활동 건수는 취향 분석에 실제 사용한 항목 수다. `weekStart`는 한국시간 기준 추천 주차의 월요일이다.
+
+- `NOT_GENERATED`는 저장된 세트가 없는 상태다. `weekStart`, `generatedAt`, `tasteSummary`는 `null`이고 `items`는 빈 배열이다.
+- `READY`는 표시할 카드가 있는 상태다.
+- `NO_MATCH`는 확인된 후보가 없거나 모든 카드가 숨겨진 상태다.
+- `stale=true`이면 이전 주차의 마지막 성공 결과다.
+
+`data` 예시
+
+```json
+{
+  "status": "READY",
+  "weekStart": "2026-11-23",
+  "generatedAt": "2026-11-23T01:00:00Z",
+  "stale": false,
+  "tasteSummary": "국내 인디 록을 자주 들어요.",
+  "tasteTags": ["#인디록"],
+  "analysisCounts": {"owned": 8, "reviews": 3, "wishlist": 2},
+  "items": [
+    {
+      "albumId": 1000000000001,
+      "title": "TEAM BABY",
+      "artistName": "검정치마",
+      "coverImageUrl": null,
+      "mediaType": "CD",
+      "salePrice": 16000,
+      "usedPrice": null,
+      "usedPriceObservedDate": null,
+      "reason": "기타 중심의 인디 록을 좋아하셔서 골랐어요.",
+      "wishlisted": false
+    }
+  ]
+}
+```
+
+### POST `/ai/recommendations/refresh`
+
+요청 본문 없이 호출한다. 최초 추천 또는 이번 주 취향 재분석을 실행해 조회와 같은 형식의 `200` 응답을 반환한다. 동시 요청으로 같은 주 결과가 먼저 갱신되면 `409 AI_RECOMMENDATION_REFRESH_CONFLICT`를 반환한다. 클라이언트는 조회 API로 최신 결과를 가져올 수 있다.
+
+### PUT `/ai/recommendations/feedback/{albumId}`
+
+`{"action":"DISMISSED"}`를 보내 내 추천에서 음반을 숨긴다. `200` 응답의 `data`는 `null`이다. 반복 호출도 `200`을 반환하며, 본인 추천에 없는 음반은 `404 AI_RECOMMENDATION_NOT_FOUND`를 반환한다.
+
+### POST `/ai/chat`
+
+첫 질문은 `text`만 보낸다. 후속 요청은 직전 응답의 `criteria`를 `previousCriteria`에 넣는다. 새 대화는 이 필드를 생략한다. `text`는 공백을 제외한 내용이 있어야 하며 최대 500자다.
+
+```json
+{
+  "text": "CD로도 보여줘",
+  "previousCriteria": {"mediaType": "LP", "maxPrice": 50000, "genre": "INDIE_ROCK"}
+}
+```
+
+`200` 응답의 `data`는 `reply`, 적용된 `criteria`, 주간 추천과 같은 형식의 `items`, 후속 질문 문구인 `suggestedReplies`를 포함한다. 조건에 맞는 상품이 없거나 비교 가격이 필요한 경우 `items`는 빈 배열이며 `reply`에 이유나 확인 질문이 담긴다. 조건 필드는 `mediaType`(LP/CD), `maxPrice`(양의 원화 정수), `usedOnly`, `genre`, `region`(`DOMESTIC`/`INTERNATIONAL`), `mood`(최대 120자)다. 서버에 채팅 이력을 저장하지 않는다.
+
+모델을 호출하는 두 API는 설정 누락, 공급자 장애, 모델 응답 검증 실패, 후보를 검증할 수 없는 카탈로그 장애에 `503`을 반환한다. 오류 코드는 `AI_MODEL_NOT_CONFIGURED`, `AI_MODEL_UNAVAILABLE`, `AI_MODEL_INVALID_OUTPUT`, `AI_CATALOG_UNAVAILABLE`이다.
 
 ## 클라이언트 화면별 필요 API 매핑
 

@@ -898,6 +898,118 @@
 		Object.assign(openApiSpec.components.schemas, p2OpenApiSnapshot.schemas);
 		openApiSpec.info.description += " 신보·예약판매 인앱 알림과 FCM 기기 등록을 제공합니다. 구현 전 API는 501 P2_NOT_IMPLEMENTED를 반환합니다. 상세 정책은 docs/discpedia-p2-api-spec.md에 있습니다.";
 
+		const aiTag = "AI Recommendations";
+		const aiErrors = {
+			"401": { description: "UNAUTHORIZED" },
+			"503": { description: "AI_MODEL_NOT_CONFIGURED, AI_MODEL_UNAVAILABLE, AI_MODEL_INVALID_OUTPUT 또는 AI_CATALOG_UNAVAILABLE" }
+		};
+		const aiCards = { type: "array", maxItems: 5, items: ref("AiRecommendationCard") };
+		const aiMediaType = { type: ["string", "null"], enum: ["LP", "CD", null] };
+
+		openApiSpec.tags.push({ name: aiTag });
+		Object.assign(openApiSpec.paths, {
+			"/ai/recommendations/current": {
+				get: {
+					tags: [aiTag], summary: "주간 AI 추천 조회", security: auth,
+					parameters: [{ name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 5, default: 5 } }],
+					responses: { "200": ok("Recommendations retrieved", ref("AiWeeklyRecommendation")), "400": { description: "VALIDATION_ERROR" }, "401": aiErrors["401"] }
+				}
+			},
+			"/ai/recommendations/refresh": {
+				post: {
+					tags: [aiTag], summary: "취향 분석과 이번 주 추천 갱신", security: auth,
+					responses: {
+						"200": ok("Recommendations refreshed", ref("AiWeeklyRecommendation")),
+						"409": { description: "AI_RECOMMENDATION_REFRESH_CONFLICT" },
+						...aiErrors
+					}
+				}
+			},
+			"/ai/recommendations/feedback/{albumId}": {
+				put: {
+					tags: [aiTag], summary: "추천 음반 숨기기", security: auth,
+					parameters: [{ name: "albumId", in: "path", required: true, schema: { type: "integer", format: "int64", minimum: 1 } }],
+					requestBody: { required: true, content: json({
+						type: "object", required: ["action"], properties: { action: { type: "string", enum: ["DISMISSED"] } }
+					}) },
+					responses: {
+						"200": emptyOk("Recommendation dismissed", "Recommendation dismissed"),
+						"400": { description: "Invalid feedback" }, "401": aiErrors["401"],
+						"404": { description: "AI_RECOMMENDATION_NOT_FOUND" }
+					}
+				}
+			},
+			"/ai/chat": {
+				post: {
+					tags: [aiTag], summary: "자연어 조건에 맞는 음반 추천", security: auth,
+					requestBody: { required: true, content: json({
+						type: "object", required: ["text"], properties: {
+							text: { type: "string", minLength: 1, maxLength: 500, example: "CD로도 보여줘" },
+							previousCriteria: ref("AiSearchCriteria")
+						}
+					}) },
+					responses: {
+						"200": ok("AI chat completed", ref("AiChatResponse")),
+						"400": { description: "Invalid text or search criteria" }, ...aiErrors
+					}
+				}
+			}
+		});
+		Object.assign(openApiSpec.components.schemas, {
+			AiSearchCriteria: {
+				type: "object",
+				properties: {
+					mediaType: aiMediaType,
+					maxPrice: { type: ["integer", "null"], minimum: 1, example: 50000 },
+					usedOnly: { type: ["boolean", "null"] },
+					genre: { anyOf: [ref("MusicGenre"), { type: "null" }] },
+					region: { type: ["string", "null"], enum: ["DOMESTIC", "INTERNATIONAL", null] },
+					mood: { type: ["string", "null"], maxLength: 120 }
+				}
+			},
+			AiRecommendationCard: {
+				type: "object",
+				properties: {
+					albumId: { type: "integer", format: "int64" },
+					title: { type: "string" },
+					artistName: { type: "string" },
+					coverImageUrl: { type: ["string", "null"] },
+					mediaType: { type: "string", enum: ["LP", "CD"] },
+					salePrice: { type: ["integer", "null"] },
+					usedPrice: { type: ["integer", "null"] },
+					usedPriceObservedDate: { type: ["string", "null"], format: "date" },
+					reason: { type: "string" },
+					wishlisted: { type: "boolean" }
+				}
+			},
+			AiWeeklyRecommendation: {
+				type: "object",
+				properties: {
+					status: { type: "string", enum: ["NOT_GENERATED", "READY", "NO_MATCH"] },
+					weekStart: { type: ["string", "null"], format: "date" },
+					generatedAt: { type: ["string", "null"], format: "date-time" },
+					stale: { type: "boolean" },
+					tasteSummary: { type: ["string", "null"] },
+					tasteTags: { type: "array", items: { type: "string" } },
+					analysisCounts: {
+						type: "object", properties: {
+							owned: { type: "integer" }, reviews: { type: "integer" }, wishlist: { type: "integer" }
+						}
+					},
+					items: aiCards
+				}
+			},
+			AiChatResponse: {
+				type: "object",
+				properties: {
+					reply: { type: "string" },
+					criteria: ref("AiSearchCriteria"),
+					items: aiCards,
+					suggestedReplies: { type: "array", items: { type: "string" } }
+				}
+			}
+		});
+
 		window.addEventListener("load", () => {
 			if (!window.SwaggerUIBundle) {
 				document.getElementById("cdn-error").style.display = "block";

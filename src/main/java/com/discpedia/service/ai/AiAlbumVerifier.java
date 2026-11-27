@@ -27,7 +27,11 @@ import org.springframework.stereotype.Component;
 class AiAlbumVerifier {
 
 	private static final int SEARCH_LIMIT = 10;
-	private static final Pattern TITLE_FORMAT = Pattern.compile("(?iu)(?:\\s*[\\[(](?:LP|CD|VINYL)[\\])]|\\s+(?:LP|CD|VINYL))$");
+	private static final Pattern TITLE_FORMAT = Pattern.compile(
+			"(?iu)(?:\\s*[\\[(](?:[^\\])]*\\s)?(?:\\d*LP|\\d*CD|VINYL)[\\])]|\\s+(?:LP|CD|VINYL))$");
+	private static final Pattern ARTIST_EDITION = Pattern.compile("\\s+(?:정규\\s*)?\\d+집$");
+	private static final Pattern TITLE_EDITION = Pattern.compile(
+			"(?iu)^(?:(?:(?:정규\\s*)?\\d+집|\\d+(?:st|nd|rd|th)\\s+(?:LP|CD|EP|album)|part\\.?\\s*\\d+)\\s*(?:[:-]\\s*)?)+");
 	private static final Pattern ARTIST_SUFFIX = Pattern.compile("(?iu)(?:\\s*\\([^()]+\\)|\\s+(?:노래|연주))$");
 	private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^\\p{L}\\p{N}]+");
 	private static final Pattern COMMERCIAL_CLAIM = Pattern.compile(
@@ -112,11 +116,10 @@ class AiAlbumVerifier {
 		String artist = artistKey(candidate.artist());
 		return album.id() > 0 && album.mediaType() != null && album.mediaType() != MediaType.ETC
 				&& !Boolean.TRUE.equals(album.adult())
-				&& !title.isEmpty() && title.equals(titleKey(album.title()))
+				&& !title.isEmpty() && (title.equals(titleKey(album.title())) || title.equals(catalogTitleKey(album)))
 				&& !artist.isEmpty() && artist.equals(artistKey(album.artist()))
 				&& (criteria.mediaType() == null || album.mediaType() == criteria.mediaType())
-				&& (criteria.genre() == null
-						|| MusicGenre.fromCategory(album.categoryId(), album.categoryName()) == criteria.genre())
+				&& matchesGenre(album, criteria.genre())
 				&& matchesRegion(album.categoryName(), criteria.region())
 				&& (Boolean.TRUE.equals(criteria.usedOnly()) || available(album.stockStatus()));
 	}
@@ -140,6 +143,15 @@ class AiAlbumVerifier {
 		};
 	}
 
+	private static boolean matchesGenre(CatalogAlbum album, MusicGenre requested) {
+		if (requested == null) {
+			return true;
+		}
+		MusicGenre category = MusicGenre.fromCategory(album.categoryId(), album.categoryName());
+		// A general merchandise category such as "가요 LP" does not describe a musical genre.
+		return category == MusicGenre.ETC || category == requested;
+	}
+
 	private static boolean available(String status) {
 		String value = status == null ? "" : normalize(status);
 		return !value.contains("품절") && !value.contains("절판") && !value.contains("판매중지")
@@ -152,6 +164,20 @@ class AiAlbumVerifier {
 
 	private static String titleKey(String value) {
 		return normalize(TITLE_FORMAT.matcher(value.strip()).replaceFirst(""));
+	}
+
+	private static String catalogTitleKey(CatalogAlbum album) {
+		String title = album.title();
+		int delimiter = title.indexOf(" - ");
+		if (delimiter < 0) {
+			return titleKey(title);
+		}
+		String prefix = ARTIST_EDITION.matcher(title.substring(0, delimiter).strip()).replaceFirst("");
+		if (!artistKey(prefix).equals(artistKey(album.artist()))) {
+			return titleKey(title);
+		}
+		String withoutArtist = title.substring(delimiter + 3).strip();
+		return titleKey(TITLE_EDITION.matcher(withoutArtist).replaceFirst(""));
 	}
 
 	private static String artistKey(String value) {

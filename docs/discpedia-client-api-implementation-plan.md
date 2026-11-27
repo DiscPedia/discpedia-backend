@@ -72,6 +72,16 @@
 | Market | `GET /catalog/used` | 완료 | 예스24 중고 베스트셀러 상위 최대 200건에 판매 상태·매체·장르 필터와 페이지 적용 | 판매처 전체 매물 탐색 범위 확장은 별도 작업 |
 | Market | 상세 조회·신규 시세 수집 | 구현 완료, 기본 수집 비활성화 | 음반 상세의 저장 요약과 예스24 일별 수집기 | 자동 수집 활성화와 다일 검증 |
 
+## AI 음반 추천 구현 상태
+
+| 영역 | API | 상태 | 남은 작업 |
+| --- | --- | --- | --- |
+| 주간 추천 | `GET /ai/recommendations/current`, `POST /ai/recommendations/refresh` | 구현 완료 | 실제 모델 설정과 호출 검증, 운영 배치 활성화 |
+| 피드백 | `PUT /ai/recommendations/feedback/{albumId}` | 구현 완료 | 추천 화면 연동과 기존 위시리스트 입력 규칙 확인 |
+| 대화형 추천 | `POST /ai/chat` | 구현 완료 | 실제 모델 호출 검증, 직전 조건과 후속 질문 버튼의 클라이언트 연동 |
+
+[AI 음반 추천 구현 계획과 환경 변수](discpedia-ai-recommendation-implementation-plan.md) · [클라이언트 API 계약](discpedia-client-api-spec.md#ai-음반-추천-api)
+
 ## P2 API 구현 상태
 
 알림 설정·보관함·FCM 기기 관리 8개와 시세 고도화 API 6개를 구현했다. 공연 관람 기록 8개 API는 인증 후 `501 P2_NOT_IMPLEMENTED`를 반환하며, Swagger에서 예정 성공 응답 스키마를 제공한다.
@@ -307,3 +317,4 @@
 | 2026-11-24 | 컬렉션 목록에 시세 변동 반영 | `GET /collections`가 최근 두 유효 관측을 비교 | 컬렉션·포트폴리오 통합 테스트 및 `git diff --check` |
 | 2026-11-24 | 컬렉션 상세에 시세 변동 반영 | 상세 및 수정 응답이 최근 두 유효 관측을 비교 | 전체 Gradle 테스트와 `git diff --check` |
 | 2026-11-24 | 예스24 시세 실행·검증 정리 | 한국시간 03:10 정기 실행 및 선택적 시작 시 수집, 시세 API 6개 완료 상태 반영 | Gradle 테스트 213개와 bootJar 통과. 격리 MySQL 9.3에서 기존 알림 보존·반복 알림 제약 전환 확인. 예스24 실측 1건 저장 후 같은 날 재실행 시 한 건 유지 확인. 정적 OpenAPI JavaScript 검증 |
+| 2026-11-27 | AI 음반 추천 | LLM 후보의 카탈로그 매칭, 주간 추천·피드백·채팅 4개 API, 신규 테이블 3개 구현 | 전체 Gradle 테스트 228개와 bootJar 통과. 격리 MySQL 9.3 스키마 추가 및 기존 사용자 보존, 예스24 실제 검색 응답, 정적·런타임 OpenAPI 확인. 실제 LLM 호출은 모델 설정 후 검증 |
