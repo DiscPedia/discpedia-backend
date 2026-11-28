@@ -86,8 +86,8 @@
 | --- | --- | --- | --- | --- |
 | NTF | `/me/notification-settings`, `/notifications` 하위 6개 API | 완료 | `V1NotificationService`, `Yes24NotificationCollector`, `NotificationQueue`, `NotificationScheduler`. 한국시간 03:00 수집·09:00 인앱 발행 | 클라이언트 화면 연결 |
 | NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
-| NTF | 중고 시세 알림 | 보류 | 신규 중고 시세 수집 필요 | 시세 알림 조건 평가·발행 |
-| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | API 구현 전, 기본 모드 신규 시세 수집 보류 | `V1P2MarketController`는 501 유지. 기존 시세 저장 모델과 포트폴리오 평가 사용 | 시세 공급처·판본 매칭, 시세 차트·알림 조건·급등락 집계, 컬렉션의 직전 시세 대비 변화 |
+| NTF | 중고 시세 알림 | 구현 완료, 실제 수집 설정 필요 | 저장 관측값 기준 조건 평가, 인앱 발행 및 FCM 대기열 | 실제 수집 설정과 발행 검증 |
+| MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | 완료, 실제 일별 수집은 선택 설정 | `V1P2MarketController`, `Yes24MarketPriceCollector`, 기존 스냅샷 기반 차트·급등락·평가 | 수집 활성화 환경에서 다일 실제 관측 검증. [구현 계획](#중고-마켓-및-시세-구현-계획) |
 | CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | 정책 결정, 구현 전(현재 501) | `V1ConcertRecordController`, `V1ConcertRecordDtos`, [공연 기록 정책](concert-records-policy.md) | 화면 설계, 회차·관람 상태 DTO, 서비스·저장 모델, 중복·소유자·입력 검증, 기존 501 테스트 전환. KOPIS 실호출 평가 후 연동 시점 결정 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
