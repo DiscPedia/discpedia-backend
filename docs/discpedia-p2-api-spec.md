@@ -69,6 +69,7 @@ AttendanceStatus (구현 예정): PLANNED, ATTENDED
 | 400 | `INVALID_NOTIFICATION_SETTING` | 알림 설정 값이 허용 범위를 벗어남 |
 | 400 | `INVALID_PRICE_ALERT_CONDITION` | 조건과 기준값의 조합이 올바르지 않음 |
 | 400 | `INVALID_CONCERT_DATE` | 공연 날짜가 올바르지 않음 |
+| 400 | `INVALID_ATTENDANCE_DATE` | 미래 날짜의 공연을 `ATTENDED`로 등록·변경하려 함 |
 | 403 | `RESOURCE_ACCESS_DENIED` | 다른 사용자의 알림 조건, 관람 기록에 접근 |
 | 404 | `PUSH_DEVICE_NOT_FOUND` | 요청한 기기가 본인의 등록 목록에 없음 |
 | 404 | `NOTIFICATION_NOT_FOUND` | 내 알림함에 해당 항목이 없음 |
@@ -76,6 +77,7 @@ AttendanceStatus (구현 예정): PLANNED, ATTENDED
 | 404 | `CONCERT_RECORD_NOT_FOUND` | 공연 관람 기록이 없음 |
 | 409 | `PUSH_TOKEN_ALREADY_REGISTERED` | 해당 push token이 다른 디바이스 또는 계정에 등록됨 |
 | 409 | `CONCERT_RECORD_ALREADY_EXISTS` | 같은 사용자의 동일 공연·날짜·회차 기록이 이미 있음 |
+| 409 | `CONCERT_RECORD_NOT_ATTENDED` | 관람 예정 기록의 후기·셋리스트를 변경하려 함 |
 | 501 | `P2_NOT_IMPLEMENTED` | [2학기 구현 범위: 구현 전] 현재 컨트롤러에서 반환하는 오류 |
 
 ## 2. Endpoint 요약
@@ -467,7 +469,7 @@ Response `200` item 예시:
 
 ## 5. 공연 관람 기록 API (CON)
 
-공연 검색·기본 정보 자동 입력의 후보는 국내 공연 데이터에 특화된 KOPIS다. 실제 국내 대중음악 공연의 수록률과 회차 데이터, 이용 조건은 인증키로 검증하기 전이므로 연동 시점은 확정하지 않았다. API 연동 여부와 관계없이 사용자가 공연 정보를 직접 입력할 수 있게 한다. 기존 DiscPedia 아티스트를 선택할 수 있고, DB에 없는 아티스트는 이름을 직접 입력한다. 관람 기록은 본인만 조회하며 음반 컬렉션과의 연결은 후속 범위다. [공연 기록 정책 및 데이터 소스 검토](concert-records-policy.md)
+공연 검색·기본 정보 자동 입력의 후보는 국내 공연 데이터에 특화된 KOPIS다. 실제 국내 대중음악 공연의 수록률과 회차 데이터, 이용 조건은 인증키로 검증하기 전이므로 연동 시점은 확정하지 않았다. API 연동 여부와 관계없이 사용자가 공연 정보를 직접 입력할 수 있게 한다. 기존 DiscPedia 아티스트를 선택할 수 있고, DB에 없는 아티스트는 이름을 직접 입력한다. 관람 기록은 본인만 조회하며 음반 컬렉션과의 연결은 후속 범위다. 포스터는 선택 URL로만 저장하고 사용자 이미지 파일 업로드는 후속 범위다. [공연 기록 정책 및 데이터 소스 검토](concert-records-policy.md)
 
 이 절은 **구현 예정 계약**이다. 현재 `V1ConcertRecordController`와 문서용 DTO는 아래의 회차·관람 상태 변경을 아직 반영하지 않았으며, 인증된 요청에 `501 P2_NOT_IMPLEMENTED`를 반환한다.
 
@@ -533,17 +535,17 @@ Request:
 - `concertName`: 1~200자
 - `concertDate`: 필수. 미래 날짜도 관람 예정 기록으로 허용
 - `startTime`, `sessionLabel`: 둘 다 선택. 시작 시간은 한국시간 `HH:mm` 형식이며 이를 기본 회차 식별값으로 사용한다. 시간을 모르면 `1회차` 같은 회차명을 직접 입력할 수 있다. 둘 다 없으면 같은 공연명·날짜·공연장의 기록은 사용자당 하나만 허용
-- `attendanceStatus`: 선택. `PLANNED` 또는 `ATTENDED`이며 생략하면 `PLANNED`. 날짜 경과만으로 자동 변경하지 않음. 미래 날짜에 `ATTENDED`를 허용할지는 구현 전 확정
+- `attendanceStatus`: 선택. `PLANNED` 또는 `ATTENDED`이며 생략하면 `PLANNED`. 날짜 경과만으로 자동 변경하지 않음. 한국시간 기준 미래 날짜는 `PLANNED`만 허용하며 `ATTENDED`면 `400 INVALID_ATTENDANCE_DATE`. 과거 날짜의 `PLANNED`는 허용
 - `venue`: 1~200자
 - `seat`: 선택, 최대 200자
-- `posterImageUrl`: 선택, HTTP(S) URL
-- 중복 기준: 사용자·공연명·공연 날짜·공연장·회차가 같으면 `409 CONCERT_RECORD_ALREADY_EXISTS`. 회차는 시작 시간이 있으면 시작 시간, 없으면 회차명으로 식별하며 둘 다 없으면 회차 미지정으로 식별. KOPIS 연동 시 외부 공연 ID를 사용할지 추가 검토
+- `posterImageUrl`: 선택, HTTP(S) 이미지 URL. 파일 본문이나 `data:` URL은 받지 않으며 사용자 이미지 업로드 API는 후속 범위
+- 중복 기준: 사용자·공연명·공연 날짜·공연장·회차가 같으면 `409 CONCERT_RECORD_ALREADY_EXISTS`. 공연명·공연장·회차명은 비교할 때 앞뒤 공백 제거, 연속 공백 통일, 영문 대소문자 무시. 시작 시간이 있으면 `HH:mm`을 회차 식별값으로, 없으면 정규화한 회차명을 사용하며 둘 다 없으면 회차 미지정으로 식별. 시간 입력 기록과 회차명만 입력한 기록의 동일성은 추측하지 않는다. 표시 값은 원래 표기를 유지한다. 좌석·아티스트·관람 상태는 중복 기준에 포함하지 않는다. KOPIS 연동 시 외부 공연 ID를 사용할지 추가 검토
 
 Response `201`: `GET /concert-records/{concertRecordId}`와 같은 `data`를 반환한다.
 
 ### [2학기 구현 범위: 구현 전] GET `/concert-records/{concertRecordId}`
 
-내 공연 관람 기록·후기·셋리스트를 조회한다.
+내 공연 관람 기록·후기·셋리스트를 조회한다. `ATTENDED`에서 `PLANNED`로 되돌린 기록의 후기·셋리스트도 소유자 상세 응답에는 보존하여 반환한다. 예정 화면에서는 이를 숨긴다.
 
 Response `200` data:
 
@@ -583,7 +585,9 @@ Response `200` data:
 
 ### [2학기 구현 범위: 구현 전] PATCH `/concert-records/{concertRecordId}`
 
-기본 공연 정보, 회차, 관람 상태의 보낸 필드만 변경한다. 후기와 셋리스트는 전용 API로 변경한다. 선택 필드를 요청에서 생략하면 기존 값을 유지하고, 명시적으로 `null`을 보내면 저장된 값을 삭제한다. 회차 변경 후에도 위 중복 기준을 적용한다.
+기본 공연 정보, 회차, 관람 상태의 보낸 필드만 변경한다. 후기와 셋리스트는 전용 API로 변경한다. 필드 생략은 기존 값을 유지하고, `seat`·`posterImageUrl`·`startTime`·`sessionLabel`의 명시적 `null`은 저장된 값을 삭제한다. 필수 필드의 `null`은 허용하지 않는다. 아티스트를 바꿀 때는 `artistId` 또는 `artistName` 중 정확히 하나만 지정하며, `artistId`를 선택하면 당시 이름을 새로 스냅샷으로 저장한다. 변경 후 결과에도 날짜와 중복 기준을 적용한다.
+
+`ATTENDED`에서 `PLANNED`로 되돌릴 수 있다. 기존 후기·셋리스트는 삭제하지 않고 보존하며 다시 `ATTENDED`로 변경하면 재표시한다. 미래 날짜의 기록을 `ATTENDED`로 변경하거나, `ATTENDED` 상태인 기록의 날짜를 미래로 변경하면 `400 INVALID_ATTENDANCE_DATE`다.
 
 Response `200`: 상세 `data`를 반환한다.
 
@@ -595,7 +599,7 @@ Response `200`: `data` is `null`.
 
 ### [2학기 구현 범위: 구현 전] PUT `/concert-records/{concertRecordId}/review`
 
-관람 후기를 생성하거나 전체 교체한다.
+관람 후기를 생성하거나 전체 교체한다. `ATTENDED` 기록에서만 허용하며 `PLANNED`면 `409 CONCERT_RECORD_NOT_ATTENDED`다.
 
 Request:
 
@@ -621,13 +625,13 @@ Response `200` data:
 
 ### [2학기 구현 범위: 구현 전] DELETE `/concert-records/{concertRecordId}/review`
 
-후기를 멱등적으로 삭제한다. 기본 관람 기록은 유지한다.
+후기를 멱등적으로 삭제한다. 기본 관람 기록은 유지한다. 후기 변경과 마찬가지로 `ATTENDED`에서만 허용하며 `PLANNED`면 `409 CONCERT_RECORD_NOT_ATTENDED`다.
 
 Response `200`: `data` is `null`.
 
 ### [2학기 구현 범위: 구현 전] PUT `/concert-records/{concertRecordId}/setlist`
 
-기존 셋리스트를 요청 목록으로 전체 교체한다. 빈 배열은 셋리스트 전체 삭제로 처리한다.
+기존 셋리스트를 요청 목록으로 전체 교체한다. 빈 배열은 셋리스트 전체 삭제로 처리한다. `ATTENDED`에서만 허용하며 `PLANNED`면 `409 CONCERT_RECORD_NOT_ATTENDED`다.
 
 Request:
 
@@ -655,8 +659,10 @@ Request:
 - `tracks`: 최대 100개
 - `order`: 1부터 시작하는 중복 없는 연속 정수
 - `title`: 1~200자
-- `artistName`: 선택, 최대 100자
-- `memo`: 선택, 최대 500자
+- `artistName`: 선택, 최대 100자. 생략하면 기록에 저장된 아티스트 이름 스냅샷을 사용
+- `encore`: 선택, 생략하면 `false`
+- `memo`: 선택, 최대 500자. 생략하면 `null`
+- 같은 곡을 여러 번 연주한 경우 동일한 `title`을 다른 순번에 기록할 수 있다.
 
 Response `200`: 저장된 `setlist` 배열을 반환한다.
 
@@ -700,7 +706,7 @@ API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을
 - 중고 매물 공급처, 동일 판본 매칭, 대표가·매물 수 집계 범위
 - 시세 스냅샷 보관 기간과 `ALL` 구간의 down-sampling 여부
 - 공연은 본인만 조회하고 음반 컬렉션 연결은 후속 범위로 확정했다. KOPIS의 실제 데이터·이용 조건을 검증한 뒤 연동 시점을 결정한다. [결정 기록](concert-records-policy.md)
-- 공연 예정/완료 상태에서 후기·셋리스트 작성 가능 여부와 미래 날짜의 `ATTENDED` 허용 여부
+- 공연의 미래 날짜·관람 상태, 후기·셋리스트 작성 상태, 상태 되돌리기 시 데이터 보존, 포스터 업로드 후속 범위는 [계약 결정](concert-records-policy.md)에 확정했다.
 
 ## 10. 검증 기준
 
@@ -709,7 +715,7 @@ API 설계에 영향을 줄 수 있어 구현 전에 제품·데이터 정책을
 - 인증은 모든 P2 API의 미인증 `401`을 확인한다. 다른 사용자의 알림 조회·읽음 요청은 본인 범위를 벗어나며, 알림 ID로 호출하면 `404`를 반환한다.
 - 멱등성: 알림 읽음, 전체 읽음, push 디바이스 해제, 후기 삭제, 스냅샷 저장·알림 생성 재시도
 - 경계값: 빈 시세 이력, 스냅샷 1건, 셋리스트 100개
-- 공연 구현 시: 직접 입력한 아티스트, 미래 날짜의 예정 기록, 명시적 관람 완료 전환, 같은 날 다른 회차 허용, 동일 회차 중복 409, 본인 조회·수정·삭제, PATCH 선택값 삭제를 검증한다.
+- 공연 구현 시: 직접 입력한 아티스트, 미래 날짜의 예정 기록과 완료 거부, 완료 상태에서만 후기·셋리스트 변경, 상태 되돌리기 시 내용 보존, 같은 날 다른 회차 허용, 정규화 후 동일 회차 중복 409, 본인 조회·수정·삭제, PATCH 생략·명시적 `null` 구분, 셋리스트 기본값·반복 연주를 검증한다.
 - 스케줄러: 한국 시간 날짜 경계, 재시도, 외부 API 일시 실패, 부분 성공
 - 개인정보: push token을 API 응답·로그에 노출하지 않음
 - 성능: 급등락 목록은 요청 시 전체 집계하지 않고 사전 집계 또는 적절한 DB index를 사용
