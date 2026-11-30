@@ -97,3 +97,11 @@ tasks.register<JavaExec>("checkFcmConnection") {
 	mainClass = "com.discpedia.config.FcmConnectionCheck"
 	useLocalEnvironment(localEnvFile)
 }
+
+tasks.register<JavaExec>("checkKopisConnection") {
+	group = "verification"
+	description = "Fetch a small KOPIS popular-music sample without starting the application."
+	classpath = sourceSets.test.get().runtimeClasspath
+	mainClass = "com.discpedia.config.KopisConnectionCheck"
+	useLocalEnvironment(localEnvFile)
+}
