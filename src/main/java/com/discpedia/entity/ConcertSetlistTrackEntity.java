@@ -35,7 +35,7 @@ public class ConcertSetlistTrackEntity {
 	@Column(nullable = false, length = 200)
 	private String title;
 
-	@Column(name = "artist_name", length = 100)
+	@Column(name = "artist_name", length = 150)
 	private String artistName;
 
 	@Column(nullable = false)
