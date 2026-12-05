@@ -1,7 +1,12 @@
 package com.discpedia.dto.v1;
 
+import com.discpedia.dto.v1.P2ApiEnums.AttendanceStatus;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -13,16 +18,22 @@ public final class V1ConcertRecordDtos {
 
 	@Schema(name = "P2CreateConcertRecordRequest", description = "artistId 또는 artistName 중 하나 필수")
 	public record CreateConcertRecordRequest(
-			@Schema(example = "4") Long artistId,
-			@Schema(minLength = 1, maxLength = 100, example = "한로로") String artistName,
+			@Positive @Schema(example = "4") Long artistId,
+			@Size(max = 100) @Schema(minLength = 1, maxLength = 100, example = "한로로") String artistName,
+			@NotBlank @Size(max = 200)
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200,
 					example = "2026 한로로 단독 공연") String concertName,
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "관람 완료 날짜. 미래 날짜 불가",
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "공연 날짜. 예정 공연은 미래 날짜 가능",
 					example = "2026-09-12") LocalDate concertDate,
+			@Pattern(regexp = "(?:[01]\\d|2[0-3]):[0-5]\\d")
+			@Schema(nullable = true, example = "19:00", description = "한국시간 HH:mm") String startTime,
+			@Size(max = 100) @Schema(nullable = true, maxLength = 100, example = "2회차") String sessionLabel,
+			@Schema(description = "생략 시 PLANNED") AttendanceStatus attendanceStatus,
+			@NotBlank @Size(max = 200)
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200,
 					example = "올림픽홀") String venue,
-			@Schema(maxLength = 200, example = "1층 B구역 12열 8번") String seat,
-			@Schema(format = "uri", nullable = true) String posterImageUrl) {
+			@Size(max = 200) @Schema(maxLength = 200, example = "1층 B구역 12열 8번") String seat,
+			@Size(max = 1000) @Schema(format = "uri", nullable = true) String posterImageUrl) {
 	}
 
 	@Schema(name = "P2UpdateConcertRecordRequest", description = "보낸 필드만 변경 예정")
@@ -31,6 +42,9 @@ public final class V1ConcertRecordDtos {
 			@Schema(minLength = 1, maxLength = 100) String artistName,
 			@Schema(minLength = 1, maxLength = 200) String concertName,
 			LocalDate concertDate,
+			@Schema(nullable = true, example = "19:00") String startTime,
+			@Schema(nullable = true, maxLength = 100) String sessionLabel,
+			AttendanceStatus attendanceStatus,
 			@Schema(minLength = 1, maxLength = 200) String venue,
 			@Schema(maxLength = 200, nullable = true) String seat,
 			@Schema(format = "uri", nullable = true) String posterImageUrl) {
@@ -52,6 +66,9 @@ public final class V1ConcertRecordDtos {
 			String concertName,
 			ConcertArtistResponse artist,
 			LocalDate concertDate,
+			@Schema(nullable = true, example = "19:00") String startTime,
+			@Schema(nullable = true) String sessionLabel,
+			AttendanceStatus attendanceStatus,
 			String venue,
 			@Schema(nullable = true) String seat,
 			@Schema(nullable = true) String posterImageUrl,
@@ -61,12 +78,15 @@ public final class V1ConcertRecordDtos {
 			OffsetDateTime updatedAt) {
 	}
 
-	@Schema(name = "P2ConcertRecordDetail", description = "[2학기 구현 범위: 구현 전] 관람 기록 상세")
+	@Schema(name = "P2ConcertRecordDetail", description = "관람 기록 상세")
 	public record ConcertRecordDetailResponse(
 			long concertRecordId,
 			String concertName,
 			ConcertArtistResponse artist,
 			LocalDate concertDate,
+			@Schema(nullable = true, example = "19:00") String startTime,
+			@Schema(nullable = true) String sessionLabel,
+			AttendanceStatus attendanceStatus,
 			String venue,
 			@Schema(nullable = true) String seat,
 			@Schema(nullable = true) String posterImageUrl,

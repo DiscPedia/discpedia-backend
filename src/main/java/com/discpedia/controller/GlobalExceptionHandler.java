@@ -25,6 +25,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import tools.jackson.core.JacksonException;
 
 @RequiredArgsConstructor
 @RestControllerAdvice
@@ -81,7 +82,6 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler({
 			ConstraintViolationException.class,
-			HttpMessageNotReadableException.class,
 			MissingServletRequestParameterException.class,
 			MethodArgumentTypeMismatchException.class,
 			IllegalArgumentException.class
@@ -97,6 +97,20 @@ public class GlobalExceptionHandler {
 					Map.of());
 		}
 		return ResponseEntity.badRequest().body(new ApiErrorResponse("BAD_REQUEST", ex.getMessage()));
+	}
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ResponseEntity<?> unreadableMessage(HttpMessageNotReadableException ex, HttpServletRequest request) {
+		if ("POST".equals(request.getMethod()) && "/api/v1/concert-records".equals(request.getRequestURI())) {
+			for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+				if (cause instanceof JacksonException jackson && jackson.getPath().stream()
+						.anyMatch(reference -> "concertDate".equals(reference.getPropertyName()))) {
+					return v1Error(HttpStatus.BAD_REQUEST, "INVALID_CONCERT_DATE", "Invalid concert date",
+							request.getRequestURI(), Map.of());
+				}
+			}
+		}
+		return badRequest(ex, request);
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

@@ -125,6 +125,6 @@ public class ConcertRecordEntity {
 	}
 
 	private static String key(String value) {
-		return value.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+		return value.replaceAll("(?U)\\s+", " ").strip().toLowerCase(Locale.ROOT);
 	}
 }

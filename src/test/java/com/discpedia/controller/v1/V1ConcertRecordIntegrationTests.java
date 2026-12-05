@@ -1,0 +1,245 @@
+package com.discpedia.controller.v1;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.discpedia.dto.v1.P2ApiEnums.AttendanceStatus;
+import com.discpedia.entity.ArtistEntity;
+import com.discpedia.entity.ConcertRecordEntity;
+import com.discpedia.entity.ConcertReviewEntity;
+import com.discpedia.entity.ConcertSetlistTrackEntity;
+import com.discpedia.entity.UserEntity;
+import com.discpedia.repository.ArtistRepository;
+import com.discpedia.repository.ConcertRecordRepository;
+import com.discpedia.repository.ConcertReviewRepository;
+import com.discpedia.repository.ConcertSetlistTrackRepository;
+import com.discpedia.repository.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class V1ConcertRecordIntegrationTests {
+
+	private static final Instant NOW = Instant.parse("2026-12-05T00:00:00Z");
+	private static final String BASE = "/api/v1/concert-records";
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Autowired
+	private UserRepository users;
+
+	@Autowired
+	private ArtistRepository artists;
+
+	@Autowired
+	private ConcertRecordRepository records;
+
+	@Autowired
+	private ConcertReviewRepository reviews;
+
+	@Autowired
+	private ConcertSetlistTrackRepository tracks;
+
+	@MockitoBean
+	private Clock clock;
+
+	@BeforeEach
+	void setUp() {
+		when(clock.instant()).thenReturn(NOW);
+	}
+
+	@Test
+	void createsPlannedRecordWithArtistSnapshotAndReadsItBack() throws Exception {
+		UserEntity owner = user("concert-create");
+		ArtistEntity artist = artists.save(ArtistEntity.create("hanroro", "한로로", "ㅎ"));
+		String body = """
+				{"artistId":%d,"concertName":"한로로 단독 공연","concertDate":"2026-12-12",
+				 "startTime":"19:00","sessionLabel":"2회차","venue":"올림픽홀",
+				 "posterImageUrl":"https://example.com/poster.jpg"}
+				""".formatted(artist.getId());
+		String response = create(owner, body)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.artist.artistId").value(artist.getId()))
+				.andExpect(jsonPath("$.data.artist.name").value("한로로"))
+				.andExpect(jsonPath("$.data.attendanceStatus").value("PLANNED"))
+				.andExpect(jsonPath("$.data.startTime").value("19:00"))
+				.andExpect(jsonPath("$.data.sessionLabel").value("2회차"))
+				.andExpect(jsonPath("$.data.review").doesNotExist())
+				.andExpect(jsonPath("$.data.setlist").isEmpty())
+				.andReturn().getResponse().getContentAsString();
+		int id = JsonPath.read(response, "$.data.concertRecordId");
+
+		mvc.perform(get(BASE + "/{id}", id).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.concertName").value("한로로 단독 공연"));
+	}
+
+	@Test
+	void rejectsInvalidArtistSelectionDateTimeAndPoster() throws Exception {
+		UserEntity owner = user("concert-invalid");
+		create(owner, """
+				{"artistId":1,"artistName":"직접 입력","concertName":"공연","concertDate":"2026-12-12","venue":"공연장"}
+				""")
+				.andExpect(status().isBadRequest());
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"공연","venue":"공연장"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_CONCERT_DATE"));
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"공연","concertDate":"2026-02-30","venue":"공연장"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_CONCERT_DATE"));
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"공연","concertDate":"2026-12-12",
+				 "attendanceStatus":"ATTENDED","venue":"공연장"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.data.errorCode").value("INVALID_ATTENDANCE_DATE"));
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"공연","concertDate":"2026-12-12",
+				 "startTime":"19:30:00","venue":"공연장"}
+				""")
+				.andExpect(status().isBadRequest());
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"공연","concertDate":"2026-12-12",
+				 "venue":"공연장","posterImageUrl":"data:image/png;base64,abc"}
+				""")
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void usesKoreanDateWhenMarkingTodayAsAttended() throws Exception {
+		when(clock.instant()).thenReturn(Instant.parse("2026-12-04T16:00:00Z"));
+		UserEntity owner = user("concert-korean-date");
+		create(owner, """
+				{"artistName":"직접 입력","concertName":"오늘 공연","concertDate":"2026-12-05",
+				 "attendanceStatus":"ATTENDED","venue":"공연장"}
+				""")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.attendanceStatus").value("ATTENDED"));
+	}
+
+	@Test
+	void rejectsDuplicateButAllowsAnotherSession() throws Exception {
+		UserEntity owner = user("concert-duplicate-api");
+		create(owner, """
+				{"artistName":"첫 아티스트","concertName":" Indie  Live ","concertDate":"2026-12-12",
+				 "sessionLabel":"1회차","venue":"Olympic Hall"}
+				""").andExpect(status().isCreated());
+		create(owner, """
+				{"artistName":"다른 아티스트","concertName":"indie live","concertDate":"2026-12-12",
+				 "sessionLabel":"1회차","venue":" olympic hall "}
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_ALREADY_EXISTS"));
+		create(owner, """
+				{"artistName":"첫 아티스트","concertName":"indie live","concertDate":"2026-12-12",
+				 "sessionLabel":"2회차","venue":"Olympic Hall"}
+				""").andExpect(status().isCreated());
+	}
+
+	@Test
+	void normalizesUnicodeWhitespaceForDuplicates() throws Exception {
+		UserEntity owner = user("concert-unicode-space");
+		create(owner, """
+				{"artistName":"아티스트","concertName":"Indie\\u2003Live","concertDate":"2026-12-12","venue":"공연장"}
+				""").andExpect(status().isCreated());
+		create(owner, """
+				{"artistName":"아티스트","concertName":"Indie Live","concertDate":"2026-12-12","venue":"공연장"}
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_ALREADY_EXISTS"));
+	}
+
+	@Test
+	void listsOnlyOwnersRecordsInDateOrderWithReviewPreviewAndTrackCount() throws Exception {
+		UserEntity owner = user("concert-list-owner");
+		UserEntity other = user("concert-list-other");
+		ConcertRecordEntity older = record(owner, "오래된 공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		ConcertRecordEntity newer = record(owner, "최근 공연", LocalDate.of(2026, 10, 1), AttendanceStatus.ATTENDED);
+		record(other, "다른 사람 공연", LocalDate.of(2026, 11, 1), AttendanceStatus.ATTENDED);
+		reviews.save(ConcertReviewEntity.create(newer, 5, "좋은 공연", NOW));
+		tracks.save(ConcertSetlistTrackEntity.create(newer, 1, "첫 곡", null, false, null));
+
+		mvc.perform(get(BASE).param("page", "0").param("size", "1")
+				.with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalItems").value(2))
+				.andExpect(jsonPath("$.data.hasNext").value(true))
+				.andExpect(jsonPath("$.data.items[0].concertRecordId").value(newer.getId()))
+				.andExpect(jsonPath("$.data.items[0].review.contentPreview").value("좋은 공연"))
+				.andExpect(jsonPath("$.data.items[0].setlistTrackCount").value(1));
+		mvc.perform(get(BASE).param("page", "1").param("size", "1")
+				.with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].concertRecordId").value(older.getId()));
+	}
+
+	@Test
+	void reviewPreviewDoesNotSplitEmoji() throws Exception {
+		UserEntity owner = user("concert-review-preview");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		reviews.save(ConcertReviewEntity.create(record, 5, "a".repeat(99) + "😀" + "나머지", NOW));
+
+		mvc.perform(get(BASE).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].review.contentPreview").value("a".repeat(99) + "😀"));
+	}
+
+	@Test
+	void detailKeepsContentForPlannedRecordAndRejectsOtherUsers() throws Exception {
+		UserEntity owner = user("concert-detail-owner");
+		UserEntity other = user("concert-detail-other");
+		ConcertRecordEntity record = record(owner, "기록된 공연", LocalDate.of(2026, 9, 1), AttendanceStatus.PLANNED);
+		reviews.save(ConcertReviewEntity.create(record, 4, "보존된 후기", NOW));
+		tracks.save(ConcertSetlistTrackEntity.create(record, 1, "첫 곡", null, false, null));
+
+		mvc.perform(get(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.attendanceStatus").value("PLANNED"))
+				.andExpect(jsonPath("$.data.review.content").value("보존된 후기"))
+				.andExpect(jsonPath("$.data.setlist[0].title").value("첫 곡"));
+		mvc.perform(get(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(other.getId().toString()))))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
+		mvc.perform(get(BASE + "/999999").with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_FOUND"));
+	}
+
+	private ResultActions create(UserEntity user, String body) throws Exception {
+		return mvc.perform(post(BASE).with(jwt().jwt(j -> j.subject(user.getId().toString())))
+				.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private UserEntity user(String providerId) {
+		return users.save(UserEntity.oauth("kakao", providerId, null, providerId, null));
+	}
+
+	private ConcertRecordEntity record(UserEntity user, String name, LocalDate date, AttendanceStatus status) {
+		return records.save(ConcertRecordEntity.create(user, null, "한로로", name, date,
+				LocalTime.of(19, 0), null, status, "올림픽홀", null, null, NOW));
+	}
+}
