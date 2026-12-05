@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequiredArgsConstructor
@@ -74,26 +75,22 @@ public class V1ConcertRecordController {
 	}
 
 	@PatchMapping("/{concertRecordId}")
-	@Operation(summary = P2ApiContract.STATUS + " 관람 기록 수정", description = P2ApiContract.DESCRIPTION + " 기본 정보의 보낸 필드만 변경 예정.")
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "관람 기록 수정", description = "보낸 필드만 변경하며 선택 필드의 null은 값을 삭제합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
 	public ApiResponse<ConcertRecordDetailResponse> updateRecord(
-			@PathVariable Long concertRecordId, @RequestBody UpdateConcertRecordRequest request) {
-		throw P2ApiContract.notImplemented();
+			@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId,
+			@io.swagger.v3.oas.annotations.parameters.RequestBody(
+					content = @Content(schema = @Schema(implementation = UpdateConcertRecordRequest.class)))
+			@RequestBody JsonNode request) {
+		return ApiResponse.ok("Concert record updated", concertRecordService.update(userId(jwt), concertRecordId, request));
 	}
 
 	@DeleteMapping("/{concertRecordId}")
-	@Operation(summary = P2ApiContract.STATUS + " 관람 기록 삭제", description = P2ApiContract.DESCRIPTION)
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답: data=null", useReturnTypeSchema = true)
-	public ApiResponse<Void> deleteRecord(@PathVariable Long concertRecordId) {
-		throw P2ApiContract.notImplemented();
+	@Operation(summary = "관람 기록 삭제", description = "후기와 셋리스트도 함께 삭제합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+	public ApiResponse<Void> deleteRecord(@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId) {
+		concertRecordService.delete(userId(jwt), concertRecordId);
+		return ApiResponse.ok("Concert record deleted", null);
 	}
 
 	@PutMapping("/{concertRecordId}/review")

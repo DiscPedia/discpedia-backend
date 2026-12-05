@@ -110,21 +110,27 @@ public class ConcertRecordEntity {
 	public void update(String concertName, LocalDate concertDate, LocalTime startTime, String sessionLabel,
 			AttendanceStatus attendanceStatus, String venue, String seat, String posterImageUrl, Instant now) {
 		this.concertName = concertName;
-		this.concertNameKey = key(concertName);
+		this.concertNameKey = normalizeKey(concertName);
 		this.concertDate = concertDate;
 		this.startTime = startTime;
 		this.sessionLabel = sessionLabel;
-		this.sessionKey = startTime != null ? "T:" + startTime.format(TIME_FORMAT)
-				: sessionLabel == null || sessionLabel.isBlank() ? "U" : "L:" + key(sessionLabel);
+		this.sessionKey = sessionKey(startTime, sessionLabel);
 		this.attendanceStatus = attendanceStatus;
 		this.venue = venue;
-		this.venueKey = key(venue);
+		this.venueKey = normalizeKey(venue);
 		this.seat = seat;
 		this.posterImageUrl = posterImageUrl;
 		this.updatedAt = now;
 	}
 
-	private static String key(String value) {
+	public static String sessionKey(LocalTime startTime, String sessionLabel) {
+		if (startTime != null) {
+			return "T:" + startTime.format(TIME_FORMAT);
+		}
+		return sessionLabel == null || sessionLabel.isBlank() ? "U" : "L:" + normalizeKey(sessionLabel);
+	}
+
+	public static String normalizeKey(String value) {
 		return value.replaceAll("(?U)\\s+", " ").strip().toLowerCase(Locale.ROOT);
 	}
 }
