@@ -135,6 +135,15 @@ public class V1ConcertRecordService {
 		return loadDetail(record);
 	}
 
+	@Transactional
+	public void delete(long userId, long recordId) {
+		lockUser(userId);
+		ConcertRecordEntity record = requireOwnedRecord(userId, recordId);
+		tracks.deleteByConcertRecordId(recordId);
+		reviews.deleteByConcertRecordId(recordId);
+		records.delete(record);
+	}
+
 	private static CreateConcertRecordRequest mergePatch(ConcertRecordEntity record, JsonNode patch, boolean changeArtist) {
 		if (!patch.isObject()) {
 			throw new IllegalArgumentException("Patch must be an object");

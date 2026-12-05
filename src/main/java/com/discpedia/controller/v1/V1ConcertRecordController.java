@@ -86,14 +86,11 @@ public class V1ConcertRecordController {
 	}
 
 	@DeleteMapping("/{concertRecordId}")
-	@Operation(summary = P2ApiContract.STATUS + " 관람 기록 삭제", description = P2ApiContract.DESCRIPTION)
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답: data=null", useReturnTypeSchema = true)
-	public ApiResponse<Void> deleteRecord(@PathVariable Long concertRecordId) {
-		throw P2ApiContract.notImplemented();
+	@Operation(summary = "관람 기록 삭제", description = "후기와 셋리스트도 함께 삭제합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+	public ApiResponse<Void> deleteRecord(@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId) {
+		concertRecordService.delete(userId(jwt), concertRecordId);
+		return ApiResponse.ok("Concert record deleted", null);
 	}
 
 	@PutMapping("/{concertRecordId}/review")

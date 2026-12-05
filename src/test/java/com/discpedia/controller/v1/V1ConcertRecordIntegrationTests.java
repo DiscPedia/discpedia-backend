@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,6 +67,9 @@ class V1ConcertRecordIntegrationTests {
 
 	@MockitoBean
 	private Clock clock;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	@BeforeEach
 	void setUp() {
@@ -299,6 +304,31 @@ class V1ConcertRecordIntegrationTests {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.data.errorCode").value("INVALID_ATTENDANCE_DATE"));
 		update(owner, record, "{\"artistId\":9223372036854775807}")
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void enforcesOwnerAndDeletesRelatedContent() throws Exception {
+		UserEntity owner = user("concert-delete-owner");
+		UserEntity other = user("concert-delete-other");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		Long reviewId = reviews.save(ConcertReviewEntity.create(record, 5, "후기", NOW)).getId();
+		Long trackId = tracks.save(ConcertSetlistTrackEntity.create(record, 1, "첫 곡", null, false, null)).getId();
+		update(other, record, "{\"seat\":\"A\"}").andExpect(status().isForbidden());
+		mvc.perform(delete(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(other.getId().toString()))))
+				.andExpect(status().isForbidden());
+		mvc.perform(patch(BASE + "/999999").with(jwt().jwt(j -> j.subject(owner.getId().toString())))
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isNotFound());
+		mvc.perform(delete(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data").doesNotExist());
+		entityManager.flush();
+		entityManager.clear();
+		assertThat(records.findById(record.getId())).isEmpty();
+		assertThat(reviews.findById(reviewId)).isEmpty();
+		assertThat(tracks.findById(trackId)).isEmpty();
+		mvc.perform(delete(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
 				.andExpect(status().isNotFound());
 	}
 
