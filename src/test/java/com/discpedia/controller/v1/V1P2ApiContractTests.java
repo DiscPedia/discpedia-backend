@@ -128,7 +128,8 @@ class V1P2ApiContractTests {
 					|| (method.equals("DELETE") && relativePath.equals("/price-alerts/{priceAlertId}"))
 					|| (method.equals("GET") && relativePath.equals("/market/movers"))
 					|| relativePath.equals("/concert-records") && (method.equals("GET") || method.equals("POST"))
-					|| relativePath.equals("/concert-records/{concertRecordId}") && method.equals("GET");
+					|| relativePath.equals("/concert-records/{concertRecordId}")
+							&& List.of("GET", "PATCH").contains(method);
 		}
 
 		String path() {

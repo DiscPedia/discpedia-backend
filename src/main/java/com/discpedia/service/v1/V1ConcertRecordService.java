@@ -13,18 +13,23 @@ import com.discpedia.entity.ArtistEntity;
 import com.discpedia.entity.ConcertRecordEntity;
 import com.discpedia.entity.ConcertReviewEntity;
 import com.discpedia.entity.ConcertSetlistTrackEntity;
+import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ArtistRepository;
 import com.discpedia.repository.ConcertRecordRepository;
 import com.discpedia.repository.ConcertReviewRepository;
 import com.discpedia.repository.ConcertSetlistTrackRepository;
 import com.discpedia.repository.UserRepository;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -34,6 +39,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 @RequiredArgsConstructor
@@ -47,16 +53,15 @@ public class V1ConcertRecordService {
 	private final UserRepository users;
 	private final ArtistRepository artists;
 	private final Clock clock;
+	private final Validator validator;
 
 	@Transactional
 	public ConcertRecordDetailResponse create(long userId, CreateConcertRecordRequest request) {
 		AttendanceStatus status = request.attendanceStatus() == null ? AttendanceStatus.PLANNED : request.attendanceStatus();
-		validateCreateRequest(request, status);
+		validateRecord(request, status);
 
-		var user = users.findLockedById(userId).orElseThrow(() ->
-				new V1ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
-		ArtistEntity artist = request.artistId() == null ? null : artists.findById(request.artistId())
-				.orElseThrow(() -> new V1ApiException(HttpStatus.NOT_FOUND, "ARTIST_NOT_FOUND", "Artist not found"));
+		var user = lockUser(userId);
+		ArtistEntity artist = resolveArtist(request.artistId());
 		var record = ConcertRecordEntity.create(user, artist,
 				artist == null ? request.artistName().strip() : null,
 				request.concertName(), request.concertDate(),
@@ -89,11 +94,123 @@ public class V1ConcertRecordService {
 
 	@Transactional(readOnly = true)
 	public ConcertRecordDetailResponse detail(long userId, long recordId) {
-		ConcertRecordEntity record = requireOwnedRecord(userId, recordId);
+		return loadDetail(requireOwnedRecord(userId, recordId));
+	}
+
+	private ConcertRecordDetailResponse loadDetail(ConcertRecordEntity record) {
+		long recordId = record.getId();
+		long userId = record.getUser().getId();
 		ConcertReviewEntity review = reviews.findByConcertRecordIdAndConcertRecordUserId(recordId, userId).orElse(null);
 		List<ConcertSetlistTrackEntity> setlist =
 				tracks.findByConcertRecordIdAndConcertRecordUserIdOrderByTrackOrderAsc(recordId, userId);
 		return toDetail(record, review, setlist);
+	}
+
+	@Transactional
+	public ConcertRecordDetailResponse update(long userId, long recordId, JsonNode patch) {
+		lockUser(userId);
+		ConcertRecordEntity record = requireOwnedRecord(userId, recordId);
+		boolean changeArtist = patch.has("artistId") || patch.has("artistName");
+		var request = mergePatch(record, patch, changeArtist);
+		var violations = validator.validate(request);
+		if (!violations.isEmpty()) {
+			throw new ConstraintViolationException(violations);
+		}
+		validateRecord(request, request.attendanceStatus());
+
+		LocalTime startTime = request.startTime() == null ? null : LocalTime.parse(request.startTime());
+		String sessionLabel = blankToNull(request.sessionLabel());
+		ArtistEntity artist = changeArtist ? resolveArtist(request.artistId()) : record.getArtist();
+		if (records.existsByUserIdAndConcertNameKeyAndConcertDateAndVenueKeyAndSessionKeyAndIdNot(
+				userId, ConcertRecordEntity.normalizeKey(request.concertName()), request.concertDate(),
+				ConcertRecordEntity.normalizeKey(request.venue()), ConcertRecordEntity.sessionKey(startTime, sessionLabel), recordId)) {
+			throw new V1ApiException(HttpStatus.CONFLICT, "CONCERT_RECORD_ALREADY_EXISTS", "Concert record already exists");
+		}
+		Instant now = clock.instant();
+		if (changeArtist) {
+			record.changeArtist(artist, artist == null ? request.artistName().strip() : null, now);
+		}
+		record.update(request.concertName(), request.concertDate(), startTime, sessionLabel,
+				request.attendanceStatus(), request.venue(), request.seat(), request.posterImageUrl(), now);
+		return loadDetail(record);
+	}
+
+	private static CreateConcertRecordRequest mergePatch(ConcertRecordEntity record, JsonNode patch, boolean changeArtist) {
+		if (!patch.isObject()) {
+			throw new IllegalArgumentException("Patch must be an object");
+		}
+		if (patch.has("artistId") && patch.has("artistName")) {
+			throw new IllegalArgumentException("Specify either artistId or artistName");
+		}
+		Long artistId = record.getArtist() == null ? null : record.getArtist().getId();
+		String artistName = artistId == null ? record.getArtistName() : null;
+		if (changeArtist) {
+			artistId = readArtistId(patch.get("artistId"));
+			artistName = readText(patch, "artistName", null);
+		}
+		return new CreateConcertRecordRequest(artistId, artistName,
+				readText(patch, "concertName", record.getConcertName()),
+				readDate(patch, record.getConcertDate()),
+				readText(patch, "startTime", time(record.getStartTime())),
+				readText(patch, "sessionLabel", record.getSessionLabel()),
+				readStatus(patch, record.getAttendanceStatus()),
+				readText(patch, "venue", record.getVenue()), readText(patch, "seat", record.getSeat()),
+				readText(patch, "posterImageUrl", record.getPosterImageUrl()));
+	}
+
+	private static String readText(JsonNode patch, String field, String current) {
+		var value = patch.get(field);
+		if (value == null) {
+			return current;
+		}
+		if (value.isNull()) {
+			return null;
+		}
+		if (!value.isString()) {
+			throw new IllegalArgumentException("Invalid " + field);
+		}
+		return value.asString();
+	}
+
+	private static Long readArtistId(JsonNode value) {
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (!value.isIntegralNumber() || !value.canConvertToLong()) {
+			throw new IllegalArgumentException("Invalid artistId");
+		}
+		return value.asLong();
+	}
+
+	private static LocalDate readDate(JsonNode patch, LocalDate current) {
+		if (!patch.has("concertDate")) {
+			return current;
+		}
+		try {
+			String value = readText(patch, "concertDate", null);
+			return value == null ? null : LocalDate.parse(value);
+		}
+		catch (IllegalArgumentException | DateTimeParseException ex) {
+			throw new V1ApiException(HttpStatus.BAD_REQUEST, "INVALID_CONCERT_DATE", "Invalid concert date");
+		}
+	}
+
+	private static AttendanceStatus readStatus(JsonNode patch, AttendanceStatus current) {
+		String value = readText(patch, "attendanceStatus", current.name());
+		if (value == null) {
+			throw new IllegalArgumentException("attendanceStatus is required");
+		}
+		return AttendanceStatus.valueOf(value);
+	}
+
+	private UserEntity lockUser(long userId) {
+		return users.findLockedById(userId).orElseThrow(() ->
+				new V1ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
+	}
+
+	private ArtistEntity resolveArtist(Long artistId) {
+		return artistId == null ? null : artists.findById(artistId)
+				.orElseThrow(() -> new V1ApiException(HttpStatus.NOT_FOUND, "ARTIST_NOT_FOUND", "Artist not found"));
 	}
 
 	private ConcertRecordEntity requireOwnedRecord(long userId, long recordId) {
@@ -116,7 +233,7 @@ public class V1ConcertRecordService {
 						ConcertSetlistTrackRepository.TrackCount::getTrackCount));
 	}
 
-	private void validateCreateRequest(CreateConcertRecordRequest request, AttendanceStatus status) {
+	private void validateRecord(CreateConcertRecordRequest request, AttendanceStatus status) {
 		boolean hasArtistId = request.artistId() != null;
 		boolean hasArtistName = request.artistName() != null;
 		if (hasArtistId == hasArtistName) {

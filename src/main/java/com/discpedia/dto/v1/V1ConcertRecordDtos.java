@@ -36,7 +36,7 @@ public final class V1ConcertRecordDtos {
 			@Size(max = 1000) @Schema(format = "uri", nullable = true) String posterImageUrl) {
 	}
 
-	@Schema(name = "P2UpdateConcertRecordRequest", description = "보낸 필드만 변경 예정")
+	@Schema(name = "P2UpdateConcertRecordRequest", description = "보낸 필드만 변경합니다. 아티스트를 변경할 때는 artistId 또는 artistName 중 하나를 보냅니다.")
 	public record UpdateConcertRecordRequest(
 			Long artistId,
 			@Schema(minLength = 1, maxLength = 100) String artistName,
