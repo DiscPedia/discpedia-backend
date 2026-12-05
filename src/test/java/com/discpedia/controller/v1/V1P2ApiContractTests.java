@@ -129,7 +129,9 @@ class V1P2ApiContractTests {
 					|| (method.equals("GET") && relativePath.equals("/market/movers"))
 					|| relativePath.equals("/concert-records") && (method.equals("GET") || method.equals("POST"))
 					|| relativePath.equals("/concert-records/{concertRecordId}")
-							&& List.of("GET", "PATCH", "DELETE").contains(method);
+							&& List.of("GET", "PATCH", "DELETE").contains(method)
+					|| relativePath.equals("/concert-records/{concertRecordId}/review")
+							&& List.of("PUT", "DELETE").contains(method);
 		}
 
 		String path() {

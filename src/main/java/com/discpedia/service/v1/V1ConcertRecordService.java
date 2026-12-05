@@ -144,6 +144,15 @@ public class V1ConcertRecordService {
 		records.delete(record);
 	}
 
+	ConcertRecordEntity requireAttendedRecord(long userId, long recordId) {
+		lockUser(userId);
+		ConcertRecordEntity record = requireOwnedRecord(userId, recordId);
+		if (record.getAttendanceStatus() != AttendanceStatus.ATTENDED) {
+			throw new V1ApiException(HttpStatus.CONFLICT, "CONCERT_RECORD_NOT_ATTENDED", "Concert has not been attended");
+		}
+		return record;
+	}
+
 	private static CreateConcertRecordRequest mergePatch(ConcertRecordEntity record, JsonNode patch, boolean changeArtist) {
 		if (!patch.isObject()) {
 			throw new IllegalArgumentException("Patch must be an object");

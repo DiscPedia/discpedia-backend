@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -330,6 +332,114 @@ class V1ConcertRecordIntegrationTests {
 		assertThat(tracks.findById(trackId)).isEmpty();
 		mvc.perform(delete(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	// H2 counts UTF-16 units, so an emoji needs two column units in this boundary test.
+	@Sql(statements = "ALTER TABLE concert_reviews ALTER COLUMN content SET DATA TYPE VARCHAR(10000)")
+	void savesAndReplacesReviewAndExposesItInReads() throws Exception {
+		UserEntity owner = user("concert-review");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		saveReview(owner, record, "{\"rating\":1,\"content\":\"첫 후기\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.rating").value(1))
+				.andExpect(jsonPath("$.data.updatedAt").value(NOW.toString()));
+		ConcertReviewEntity first = reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId()).orElseThrow();
+		Instant later = NOW.plusSeconds(60);
+		when(clock.instant()).thenReturn(later);
+		String content = "가".repeat(4999) + "😀";
+		saveReview(owner, record, "{\"rating\":5,\"content\":\"" + content + "\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.rating").value(5))
+				.andExpect(jsonPath("$.data.content").value(content))
+				.andExpect(jsonPath("$.data.updatedAt").value(later.toString()));
+		entityManager.flush();
+		entityManager.clear();
+		ConcertReviewEntity saved = reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId()).orElseThrow();
+		assertThat(saved.getId()).isEqualTo(first.getId());
+		assertThat(saved.getCreatedAt()).isEqualTo(NOW);
+		assertThat(saved.getContent()).isEqualTo(content);
+		mvc.perform(get(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.review.content").value(content));
+		mvc.perform(get(BASE).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].review.contentPreview").value("가".repeat(100)));
+	}
+
+	@Test
+	void rejectsInvalidReviews() throws Exception {
+		UserEntity owner = user("concert-review-invalid");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		for (String body : List.of("{}", "{\"rating\":null,\"content\":\"후기\"}", "{\"rating\":0,\"content\":\"후기\"}",
+				"{\"rating\":6,\"content\":\"후기\"}", "{\"rating\":1.5,\"content\":\"후기\"}",
+				"{\"rating\":\"5\",\"content\":\"후기\"}", "{\"rating\":5,\"content\":123}",
+				"{\"rating\":5}", "{\"rating\":5,\"content\":null}", "{\"rating\":5,\"content\":\"\"}",
+				"{\"rating\":5,\"content\":\" \"}", "{\"rating\":5,\"content\":\"" + "가".repeat(5000) + "😀\"}")) {
+			saveReview(owner, record, body).andExpect(status().isBadRequest());
+		}
+		assertThat(reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId())).isEmpty();
+	}
+
+	@Test
+	void rejectsReviewChangesOnPlannedRecordsAndPreservesExistingReview() throws Exception {
+		UserEntity owner = user("concert-review-planned");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		saveReview(owner, record, "{\"rating\":5,\"content\":\"보존할 후기\"}").andExpect(status().isOk());
+		update(owner, record, "{\"attendanceStatus\":\"PLANNED\"}").andExpect(status().isOk());
+		saveReview(owner, record, "{\"rating\":1,\"content\":\"변경할 후기\"}")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_ATTENDED"));
+		deleteReview(owner, record)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_ATTENDED"));
+		update(owner, record, "{\"attendanceStatus\":\"ATTENDED\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.review.content").value("보존할 후기"));
+	}
+
+	@Test
+	void enforcesReviewOwnershipAndMissingRecord() throws Exception {
+		UserEntity owner = user("concert-review-owner");
+		UserEntity other = user("concert-review-other");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		saveReview(other, record, "{\"rating\":5,\"content\":\"후기\"}")
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
+		deleteReview(other, record)
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
+		mvc.perform(put(BASE + "/999999/review").with(jwt().jwt(j -> j.subject(owner.getId().toString())))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"rating\":5,\"content\":\"후기\"}"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_FOUND"));
+		mvc.perform(delete(BASE + "/999999/review").with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_FOUND"));
+	}
+
+	@Test
+	void deletesReviewIdempotentlyAndKeepsRecordAndSetlist() throws Exception {
+		UserEntity owner = user("concert-review-delete");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		Long trackId = tracks.save(ConcertSetlistTrackEntity.create(record, 1, "곡", null, false, null)).getId();
+		saveReview(owner, record, "{\"rating\":5,\"content\":\"후기\"}").andExpect(status().isOk());
+		deleteReview(owner, record).andExpect(status().isOk()).andExpect(jsonPath("$.data").doesNotExist());
+		deleteReview(owner, record).andExpect(status().isOk());
+		entityManager.flush();
+		entityManager.clear();
+		assertThat(reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId())).isEmpty();
+		assertThat(records.findById(record.getId())).isPresent();
+		assertThat(tracks.findById(trackId)).isPresent();
+	}
+
+	private ResultActions saveReview(UserEntity user, ConcertRecordEntity record, String body) throws Exception {
+		return mvc.perform(put(BASE + "/{id}/review", record.getId()).with(jwt().jwt(j -> j.subject(user.getId().toString())))
+				.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private ResultActions deleteReview(UserEntity user, ConcertRecordEntity record) throws Exception {
+		return mvc.perform(delete(BASE + "/{id}/review", record.getId()).with(jwt().jwt(j -> j.subject(user.getId().toString()))));
 	}
 
 	private ResultActions update(UserEntity user, ConcertRecordEntity record, String body) throws Exception {

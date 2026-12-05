@@ -1,15 +1,22 @@
 package com.discpedia.dto.v1;
 
 import com.discpedia.dto.v1.P2ApiEnums.AttendanceStatus;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.hibernate.validator.constraints.CodePointLength;
+import tools.jackson.databind.JsonNode;
 
 public final class V1ConcertRecordDtos {
 
@@ -98,8 +105,19 @@ public final class V1ConcertRecordDtos {
 
 	@Schema(name = "P2SaveConcertReviewRequest")
 	public record SaveConcertReviewRequest(
+			@NotNull @Min(1) @Max(5)
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1", maximum = "5", example = "5") Integer rating,
+			@NotBlank @CodePointLength(max = 5000)
 			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 5000) String content) {
+
+		@JsonCreator
+		static SaveConcertReviewRequest fromJson(@JsonProperty("rating") JsonNode rating,
+				@JsonProperty("content") JsonNode content) {
+			Integer score = rating != null && rating.isIntegralNumber() && rating.canConvertToInt()
+					? rating.intValue() : null;
+			String body = content != null && content.isString() ? content.asString() : null;
+			return new SaveConcertReviewRequest(score, body);
+		}
 	}
 
 	@Schema(name = "P2ConcertReview")
