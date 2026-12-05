@@ -5,6 +5,10 @@ public final class P2ApiEnums {
 	private P2ApiEnums() {
 	}
 
+	public enum AttendanceStatus {
+		PLANNED, ATTENDED
+	}
+
 	public enum NotificationType {
 		ARTIST_NEW_RELEASE, PREORDER_REMINDER, PRICE_TARGET_REACHED, PRICE_CHANGE
 	}
