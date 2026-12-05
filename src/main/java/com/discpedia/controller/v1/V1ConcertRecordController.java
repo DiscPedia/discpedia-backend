@@ -11,6 +11,7 @@ import com.discpedia.dto.v1.V1ConcertRecordDtos.SaveSetlistRequest;
 import com.discpedia.dto.v1.V1ConcertRecordDtos.SetlistTrack;
 import com.discpedia.dto.v1.V1ConcertRecordDtos.UpdateConcertRecordRequest;
 import com.discpedia.service.v1.V1ConcertRecordService;
+import com.discpedia.service.v1.V1ConcertReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -46,6 +47,7 @@ import tools.jackson.databind.JsonNode;
 public class V1ConcertRecordController {
 
 	private final V1ConcertRecordService concertRecordService;
+	private final V1ConcertReviewService concertReviewService;
 
 	@GetMapping
 	@Operation(summary = "내 관람 타임라인", description = "본인 기록을 공연 날짜 내림차순으로 조회합니다.")
@@ -94,26 +96,20 @@ public class V1ConcertRecordController {
 	}
 
 	@PutMapping("/{concertRecordId}/review")
-	@Operation(summary = P2ApiContract.STATUS + " 관람 후기 작성/수정", description = P2ApiContract.DESCRIPTION + " 후기 전체 교체 예정.")
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "관람 후기 작성/수정", description = "관람 완료 기록의 후기를 작성하거나 전체 교체합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
 	public ApiResponse<ConcertReviewResponse> saveReview(
-			@PathVariable Long concertRecordId, @RequestBody SaveConcertReviewRequest request) {
-		throw P2ApiContract.notImplemented();
+			@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId,
+			@Valid @RequestBody SaveConcertReviewRequest request) {
+		return ApiResponse.ok("Concert review saved", concertReviewService.save(userId(jwt), concertRecordId, request));
 	}
 
 	@DeleteMapping("/{concertRecordId}/review")
-	@Operation(summary = P2ApiContract.STATUS + " 관람 후기 삭제", description = P2ApiContract.DESCRIPTION)
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답: data=null", useReturnTypeSchema = true)
-	public ApiResponse<Void> deleteReview(@PathVariable Long concertRecordId) {
-		throw P2ApiContract.notImplemented();
+	@Operation(summary = "관람 후기 삭제", description = "관람 완료 기록의 후기를 삭제하며 반복 요청도 성공합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+	public ApiResponse<Void> deleteReview(@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId) {
+		concertReviewService.delete(userId(jwt), concertRecordId);
+		return ApiResponse.ok("Concert review deleted", null);
 	}
 
 	@PutMapping("/{concertRecordId}/setlist")
