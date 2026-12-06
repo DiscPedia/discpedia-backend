@@ -1,5 +1,6 @@
 package com.discpedia.service.v1;
 
+import com.discpedia.dto.v1.V1PerformanceDtos.PerformanceDetailResponse;
 import com.discpedia.dto.v1.V1PerformanceDtos.PerformanceListResponse;
 import com.discpedia.dto.v1.V1PerformanceDtos.PerformanceResponse;
 import com.discpedia.service.kopis.KopisClient;
@@ -18,6 +19,17 @@ public class V1PerformanceService {
 
 	private final KopisClient kopis;
 	private final Clock clock;
+
+	public PerformanceDetailResponse detail(String kopisId) {
+		if (!kopisId.matches("PF[0-9]+")) {
+			throw new IllegalArgumentException("Invalid KOPIS performance ID");
+		}
+		var detail = kopis.detail(kopisId);
+		var performance = detail.performance();
+		return new PerformanceDetailResponse(performance.kopisId(), performance.concertName(),
+				performance.startDate(), performance.endDate(), performance.venue(), performance.posterImageUrl(),
+				detail.cast(), detail.schedule());
+	}
 
 	public PerformanceListResponse list(String keyword, LocalDate startDate, LocalDate endDate, int page, int size) {
 		LocalDate start = startDate == null ? LocalDate.ofInstant(clock.instant(), SEOUL) : startDate;

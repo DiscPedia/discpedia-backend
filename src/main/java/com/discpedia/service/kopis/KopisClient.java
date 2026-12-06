@@ -2,14 +2,17 @@ package com.discpedia.service.kopis;
 
 import com.discpedia.config.KopisProperties;
 import com.discpedia.exception.V1ApiException;
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriBuilder;
 
 @Component
 public class KopisClient {
@@ -25,24 +28,41 @@ public class KopisClient {
 	}
 
 	public List<Performance> search(String keyword, LocalDate start, LocalDate end, int page, int size) {
+		return request(builder -> {
+			builder.path("/pblprfr")
+					.queryParam("service", properties.getApiKey().strip())
+					.queryParam("stdate", start.format(DateTimeFormatter.BASIC_ISO_DATE))
+					.queryParam("eddate", end.format(DateTimeFormatter.BASIC_ISO_DATE))
+					.queryParam("cpage", page)
+					.queryParam("rows", size)
+					.queryParam("shcate", "CCCD");
+			if (keyword != null && !keyword.isBlank()) {
+				builder.queryParam("shprfnm", "{keyword}");
+				return builder.build(keyword);
+			}
+			return builder.build();
+		}, KopisResponse::parse, false);
+	}
+
+	public PerformanceDetail detail(String kopisId) {
+		PerformanceDetail detail = request(builder -> builder.path("/pblprfr/{kopisId}")
+						.queryParam("service", properties.getApiKey().strip()).build(kopisId),
+				xml -> KopisResponse.parseDetail(xml, kopisId), true);
+		if (detail == null) {
+			throw new V1ApiException(HttpStatus.NOT_FOUND, "PERFORMANCE_NOT_FOUND", "Performance not found");
+		}
+		return detail;
+	}
+
+	private <T> T request(Function<UriBuilder, URI> uri, Function<byte[], T> parser, boolean allowNotFound) {
 		if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
 			throw new V1ApiException(HttpStatus.SERVICE_UNAVAILABLE, "KOPIS_NOT_CONFIGURED", "KOPIS API key is not configured");
 		}
 		try {
-			return client.get().uri(builder -> {
-				builder.path("/pblprfr")
-						.queryParam("service", properties.getApiKey().strip())
-						.queryParam("stdate", start.format(DateTimeFormatter.BASIC_ISO_DATE))
-						.queryParam("eddate", end.format(DateTimeFormatter.BASIC_ISO_DATE))
-						.queryParam("cpage", page)
-						.queryParam("rows", size)
-						.queryParam("shcate", "CCCD");
-				if (keyword != null && !keyword.isBlank()) {
-					builder.queryParam("shprfnm", "{keyword}");
-					return builder.build(keyword);
+			return client.get().uri(uri).accept(MediaType.APPLICATION_XML).exchange((request, response) -> {
+				if (allowNotFound && response.getStatusCode().value() == 404) {
+					return null;
 				}
-				return builder.build();
-			}).accept(MediaType.APPLICATION_XML).exchange((request, response) -> {
 				if (!response.getStatusCode().is2xxSuccessful()) {
 					throw new IllegalStateException("KOPIS request failed");
 				}
@@ -50,7 +70,7 @@ public class KopisClient {
 				if (xml.length > MAX_RESPONSE_BYTES) {
 					throw new IllegalArgumentException("KOPIS response is too large");
 				}
-				return KopisResponse.parse(xml);
+				return parser.apply(xml);
 			});
 		}
 		catch (RuntimeException ex) {
@@ -61,5 +81,8 @@ public class KopisClient {
 
 	public record Performance(String kopisId, String concertName, LocalDate startDate, LocalDate endDate,
 			String venue, String posterImageUrl) {
+	}
+
+	public record PerformanceDetail(Performance performance, String cast, String schedule) {
 	}
 }
