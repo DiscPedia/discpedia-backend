@@ -3,6 +3,7 @@ package com.discpedia.service.kopis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -114,6 +115,77 @@ class KopisClientTests {
 	}
 
 	@Test
+	void readsDetailAndPreservesCastAndScheduleAsText() {
+		server.expect(requestTo("https://kopis.or.kr/openApi/restful/pblprfr/PF123?service=test-key"))
+				.andRespond(withSuccess("""
+						<dbs><db><mt20id>PF123</mt20id><prfnm>서울 공연</prfnm>
+						<prfpdfrom>2026.12.12</prfpdfrom><prfpdto>2026.12.13</prfpdto>
+						<fcltynm>올림픽홀 (올림픽홀)</fcltynm><poster>https://kopis.or.kr/poster.jpg</poster>
+						<prfcast><![CDATA[한로로, 잔나비 & 게스트]]></prfcast>
+						<dtguidance>토요일(17:00, 20:00), 일요일(18:00)</dtguidance></db></dbs>
+						""", MediaType.APPLICATION_XML));
+		var detail = client.detail("PF123");
+		assertThat(detail.performance().kopisId()).isEqualTo("PF123");
+		assertThat(detail.performance().concertName()).isEqualTo("서울 공연");
+		assertThat(detail.performance().venue()).isEqualTo("올림픽홀 (올림픽홀)");
+		assertThat(detail.performance().endDate()).isEqualTo(LocalDate.of(2026, 12, 13));
+		assertThat(detail.cast()).isEqualTo("한로로, 잔나비 & 게스트");
+		assertThat(detail.schedule()).isEqualTo("토요일(17:00, 20:00), 일요일(18:00)");
+	}
+
+	@Test
+	void acceptsMissingOptionalDetailFields() {
+		server.expect(request -> {}).andRespond(withSuccess("""
+				<dbs><db><mt20id>PF123</mt20id><prfnm>공연</prfnm>
+				<prfcast> </prfcast><dtguidance/></db></dbs>
+				""", MediaType.APPLICATION_XML));
+		var detail = client.detail("PF123");
+		assertThat(detail.performance().posterImageUrl()).isNull();
+		assertThat(detail.performance().startDate()).isNull();
+		assertThat(detail.cast()).isNull();
+		assertThat(detail.schedule()).isNull();
+	}
+
+	@Test
+	void reportsMissingDetailForEmptyXmlNoDataAndHttpNotFound() {
+		server.expect(request -> {}).andRespond(withSuccess("<dbs/>", MediaType.APPLICATION_XML));
+		server.expect(request -> {}).andRespond(withSuccess(
+				"<dbs><db><returncode>04</returncode></db></dbs>", MediaType.APPLICATION_XML));
+		server.expect(request -> {}).andRespond(withStatus(HttpStatus.NOT_FOUND));
+		for (int i = 0; i < 3; i++) {
+			assertThatThrownBy(() -> client.detail("PF123"))
+					.isInstanceOfSatisfying(V1ApiException.class, ex -> {
+						assertThat(ex.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+						assertThat(ex.getErrorCode()).isEqualTo("PERFORMANCE_NOT_FOUND");
+					});
+		}
+	}
+
+	@Test
+	void rejectsMismatchedDuplicateAndMalformedDetailsWithoutExposingTheKey() {
+		String[] responses = {
+				"<dbs><db><mt20id>PF999</mt20id><prfnm>다른 공연</prfnm></db></dbs>",
+				"<dbs><db><mt20id>PF123</mt20id><prfnm>공연</prfnm></db><db><mt20id>PF123</mt20id><prfnm>공연</prfnm></db></dbs>",
+				"<dbs><db><mt20id>PF123</mt20id></db></dbs>",
+				"<dbs><db><returncode>02</returncode><errmsg>test-key</errmsg></db></dbs>",
+				"<html>test-key</html>", "<dbs>",
+				"<!DOCTYPE dbs [<!ENTITY x SYSTEM 'file:///test'>]><dbs>&x;</dbs>"
+		};
+		for (String xml : responses) {
+			server.expect(request -> {}).andRespond(withSuccess(xml, MediaType.APPLICATION_XML));
+		}
+		for (String ignored : responses) {
+			assertThatThrownBy(() -> client.detail("PF123"))
+					.isInstanceOfSatisfying(V1ApiException.class, ex -> {
+						assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
+						assertThat(ex.getErrorCode()).isEqualTo("KOPIS_UNAVAILABLE");
+						assertThat(ex.getMessage()).doesNotContain("test-key");
+						assertThat(ex.getCause()).isNull();
+					});
+		}
+	}
+
+	@Test
 	void reportsMissingKeyWithoutCallingKopis() {
 		properties.setApiKey("");
 		assertThatThrownBy(() -> client.search("", START, START, 1, 20))
@@ -121,5 +193,8 @@ class KopisClientTests {
 					assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 					assertThat(ex.getErrorCode()).isEqualTo("KOPIS_NOT_CONFIGURED");
 				});
+		assertThatThrownBy(() -> client.detail("PF123"))
+				.isInstanceOfSatisfying(V1ApiException.class, ex ->
+						assertThat(ex.getErrorCode()).isEqualTo("KOPIS_NOT_CONFIGURED"));
 	}
 }
