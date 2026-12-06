@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -126,17 +127,60 @@ public final class V1ConcertRecordDtos {
 
 	@Schema(name = "P2SaveSetlistRequest")
 	public record SaveSetlistRequest(
+			@NotNull @Size(max = 100)
 			@ArraySchema(maxItems = 100, arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
 					description = "빈 배열은 전체 삭제"))
-			List<SetlistTrack> tracks) {
+			List<@NotNull @Valid SetlistTrackRequest> tracks) {
+	}
+
+	@Schema(name = "P2SetlistTrackRequest")
+	public record SetlistTrackRequest(
+			@NotNull @Positive
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1", description = "1부터 시작하는 연속 순번") Integer order,
+			@NotBlank @CodePointLength(max = 200)
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200, example = "입춘") String title,
+			@CodePointLength(max = 100)
+			@Schema(maxLength = 100) String artistName,
+			@Schema(description = "생략 시 false", example = "false") Boolean encore,
+			@CodePointLength(max = 500)
+			@Schema(nullable = true, maxLength = 500) String memo) {
+
+		@JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+		static SetlistTrackRequest fromJson(JsonNode value) {
+			if (!value.isObject()) {
+				throw new IllegalArgumentException("Track must be an object");
+			}
+			JsonNode order = value.get("order");
+			if (order != null && !order.isNull() && (!order.isIntegralNumber() || !order.canConvertToInt())) {
+				throw new IllegalArgumentException("Invalid track order");
+			}
+			JsonNode encore = value.get("encore");
+			if (encore != null && !encore.isNull() && !encore.isBoolean()) {
+				throw new IllegalArgumentException("Invalid encore");
+			}
+			return new SetlistTrackRequest(order == null || order.isNull() ? null : order.intValue(),
+					readText(value, "title"), readText(value, "artistName"),
+					encore != null && !encore.isNull() && encore.asBoolean(), readText(value, "memo"));
+		}
+
+		private static String readText(JsonNode value, String field) {
+			JsonNode text = value.get(field);
+			if (text == null || text.isNull()) {
+				return null;
+			}
+			if (!text.isString()) {
+				throw new IllegalArgumentException("Invalid " + field);
+			}
+			return text.asString();
+		}
 	}
 
 	@Schema(name = "P2SetlistTrack")
 	public record SetlistTrack(
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1", description = "1부터 시작하는 연속 순번") Integer order,
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200, example = "입춘") String title,
-			@Schema(maxLength = 100) String artistName,
-			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "false") Boolean encore,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1") Integer order,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200) String title,
+			@Schema(maxLength = 150, description = "기록의 아티스트 이름 스냅샷 또는 직접 입력한 이름") String artistName,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) Boolean encore,
 			@Schema(nullable = true, maxLength = 500) String memo) {
 	}
 }
