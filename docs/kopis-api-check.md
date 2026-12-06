@@ -58,4 +58,30 @@ KOPIS 목록은 전체 건수를 제공하지 않아 `items/page/size/hasNext`�
 - 인증키 미설정은 `503 KOPIS_NOT_CONFIGURED`다.
 - 외부 호출·타임아웃·XML 오류는 `502 KOPIS_UNAVAILABLE`다. 외부 오류 본문과 요청 URL은 응답·예외에 포함하지 않는다.
 
-공연 기간은 실제 관람일과 별도이며 사용자가 등록 화면에서 날짜·회차를 확인한다. 등록 폼 자동 입력용 상세 조회와 캐시는 후속 작업이다.
+공연 기간은 실제 관람일과 별도이며 사용자가 등록 화면에서 날짜·회차를 확인한다. 캐시와 프런트엔드 연결은 후속 작업이다.
+
+## 선택한 공연 정보 API
+
+로그인 후 `GET /api/v1/performances/{kopisId}`로 등록 폼에 채울 공연 정보를 조회한다. `kopisId`는 목록 응답의 공연 ID이며 `PF` 뒤에 숫자가 오는 형식을 사용한다.
+
+응답 `data`는 다음 형식이다.
+
+```json
+{
+  "kopisId": "PF123456",
+  "concertName": "공연명",
+  "startDate": "2026-12-12",
+  "endDate": "2026-12-13",
+  "venue": "공연장",
+  "posterImageUrl": "https://kopis.or.kr/poster.jpg",
+  "cast": "한로로, 잔나비",
+  "schedule": "토요일(17:00, 20:00), 일요일(18:00)"
+}
+```
+
+`cast`는 KOPIS `prfcast`, `schedule`은 `dtguidance`의 원문이다. 출연진은 여러 명일 수 있어 사용자가 등록할 아티스트를 확인한다. 공연시간 안내 역시 요일별 여러 회차를 포함할 수 있어 관람 날짜·회차·시작 시간을 직접 확인한다. 값이 누락되거나 비어 있으면 `null`이다.
+
+- 잘못된 ID 형식은 `400 BAD_REQUEST`다.
+- 빈 조회 결과, KOPIS 코드 `04`, 외부 HTTP 404는 `404 PERFORMANCE_NOT_FOUND`다.
+- 요청과 다른 공연 ID, 복수 상세 결과, 잘못된 XML·외부 호출 오류는 `502 KOPIS_UNAVAILABLE`다.
+- 인증키 미설정은 목록과 동일하게 `503 KOPIS_NOT_CONFIGURED`다.

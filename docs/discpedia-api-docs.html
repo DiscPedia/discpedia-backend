@@ -943,6 +943,30 @@
 			}
 		};
 
+		openApiSpec.components.schemas.PerformanceDetail = {
+			type: "object",
+			properties: {
+				...openApiSpec.components.schemas.Performance.properties,
+				cast: { type: ["string", "null"], description: "KOPIS 출연진 원문. 등록할 아티스트는 사용자가 확인" },
+				schedule: { type: ["string", "null"], description: "KOPIS 공연시간 안내 원문. 관람 회차와 시간은 사용자가 확인" }
+			}
+		};
+		openApiSpec.paths["/performances/{kopisId}"] = {
+			get: {
+				tags: ["V1 Performances"], summary: "선택한 공연 정보 조회", security: auth,
+				description: "관람 기록 등록 폼에 사용할 공연 기본 정보와 출연진·공연시간 안내를 조회합니다.",
+				parameters: [{ name: "kopisId", in: "path", required: true, schema: { type: "string", pattern: "^PF[0-9]+$", example: "PF123456" } }],
+				responses: {
+					"200": ok("Performance retrieved", ref("PerformanceDetail")),
+					"400": { description: "BAD_REQUEST" },
+					"401": { description: "UNAUTHORIZED" },
+					"404": { description: "PERFORMANCE_NOT_FOUND" },
+					"502": { description: "KOPIS_UNAVAILABLE" },
+					"503": { description: "KOPIS_NOT_CONFIGURED" }
+				}
+			}
+		};
+
 		const aiTag = "AI Recommendations";
 		const aiErrors = {
 			"401": { description: "UNAUTHORIZED" },
