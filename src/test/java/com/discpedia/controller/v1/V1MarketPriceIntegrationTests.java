@@ -213,7 +213,7 @@ class V1MarketPriceIntegrationTests {
 	void evaluatesRepeatAlertsOnlyAfterAValidPriceLeavesAndReentersTheCondition() throws Exception {
 		var owner = users.save(UserEntity.oauth("google", "repeat-owner", "repeat-owner@example.com", "Owner", null));
 		var preferences = NotificationSettingsEntity.defaults(owner);
-		preferences.update(null, null, null, null, true, NOW.minusSeconds(86_400));
+		preferences.update(null, null, null, null, true, null, NOW.minusSeconds(86_400));
 		settings.save(preferences);
 		alerts.save(PriceAlertEntity.create(owner, ALBUM_ID, "Test LP", "Test artist", null, MediaType.LP,
 				MusicGenre.JAZZ, PriceAlertCondition.AT_OR_BELOW, 35_000, null,
@@ -237,7 +237,7 @@ class V1MarketPriceIntegrationTests {
 		var owner = users.save(UserEntity.oauth("google", "once-owner", "once-owner@example.com", "Owner", null));
 		var other = users.save(UserEntity.oauth("google", "opt-out", "opt-out@example.com", "Opt out", null));
 		var preferences = NotificationSettingsEntity.defaults(owner);
-		preferences.update(null, null, null, null, true, NOW.minusSeconds(86_400));
+		preferences.update(null, null, null, null, true, null, NOW.minusSeconds(86_400));
 		settings.save(preferences);
 		var once = alerts.save(alert(owner, true, NOW.minusSeconds(86_400 * 3)));
 		var optedOut = alerts.save(alert(other, true, NOW.minusSeconds(86_400 * 3)));

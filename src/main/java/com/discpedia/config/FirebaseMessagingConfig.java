@@ -48,7 +48,7 @@ public class FirebaseMessagingConfig {
 					.putData("notificationId", Long.toString(push.notificationId()))
 					.putData("albumId", Long.toString(push.albumId()))
 					.putData("type", push.type())
-					.putData("deepLink", "discpedia://albums/" + push.albumId())
+					.putData("deepLink", push.deepLink())
 					.build();
 			try {
 				messaging.send(message);

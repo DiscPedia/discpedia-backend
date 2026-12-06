@@ -16,6 +16,7 @@ import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ReviewLikeRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.notification.NotificationQueue;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -38,6 +39,7 @@ public class V1ReviewService {
 	private final ReviewLikeRepository reviewLikeRepository;
 	private final V1AlbumService albumService;
 	private final UserRepository userRepository;
+	private final NotificationQueue notifications;
 
 	@Transactional(readOnly = true)
 	public PageResponse<ReviewResponse> reviews(Long userId, Long aladinItemId, ReviewSort sort, int page, int size) {
@@ -84,9 +86,10 @@ public class V1ReviewService {
 
 	@Transactional
 	public void delete(Long userId, Long reviewId) {
-		ReviewEntity review = reviewRepository.findById(reviewId)
+		ReviewEntity review = reviewRepository.findByIdForUpdate(reviewId)
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
 		requireOwner(review, userId);
+		reviewLikeRepository.deleteForReview(reviewId);
 		reviewRepository.delete(review);
 	}
 
@@ -94,10 +97,16 @@ public class V1ReviewService {
 	public ReviewLikeResponse like(Long userId, Long reviewId) {
 		ReviewEntity review = reviewRepository.findByIdForUpdate(reviewId)
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
-		if (!reviewLikeRepository.existsById(new ReviewLikeId(userId, reviewId))) {
+		var existing = reviewLikeRepository.findById(new ReviewLikeId(userId, reviewId));
+		if (existing.isEmpty()) {
 			UserEntity user = userRepository.findById(userId)
 					.orElseThrow(() -> notFound("USER_NOT_FOUND", "User not found"));
 			reviewLikeRepository.save(ReviewLikeEntity.create(user, review));
+			review.incrementLikeCount();
+			notifications.publishReviewLike(review, user);
+		}
+		else if (!existing.get().isActive()) {
+			existing.get().reactivate();
 			review.incrementLikeCount();
 		}
 		return new ReviewLikeResponse(review.getId(), review.getLikeCount(), true);
@@ -107,7 +116,7 @@ public class V1ReviewService {
 	public ReviewLikeResponse unlike(Long userId, Long reviewId) {
 		ReviewEntity review = reviewRepository.findByIdForUpdate(reviewId)
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
-		if (reviewLikeRepository.deleteByUserIdAndReviewId(userId, reviewId) > 0) {
+		if (reviewLikeRepository.deactivate(userId, reviewId) > 0) {
 			review.decrementLikeCount();
 		}
 		return new ReviewLikeResponse(review.getId(), review.getLikeCount(), false);

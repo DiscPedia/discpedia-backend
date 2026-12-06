@@ -43,6 +43,9 @@ public class NotificationSettingsEntity {
 	@Column(nullable = false)
 	private boolean priceAlertEnabled;
 
+	@Column(nullable = false, columnDefinition = "boolean default true")
+	private boolean reviewLikeEnabled = true;
+
 	private Instant updatedAt;
 
 	private NotificationSettingsEntity(UserEntity user) {
@@ -54,7 +57,7 @@ public class NotificationSettingsEntity {
 	}
 
 	public void update(Boolean notifications, Boolean artistNewRelease, Boolean preorderReminder,
-			Boolean push, Boolean priceAlert, Instant now) {
+			Boolean push, Boolean priceAlert, Boolean reviewLike, Instant now) {
 		if (notifications != null) {
 			notificationsEnabled = notifications;
 		}
@@ -70,11 +73,15 @@ public class NotificationSettingsEntity {
 		if (priceAlert != null) {
 			priceAlertEnabled = priceAlert;
 		}
+		if (reviewLike != null) {
+			reviewLikeEnabled = reviewLike;
+		}
 		updatedAt = now;
 	}
 
 	public boolean allows(NotificationType type) {
 		return notificationsEnabled && switch (type) {
+			case REVIEW_LIKE -> reviewLikeEnabled;
 			case ARTIST_NEW_RELEASE -> artistNewReleaseEnabled;
 			case PREORDER_REMINDER -> preorderReminderEnabled;
 			case PRICE_TARGET_REACHED, PRICE_CHANGE -> priceAlertEnabled;

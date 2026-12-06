@@ -14,6 +14,9 @@ import com.discpedia.dto.v1.P2ApiEnums.PushPlatform;
 import com.discpedia.dto.v1.V1NotificationDtos.RegisterPushDeviceRequest;
 import com.discpedia.dto.v1.V1NotificationDtos.UpdateNotificationSettingsRequest;
 import com.discpedia.entity.NotificationEntity;
+import com.discpedia.entity.ReviewEntity;
+import com.discpedia.repository.ReviewRepository;
+import com.discpedia.service.v1.V1ReviewService;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.NotificationRepository;
 import com.discpedia.repository.PushDeviceRepository;
@@ -48,6 +51,10 @@ class FcmPushIntegrationTests {
 	private V1NotificationService settings;
 	@Autowired
 	private FcmPushDispatcher dispatcher;
+	@Autowired
+	private ReviewRepository reviews;
+	@Autowired
+	private V1ReviewService reviewService;
 	@MockitoBean
 	private PushGateway gateway;
 	@MockitoBean(name = "portfolioClock")
@@ -122,6 +129,27 @@ class FcmPushIntegrationTests {
 		assertThat(settings.unreadCount(user.getId()).unreadCount()).isEqualTo(1);
 	}
 
+	@Test
+	void sendsOnePushWithTheLikedReviewLink() {
+		when(clock.instant()).thenReturn(NINE_KST);
+		var owner = user("review-push-owner");
+		var actor = user("review-push-fan");
+		register(owner, "review-device");
+		pushEnabled(owner, true);
+		var review = reviews.save(ReviewEntity.create(owner, ALBUM_ID, "음반", "가수", null, 4, "좋아요"));
+		when(gateway.send(eq("review-device"), any())).thenReturn(PushGateway.Result.ACCEPTED);
+		reviewService.like(actor.getId(), review.getId());
+		reviewService.unlike(actor.getId(), review.getId());
+		reviewService.like(actor.getId(), review.getId());
+		dispatcher.dispatch();
+
+		var message = ArgumentCaptor.forClass(PushGateway.Message.class);
+		verify(gateway).send(eq("review-device"), message.capture());
+		assertThat(message.getValue().deepLink()).isEqualTo("discpedia://albums/" + ALBUM_ID + "?reviewId=" + review.getId());
+		assertThat(message.getValue().type()).isEqualTo("REVIEW_LIKE");
+		verifyNoMoreInteractions(gateway);
+	}
+
 	private NotificationEntity schedule(UserEntity user, NotificationType type) {
 		return inbox.save(NotificationEntity.schedule(user, type, ALBUM_ID, "New album", "An album is ready", null, NINE_KST));
 	}
@@ -136,6 +164,6 @@ class FcmPushIntegrationTests {
 	}
 
 	private void pushEnabled(UserEntity user, boolean enabled) {
-		settings.updateSettings(user.getId(), new UpdateNotificationSettingsRequest(null, enabled, null, null, null));
+		settings.updateSettings(user.getId(), new UpdateNotificationSettingsRequest(null, enabled, null, null, null, null));
 	}
 }

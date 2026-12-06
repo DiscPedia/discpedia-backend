@@ -64,7 +64,7 @@ public class PushOutbox {
 			return Optional.empty();
 		}
 		var message = new PushGateway.Message(notification.getId(), notification.getAlbumId(),
-				notification.getTitle(), notification.getBody(), notification.getType().name());
+				notification.getTitle(), notification.getBody(), notification.getType().name(), notification.deepLink());
 		return Optional.of(new Claim(id, device.getId(), device.getToken(), device.getTokenHash(),
 				delivery.getAttemptCount(), message));
 	}

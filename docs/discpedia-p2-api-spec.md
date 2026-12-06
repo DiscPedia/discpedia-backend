@@ -31,7 +31,7 @@
 ### 1.2 추가 Enum
 
 ```text
-NotificationType: ARTIST_NEW_RELEASE, PREORDER_REMINDER, PRICE_TARGET_REACHED, PRICE_CHANGE
+NotificationType: ARTIST_NEW_RELEASE, PREORDER_REMINDER, PRICE_TARGET_REACHED, PRICE_CHANGE, REVIEW_LIKE
 NotificationChannel: IN_APP, PUSH
 PushPlatform: FCM (Android·iOS·웹 앱의 FCM 토큰)
 PriceAlertCondition: AT_OR_BELOW, AT_OR_ABOVE, CHANGE_RATE_UP, CHANGE_RATE_DOWN
@@ -95,6 +95,9 @@ AttendanceStatus: PLANNED, ATTENDED
 
 ### 3.1 알림 생성 기준
 
+- 다른 사용자가 리뷰에 처음 좋아요를 누르면 작성자에게 `REVIEW_LIKE`를 즉시 발행한다. 본인 좋아요는 제외한다. 취소해도 알림과 읽음 상태를 유지하며 같은 사용자의 재등록은 새 알림을 만들지 않는다. 수신을 끈 동안의 좋아요도 이후 소급 발행하지 않는다.
+- 제목에는 좋아요를 누른 사용자의 닉네임, 본문에는 음반명을 표시한다. 알림함과 FCM의 `deepLink`는 `discpedia://albums/{albumId}?reviewId={reviewId}`다. 앱은 음반 상세에서 해당 리뷰로 이동하고, 리뷰가 삭제된 경우 음반 상세를 표시한다.
+
 - 예스24 모드에서는 매일 한국시간 03:00에 상품을 조회하고 수신 대상별로 DB에 저장한다. 09:00에 알림함으로 발행하며, 09:00 이후 서버가 재시작되면 다음 분 단위 작업에서 만기 알림을 발행한다. `NOTIFICATIONS_SCHEDULING_ENABLED=false`로 두 작업을 중지할 수 있다.
 - `NTF-01`: 등록일순 예스24 음반 신상품(`003`)을 최대 1,000건 조회한다. 최초 음반 수집은 기준 목록에 기록한다. 이후 새로 관측한 상품의 아티스트명(`author`)이 관심 아티스트의 이름 또는 표시명과 일치하면 `ARTIST_NEW_RELEASE`를 예약한다. 공백·대소문자를 정규화하고 괄호 안 별칭도 비교한다.
 - `NTF-02`: 신상품·예약음반(`003001018`) 목록과 예스24 상품의 `WISHLIST` 상세에서 `itemStatus=예약판매`를 확인하면 관심 아티스트 또는 위시리스트 등록을 기준으로 `PREORDER_REMINDER`를 예약한다. 알림 기준일은 감지한 날짜다. 위시리스트 등록을 통한 감지는 예스24 음반 ID를 대상으로 한다. [예스24 실호출 결과](yes24-catalog.md#예약판매와-중고-api-실호출-결과)
@@ -103,7 +106,7 @@ AttendanceStatus: PLANNED, ATTENDED
 
 ### GET `/me/notification-settings`
 
-내 알림 수신 설정을 조회한다. 최초 변경 전에는 전체·신보·예약판매 알림이 켜져 있고 푸시·시세 알림은 꺼져 있다. `updatedAt`은 최초 변경 전 `null`이다.
+내 알림 수신 설정을 조회한다. 최초 변경 전에는 전체·신보·예약판매·리뷰 좋아요 알림이 켜져 있고 푸시·시세 알림은 꺼져 있다. `updatedAt`은 최초 변경 전 `null`이다.
 
 Response `200`:
 
@@ -116,6 +119,7 @@ Response `200`:
     "pushEnabled": false,
     "artistNewReleaseEnabled": true,
     "preorderReminderEnabled": true,
+    "reviewLikeEnabled": true,
     "priceAlertEnabled": false,
     "updatedAt": "2026-09-20T03:00:00Z"
   },
@@ -125,7 +129,7 @@ Response `200`:
 
 ### PATCH `/me/notification-settings`
 
-보낸 필드만 변경한다. `notificationsEnabled=false`이면 전체 대기 알림을 취소하고 이후 생성도 멈춘다. 신보·예약판매 개별 설정을 끄면 해당 유형에 같은 규칙을 적용한다. 이미 발행된 알림은 유지한다. `pushEnabled`는 FCM 기기 푸시만 제어한다. 시세 알림을 새로 받으려면 전체 알림과 `priceAlertEnabled`를 켜야 한다.
+보낸 필드만 변경한다. `notificationsEnabled=false`이면 전체 대기 알림을 취소하고 이후 생성도 멈춘다. 신보·예약판매 개별 설정을 끄면 해당 유형에 같은 규칙을 적용한다. `reviewLikeEnabled=false`이면 새 리뷰 좋아요 알림과 해당 푸시를 받지 않는다. 이미 발행된 알림은 유지한다. `pushEnabled`는 FCM 기기 푸시만 제어한다. 시세 알림을 새로 받으려면 전체 알림과 `priceAlertEnabled`를 켜야 한다.
 
 Request:
 
@@ -135,7 +139,8 @@ Request:
   "pushEnabled": false,
   "artistNewReleaseEnabled": true,
   "preorderReminderEnabled": true,
-  "priceAlertEnabled": false
+  "priceAlertEnabled": false,
+  "reviewLikeEnabled": true
 }
 ```
 

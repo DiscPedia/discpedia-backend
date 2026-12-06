@@ -35,6 +35,13 @@ public class ReviewLikeEntity {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	@Column(nullable = false, columnDefinition = "boolean default true")
+	private boolean active = true;
+
+	public void reactivate() {
+		active = true;
+	}
+
 	private ReviewLikeEntity(UserEntity user, ReviewEntity review) {
 		this.id = new ReviewLikeId(user.getId(), review.getId());
 		this.user = user;

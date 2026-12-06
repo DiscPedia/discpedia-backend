@@ -64,8 +64,8 @@
 | Reviews | `POST /albums/{albumId}/reviews` | 완료 | 음반 존재·평점·콘텐츠 검증, 사용자-음반 중복 방지 | 리뷰 신고/블라인드 정책은 별도 작업 |
 | Reviews | `PATCH /reviews/{reviewId}` | 완료 | 작성자 검증과 수정 API 구현 | 감사 로그 필요 시 별도 작업 |
 | Reviews | `DELETE /reviews/{reviewId}` | 완료 | 작성자 검증과 삭제 API 구현 | soft delete 정책 필요 시 별도 작업 |
-| Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 좋아요 이벤트 후속 처리는 별도 작업 |
-| Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계 삭제와 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
+| Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 리뷰별·사용자별 최초 좋아요 알림과 FCM 연동 완료 |
+| Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계를 비활성화하고 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현 | 필터/검색 확장은 별도 작업 |
 | Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 목록·상세의 직전 유효 시세 대비 변화 제공 |
 | Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | 클라이언트 화면 연결, 개별 음반 시세 차트는 P2 |
@@ -334,3 +334,4 @@
 | 2026-12-05 | 관람 후기 작성·수정·삭제 | `V1ConcertReviewService`로 후기 변경 로직 분리. PUT 전체 교체·DELETE 멱등 삭제, 1~5점·필수 본문 5000자 제한, 관람 완료 상태·소유자 검증, 기존 사용자 잠금을 통한 동시 변경 제어 구현 | 전체 Gradle 테스트 255개 통과. 서비스 분리 후 관람 기록·P2 계약 테스트 41개 재검증 통과. 후기 생성·교체·멱등 삭제, 소수·문자열 별점과 숫자 본문 거부, 이모지 포함 5000자 저장·조회, 상태·소유자 및 OpenAPI 계약 검증. 셋리스트 1개 경로는 501 유지 |
 | 2026-12-05 | 셋리스트 저장·전체 교체 | 별도 서비스, 사용자 잠금·소유자·관람 완료 검증, 최대 100곡과 연속 순번, 반복 연주·기본값·빈 배열 삭제 구현. 전체 교체를 단일 트랜잭션으로 처리 | 전체 Gradle 테스트 258개 통과. 전체 교체·정렬·기본값·빈 배열 삭제, 100곡·150자 아티스트 스냅샷, 오류 시 기존 목록 보존, 소유자·관람 상태·미인증 및 P2 22개 경로 OpenAPI 검증 |
 | 2026-12-06 | 셋리스트 입력·응답 계약 보완 | 요청·응답 DTO 분리로 직접 입력 아티스트명 100자·응답 스냅샷 150자 스키마 명시. 제목·아티스트명·메모의 코드 포인트 길이 검증 적용 | 관람 기록·P2 계약 테스트 45개 통과. 이모지 경계값 저장·조회·초과 거부와 OpenAPI 요청·응답 길이 검증. H2 길이 보정은 테스트 메서드의 @Sql로 적용 |
+| 2026-12-06 | 리뷰 좋아요 알림 | 최초 좋아요 이력, 작성자 알림 설정·알림함·FCM 연동. 앱은 딥링크의 `reviewId`로 리뷰 위치를 표시해야 함 | 전체 Gradle 테스트 262개와 bootJar 통과. 격리 MySQL에서 기존 알림 ENUM에 REVIEW_LIKE 추가 확인 |

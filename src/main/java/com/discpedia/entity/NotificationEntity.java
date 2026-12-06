@@ -45,6 +45,14 @@ public class NotificationEntity {
 	@Column(name = "album_id", nullable = false, updatable = false)
 	private long albumId;
 
+	@Column(name = "review_id", updatable = false)
+	private Long reviewId;
+
+	public String deepLink() {
+		String albumLink = "discpedia://albums/" + albumId;
+		return reviewId == null ? albumLink : albumLink + "?reviewId=" + reviewId;
+	}
+
 	@Column(name = "event_key", nullable = false, updatable = false, columnDefinition = "varchar(64) default 'album'")
 	private String eventKey = "album";
 
@@ -86,6 +94,21 @@ public class NotificationEntity {
 			String title, String body, String imageUrl, Instant now, String eventKey) {
 		var notification = schedule(user, type, albumId, title, body, imageUrl, now);
 		notification.eventKey = eventKey;
+		notification.publish(now);
+		return notification;
+	}
+
+	public static NotificationEntity forReviewLike(ReviewEntity review, UserEntity actor, Instant now) {
+		String suffix = "님이 내 리뷰에 좋아요를 눌렀어요";
+		String nickname = actor.getNickname();
+		int limit = 100 - suffix.length();
+		if (nickname.codePointCount(0, nickname.length()) > limit) {
+			nickname = nickname.substring(0, nickname.offsetByCodePoints(0, limit - 1)) + "…";
+		}
+		var notification = schedule(review.getUser(), NotificationType.REVIEW_LIKE, review.getAladinItemId(),
+				nickname + suffix, review.getAlbumTitle(), review.getAlbumCoverImageUrl(), now);
+		notification.eventKey = "like:" + review.getId() + ":" + actor.getId();
+		notification.reviewId = review.getId();
 		notification.publish(now);
 		return notification;
 	}

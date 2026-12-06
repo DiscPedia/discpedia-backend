@@ -77,7 +77,8 @@ class FirebaseMessagingConfigTests {
 	}
 
 	private static PushGateway.Message message() {
-		return new PushGateway.Message(12, 1_000_000_000_042L, "신보 알림", "새 음반이 등록됐어요", "ARTIST_NEW_RELEASE");
+		return new PushGateway.Message(12, 1_000_000_000_042L, "신보 알림", "새 음반이 등록됐어요", "ARTIST_NEW_RELEASE",
+				"discpedia://albums/1000000000042");
 	}
 
 	private static MockHttpTransport transport(int statusCode, String body) {

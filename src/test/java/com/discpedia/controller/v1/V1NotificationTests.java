@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.discpedia.entity.ReviewEntity;
+import com.discpedia.repository.ReviewRepository;
+import com.discpedia.service.v1.V1ReviewService;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,45 @@ class V1NotificationTests {
 	private MockMvc mvc;
 	@Autowired
 	private UserRepository users;
+
+	@Autowired
+	private ReviewRepository reviews;
+	@Autowired
+	private V1ReviewService reviewService;
+
+	@Test
+	void publishesOnlyTheFirstLikePerReviewerAndRespectsPreferences() throws Exception {
+		long owner = Long.parseLong(user("like-owner"));
+		long fan = Long.parseLong(user("like-fan"));
+		long mutedFan = Long.parseLong(user("like-muted-fan"));
+		long review = reviews.save(ReviewEntity.create(users.findById(owner).orElseThrow(), 27L,
+				"음반 제목", "가수", null, 4, "리뷰")).getId();
+		var author = jwt().jwt(j -> j.subject(Long.toString(owner)));
+		mvc.perform(get("/api/v1/me/notification-settings").with(author))
+				.andExpect(jsonPath("$.data.reviewLikeEnabled").value(true));
+		reviewService.like(owner, review);
+		reviewService.like(fan, review);
+		reviewService.like(fan, review);
+		reviewService.unlike(fan, review);
+		reviewService.like(fan, review);
+		mvc.perform(patch("/api/v1/me/notification-settings").with(author)
+						.contentType(MediaType.APPLICATION_JSON).content("{\"reviewLikeEnabled\":false}"))
+				.andExpect(jsonPath("$.data.reviewLikeEnabled").value(false));
+		reviewService.like(mutedFan, review);
+		reviewService.unlike(mutedFan, review);
+		mvc.perform(patch("/api/v1/me/notification-settings").with(author)
+						.contentType(MediaType.APPLICATION_JSON).content("{\"reviewLikeEnabled\":true}"))
+				.andExpect(jsonPath("$.data.reviewLikeEnabled").value(true));
+		reviewService.like(mutedFan, review);
+		mvc.perform(get("/api/v1/notifications").param("type", "REVIEW_LIKE").with(author))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.unreadCount").value(1))
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].title").value("like-fan님이 내 리뷰에 좋아요를 눌렀어요"))
+				.andExpect(jsonPath("$.data.items[0].body").value("음반 제목"))
+				.andExpect(jsonPath("$.data.items[0].action.deepLink").value("discpedia://albums/27?reviewId=" + review));
+		reviewService.delete(owner, review);
+	}
 
 	@Test
 	void readsAndUpdatesOnlyTheCurrentUsersSettings() throws Exception {

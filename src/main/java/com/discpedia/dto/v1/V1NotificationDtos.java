@@ -19,6 +19,7 @@ public final class V1NotificationDtos {
 			boolean artistNewReleaseEnabled,
 			boolean preorderReminderEnabled,
 			@Schema(description = "중고 시세 알림 수신 설정. 시세 알림 연동 전") boolean priceAlertEnabled,
+			boolean reviewLikeEnabled,
 			@Schema(nullable = true) OffsetDateTime updatedAt) {
 	}
 
@@ -28,7 +29,8 @@ public final class V1NotificationDtos {
 			Boolean pushEnabled,
 			Boolean artistNewReleaseEnabled,
 			Boolean preorderReminderEnabled,
-			Boolean priceAlertEnabled) {
+			Boolean priceAlertEnabled,
+			Boolean reviewLikeEnabled) {
 	}
 
 	@Schema(name = "P2RegisterPushDeviceRequest")

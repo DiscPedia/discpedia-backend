@@ -3,8 +3,8 @@ package com.discpedia.service.notification;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.P2ApiEnums.NotificationType;
 import com.discpedia.entity.NotificationEntity;
-import com.discpedia.entity.NotificationSettingsEntity;
 import com.discpedia.entity.ObservedNewReleaseEntity;
+import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.CollectionItemRepository;
 import com.discpedia.repository.NotificationRepository;
@@ -14,6 +14,7 @@ import com.discpedia.repository.UserFavoriteArtistRepository;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.catalog.CatalogAlbum;
 import java.text.Normalizer;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,6 +46,19 @@ public class NotificationQueue {
 	private final CollectionItemRepository collections;
 	private final UserRepository users;
 	private final PushOutbox pushOutbox;
+	private final Clock clock;
+
+	@Transactional
+	public void publishReviewLike(ReviewEntity review, UserEntity actor) {
+		long ownerId = review.getUser().getId();
+		if (actor.getId() == ownerId || !settings.findById(ownerId)
+				.map(value -> value.allows(NotificationType.REVIEW_LIKE)).orElse(true)) {
+			return;
+		}
+		var now = clock.instant();
+		var notification = notifications.save(NotificationEntity.forReviewLike(review, actor, now));
+		pushOutbox.enqueue(List.of(notification), now);
+	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public int captureNewReleases(Collection<CatalogAlbum> albums, Instant scheduledAt) {

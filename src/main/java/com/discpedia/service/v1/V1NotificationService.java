@@ -51,11 +51,11 @@ public class V1NotificationService {
 		var existing = settings.findById(userId).orElseGet(() -> NotificationSettingsEntity.defaults(user));
 		if (request.notificationsEnabled() == null && request.artistNewReleaseEnabled() == null
 				&& request.preorderReminderEnabled() == null && request.pushEnabled() == null
-				&& request.priceAlertEnabled() == null) {
+				&& request.priceAlertEnabled() == null && request.reviewLikeEnabled() == null) {
 			return toSettings(existing);
 		}
 		existing.update(request.notificationsEnabled(), request.artistNewReleaseEnabled(), request.preorderReminderEnabled(),
-				request.pushEnabled(), request.priceAlertEnabled(), now());
+				request.pushEnabled(), request.priceAlertEnabled(), request.reviewLikeEnabled(), now());
 		settings.save(existing);
 		cancelDisabledNotifications(userId, existing);
 		return toSettings(existing);
@@ -115,12 +115,12 @@ public class V1NotificationService {
 	private static NotificationSettingsResponse toSettings(NotificationSettingsEntity settings) {
 		return new NotificationSettingsResponse(settings.isNotificationsEnabled(), settings.isPushEnabled(),
 				settings.isArtistNewReleaseEnabled(), settings.isPreorderReminderEnabled(), settings.isPriceAlertEnabled(),
-				utc(settings.getUpdatedAt()));
+				settings.isReviewLikeEnabled(), utc(settings.getUpdatedAt()));
 	}
 
 	private static NotificationResponse toNotification(NotificationEntity notification) {
 		String albumId = Long.toString(notification.getAlbumId());
-		var action = new NotificationActionResponse("ALBUM_DETAIL", albumId, "discpedia://albums/" + albumId);
+		var action = new NotificationActionResponse("ALBUM_DETAIL", albumId, notification.deepLink());
 		var readAt = utc(notification.getReadAt());
 		return new NotificationResponse(notification.getId(), notification.getType(), notification.getTitle(),
 				notification.getBody(), notification.getImageUrl(), action, readAt != null, readAt,

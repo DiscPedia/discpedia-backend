@@ -43,7 +43,7 @@ DiscPedia의 Android와 iOS 앱은 같은 Firebase 프로젝트에 아래와 같
 1. 앱에 해당 설정 파일과 Firebase Messaging SDK를 연결한다. iOS에서 FCM을 받으려면 Apple Developer의 APNs 인증 키 또는 인증서를 Firebase에 연결한다. 웹은 HTTPS 환경에서 서비스 워커와 Web Push 키를 구성한다. [Android 설정](https://firebase.google.com/docs/cloud-messaging/android/get-started) · [Apple 플랫폼 설정](https://firebase.google.com/docs/cloud-messaging/ios/get-started) · [웹 설정](https://firebase.google.com/docs/cloud-messaging/web/get-started)
 2. 알림 권한을 받은 뒤 Firebase Messaging SDK의 등록 토큰 API로 **FCM 등록 토큰**을 가져온다. 클라이언트는 설치마다 생성한 UUID를 보관하고, 로그인 또는 토큰 갱신 시 `POST /api/v1/me/push-devices`에 `installationId`, `platform: "FCM"`, `token`을 보낸다. iOS의 Firebase 앱도 이 API에는 FCM 등록 토큰을 보낸다.
 3. 푸시에 동의하면 `PATCH /api/v1/me/notification-settings`에 `{"pushEnabled":true}`를 보낸다. 로그아웃이나 기기 동의 철회 시 해당 인증을 유지한 상태에서 `DELETE /api/v1/me/push-devices/{deviceId}`를 먼저 호출한다.
-4. 알림을 누르면 FCM 데이터의 `deepLink` 또는 `albumId`로 음반 상세를 연다. `notificationId`로 알림함의 동일 항목을 식별한다. 서버가 FCM 요청을 수락했다는 응답과 기기에서 알림을 받았다는 확인을 각각 검증한다.
+4. 알림을 누르면 FCM 데이터의 `deepLink` 또는 `albumId`로 음반 상세를 연다. 리뷰 좋아요 푸시는 `deepLink`의 `reviewId` 쿼리 파라미터로 리뷰 위치를 지정한다. `notificationId`로 알림함의 동일 항목을 식별한다. 서버가 FCM 요청을 수락했다는 응답과 기기에서 알림을 받았다는 확인을 각각 검증한다.
 
 ## 개발 빌드로 수신 테스트
 
