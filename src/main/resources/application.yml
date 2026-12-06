@@ -49,6 +49,10 @@ yes24:
   api-key: ${YES24_API_KEY:}
   timeout: ${YES24_TIMEOUT:5s}
 
+kopis:
+  api-key: ${KOPIS_API_KEY:}
+  timeout: ${KOPIS_TIMEOUT:8s}
+
 aladin:
   ttb-key: ${ALADIN_TTB_KEY:}
   music-new-releases:

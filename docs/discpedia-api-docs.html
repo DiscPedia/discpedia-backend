@@ -899,6 +899,50 @@
 		Object.assign(openApiSpec.components.schemas, p2OpenApiSnapshot.schemas);
 		openApiSpec.info.description += " 신보·예약판매 인앱 알림과 FCM 기기 등록을 제공합니다. 구현 전 API는 501 P2_NOT_IMPLEMENTED를 반환합니다. 상세 정책은 docs/discpedia-p2-api-spec.md에 있습니다.";
 
+		openApiSpec.tags.push({ name: "V1 Performances", description: "KOPIS 대중음악 공연 검색" });
+		Object.assign(openApiSpec.components.schemas, {
+			Performance: {
+				type: "object",
+				properties: {
+					kopisId: { type: "string", example: "PF123456" },
+					concertName: { type: "string" },
+					startDate: { type: ["string", "null"], format: "date" },
+					endDate: { type: ["string", "null"], format: "date" },
+					venue: { type: ["string", "null"] },
+					posterImageUrl: { type: ["string", "null"], format: "uri" }
+				}
+			},
+			PerformanceList: {
+				type: "object",
+				properties: {
+					items: { type: "array", items: ref("Performance") },
+					page: { type: "integer", minimum: 0, maximum: 998 },
+					size: { type: "integer", minimum: 1, maximum: 50 },
+					hasNext: { type: "boolean" }
+				}
+			}
+		});
+		openApiSpec.paths["/performances"] = {
+			get: {
+				tags: ["V1 Performances"], summary: "공연 목록·검색", security: auth,
+				description: "대중음악 공연을 최대 31일 기간으로 조회합니다. 기본 기간은 한국시간 오늘부터 31일입니다.",
+				parameters: [
+					{ name: "q", in: "query", schema: { type: "string", maxLength: 100 } },
+					{ name: "startDate", in: "query", schema: { type: "string", format: "date" } },
+					{ name: "endDate", in: "query", schema: { type: "string", format: "date" } },
+					{ name: "page", in: "query", schema: { type: "integer", minimum: 0, maximum: 998, default: 0 } },
+					{ name: "size", in: "query", schema: { type: "integer", minimum: 1, maximum: 50, default: 20 } }
+				],
+				responses: {
+					"200": ok("Performances retrieved", ref("PerformanceList")),
+					"400": { description: "BAD_REQUEST" },
+					"401": { description: "UNAUTHORIZED" },
+					"502": { description: "KOPIS_UNAVAILABLE" },
+					"503": { description: "KOPIS_NOT_CONFIGURED" }
+				}
+			}
+		};
+
 		const aiTag = "AI Recommendations";
 		const aiErrors = {
 			"401": { description: "UNAUTHORIZED" },

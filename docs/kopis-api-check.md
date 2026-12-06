@@ -4,6 +4,8 @@
 
 ## 실행
 
+앱의 공연 목록 API 설정과 요청 형식은 아래 '공연 목록·검색 API'를 따른다.
+
 1. [KOPIS Open API](https://kopis.or.kr/por/cs/openapi/openApiList.do?menuId=MNU_00074)에서 발급받은 **원본 인증키**를 로컬 `.env`의 `KOPIS_API_KEY`에 넣는다. `.env`는 Git에 포함하지 않는다. 이미 URL 인코딩된 키라면 원본 키를 사용한다.
 2. 백엔드 루트에서 `./gradlew checkKopisConnection`을 실행한다. Windows PowerShell에서는 `.\gradlew.bat checkKopisConnection`을 사용한다.
 
@@ -15,3 +17,45 @@ KOPIS 공식 가이드는 HTTP 주소를 예시로 쓰지만 이 점검 작업�
 
 - [공식 Open API 개발가이드](https://kopis.or.kr/upload/openApi/%EA%B3%B5%EC%97%B0%EC%98%88%EC%88%A0%ED%86%B5%ED%95%A9%EC%A0%84%EC%82%B0%EB%A7%9DOpenAPI%EA%B0%9C%EB%B0%9C%EA%B0%80%EC%9D%B4%EB%93%9C.pdf)
 - [공식 장르 코드](https://kopis.or.kr/upload/openApi/%EA%B3%B5%EC%97%B0%EC%98%88%EC%88%A0%ED%86%B5%ED%95%A9%EC%A0%84%EC%82%B0%EB%A7%9DOpenAPI%EA%B3%B5%ED%86%B5%EC%BD%94%EB%93%9C.pdf)
+
+## 공연 목록·검색 API
+
+로그인 후 `GET /api/v1/performances`로 KOPIS 대중음악 공연을 조회한다.
+
+| 쿼리 | 기본값 | 의미 |
+| --- | --- | --- |
+| `q` | 빈 문자열 | 공연명 검색어. 앞뒤 공백 제거, 최대 100자 |
+| `startDate` | 한국시간 오늘 | 조회 시작일. `yyyy-MM-dd` |
+| `endDate` | 시작일 + 30일 | 조회 종료일. 양 끝 포함 최대 31일이며 과거 기간도 허용 |
+| `page` | 0 | 0~998. KOPIS의 1~999 페이지로 변환 |
+| `size` | 20 | 1~50 |
+
+서버에는 원본 `KOPIS_API_KEY`와 `KOPIS_TIMEOUT`(기본 8초)을 설정한다.
+
+예를 들어 `GET /api/v1/performances?q=한로로&startDate=2026-12-01&endDate=2026-12-31&page=0&size=20`으로 검색한다.
+
+응답은 `ApiResponse` 안에 다음 `data`를 담는다.
+
+```json
+{
+  "items": [{
+    "kopisId": "PF123456",
+    "concertName": "공연명",
+    "startDate": "2026-12-12",
+    "endDate": "2026-12-13",
+    "venue": "공연장",
+    "posterImageUrl": "https://kopis.or.kr/poster.jpg"
+  }],
+  "page": 0,
+  "size": 20,
+  "hasNext": false
+}
+```
+
+KOPIS 목록은 전체 건수를 제공하지 않아 `items/page/size/hasNext`를 반환한다. 현재 페이지가 가득 차면 같은 크기로 다음 페이지를 한 번 조회해 `hasNext`를 확인한다. 지원하는 마지막 페이지인 998에서는 `false`다. 누락된 공연 기간·공연장·포스터는 `null`이다.
+
+- 요청 검증 실패는 `400 BAD_REQUEST`다.
+- 인증키 미설정은 `503 KOPIS_NOT_CONFIGURED`다.
+- 외부 호출·타임아웃·XML 오류는 `502 KOPIS_UNAVAILABLE`다. 외부 오류 본문과 요청 URL은 응답·예외에 포함하지 않는다.
+
+공연 기간은 실제 관람일과 별도이며 사용자가 등록 화면에서 날짜·회차를 확인한다. 등록 폼 자동 입력용 상세 조회와 캐시는 후속 작업이다.
