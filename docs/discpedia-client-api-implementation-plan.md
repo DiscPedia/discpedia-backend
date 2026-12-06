@@ -99,7 +99,7 @@
 | NTF | `/me/push-devices` 등록·해제 2개 API, FCM 발송 | 서버 구현, 로컬 FCM 인증, Android·iOS 앱 등록 완료 | `PushDeviceService`, `PushOutbox`, `FcmPushDispatcher`가 토큰 관리, 발송 예약·재시도, 만료 토큰 해제를 처리 | 운영 서버 인증 연결, 모바일 SDK와 iOS APNs 연결, 실기기 수신 검증 |
 | NTF | 중고 시세 알림 | 구현 완료, 실제 수집 설정 필요 | 저장 관측값 기준 조건 평가, 인앱 발행 및 FCM 대기열 | 실제 수집 설정과 발행 검증 |
 | MKT | 시세 이력, 내 시세 알림 조건 CRUD, 급등/급락 목록 6개 API | 완료, 실제 일별 수집은 선택 설정 | `V1P2MarketController`, `Yes24MarketPriceCollector`, 기존 스냅샷 기반 차트·급등락·평가 | 수집 활성화 환경에서 다일 실제 관측 검증. [구현 계획](#중고-마켓-및-시세-구현-계획) |
-| CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | 관람 기록 CRUD·후기·셋리스트 완료 | `V1ConcertRecordService`, `V1ConcertReviewService`, `V1ConcertSetlistService`, `V1ConcertRecordController`, 저장 모델·Repository, MockMvc 통합 테스트 | 프런트엔드 Mock 교체 및 API 연결. 사용자 포스터 업로드와 KOPIS 연동은 후속 |
+| CON | `/concert-records` 하위 기록 CRUD·후기·셋리스트 8개 API | 관람 기록 CRUD·후기·셋리스트 완료 | `V1ConcertRecordService`, `V1ConcertReviewService`, `V1ConcertSetlistService`, `V1ConcertRecordController`, 저장 모델·Repository, MockMvc 통합 테스트 | 프런트엔드 Mock 교체 및 API 연결. KOPIS 목록·검색 API 구현. 사용자 포스터 업로드와 KOPIS 상세·캐시는 후속 |
 | CMN-09 | PWA 홈 화면 추가 | 구현 전 | REST API 추가 대상 없음 | 클라이언트 manifest·service worker·설치 UX |
 
 랭킹·메달·프로필 전시(RNK)는 이번 범위에서 제외한다. 사용자별 포트폴리오 총액 이력은 저장 시세와 컬렉션의 기존 추정가로 계속 계산한다.
@@ -335,3 +335,4 @@
 | 2026-12-05 | 셋리스트 저장·전체 교체 | 별도 서비스, 사용자 잠금·소유자·관람 완료 검증, 최대 100곡과 연속 순번, 반복 연주·기본값·빈 배열 삭제 구현. 전체 교체를 단일 트랜잭션으로 처리 | 전체 Gradle 테스트 258개 통과. 전체 교체·정렬·기본값·빈 배열 삭제, 100곡·150자 아티스트 스냅샷, 오류 시 기존 목록 보존, 소유자·관람 상태·미인증 및 P2 22개 경로 OpenAPI 검증 |
 | 2026-12-06 | 셋리스트 입력·응답 계약 보완 | 요청·응답 DTO 분리로 직접 입력 아티스트명 100자·응답 스냅샷 150자 스키마 명시. 제목·아티스트명·메모의 코드 포인트 길이 검증 적용 | 관람 기록·P2 계약 테스트 45개 통과. 이모지 경계값 저장·조회·초과 거부와 OpenAPI 요청·응답 길이 검증. H2 길이 보정은 테스트 메서드의 @Sql로 적용 |
 | 2026-12-06 | 리뷰 좋아요 알림 | 최초 좋아요 이력, 작성자 알림 설정·알림함·FCM 연동. 앱은 딥링크의 `reviewId`로 리뷰 위치를 표시해야 함 | 전체 Gradle 테스트 262개와 bootJar 통과. 격리 MySQL에서 기존 알림 ENUM에 REVIEW_LIKE 추가 확인 |
+| 2026-12-06 | KOPIS 클라이언트·공연 목록 검색 | GET /performances, 대중음악 장르, 최대 31일 기간·공연명 검색·페이지 처리, XML 파싱·누락값·외부 오류 응답 구현. 인증키·타임아웃 설정 추가 | 최신 main 통합 후 전체 Gradle 테스트 272개 통과. XML·HTTP 오류·타임아웃·인증키 누락·검색 인코딩·페이지·인증·OpenAPI 검증. 기존 연결 점검 명령으로 목록 5건·상세 1건 실호출 확인. 상세 API·캐시·프런트 연결은 후속 |
