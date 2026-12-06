@@ -33,6 +33,8 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.fcm.yml up -d --bu
 
 ## 모바일 또는 웹 앱 연결
 
+Android 푸시는 FCM 전송 우선순위 `HIGH`와 알림 채널 ID `discpedia_default`를 사용한다. Android 8 이상에서 팝업을 표시하려면 앱이 첫 푸시 수신 전에 이 ID로 `IMPORTANCE_HIGH` 채널을 생성해야 한다. 실제 표시는 사용자의 채널 설정을 따른다.
+
 DiscPedia의 Android와 iOS 앱은 같은 Firebase 프로젝트에 아래와 같이 등록되어 있다. 각 플랫폼의 설정 파일은 [Firebase 프로젝트 설정](https://console.firebase.google.com/project/discpedia-a724c/settings/general)에서 받는다.
 
 | 플랫폼 | 앱 식별자 | Firebase App ID | 설정 파일 |

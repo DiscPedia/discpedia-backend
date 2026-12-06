@@ -35,6 +35,8 @@ class FirebaseMessagingConfigTests {
 			assertThat(payload.<String>read("$.message.notification.title")).isEqualTo("신보 알림");
 			assertThat(payload.<String>read("$.message.data.deepLink")).isEqualTo("discpedia://albums/1000000000042");
 			assertThat(payload.<String>read("$.message.android.notification.tag")).isEqualTo("discpedia-12");
+			assertThat(payload.<String>read("$.message.android.priority")).isEqualTo("high");
+			assertThat(payload.<String>read("$.message.android.notification.channel_id")).isEqualTo("discpedia_default");
 			assertThat(payload.<String>read("$.message.apns.headers['apns-collapse-id']")).isEqualTo("discpedia-12");
 		}
 		finally {

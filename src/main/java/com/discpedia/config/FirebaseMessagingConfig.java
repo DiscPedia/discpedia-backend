@@ -41,8 +41,11 @@ public class FirebaseMessagingConfig {
 			String notificationKey = "discpedia-" + push.notificationId();
 			var message = Message.builder().setToken(token)
 					.setNotification(Notification.builder().setTitle(push.title()).setBody(push.body()).build())
-					.setAndroidConfig(AndroidConfig.builder().setNotification(AndroidNotification.builder()
-							.setTag(notificationKey).build()).build())
+					.setAndroidConfig(AndroidConfig.builder()
+							.setPriority(AndroidConfig.Priority.HIGH)
+							.setNotification(AndroidNotification.builder()
+									.setChannelId("discpedia_default").setTag(notificationKey).build())
+							.build())
 					.setApnsConfig(ApnsConfig.builder().putHeader("apns-collapse-id", notificationKey)
 							.setAps(Aps.builder().setSound("default").build()).build())
 					.putData("notificationId", Long.toString(push.notificationId()))
