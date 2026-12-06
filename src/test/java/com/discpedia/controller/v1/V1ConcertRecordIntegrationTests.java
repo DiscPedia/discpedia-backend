@@ -28,6 +28,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -431,6 +433,148 @@ class V1ConcertRecordIntegrationTests {
 		assertThat(reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId())).isEmpty();
 		assertThat(records.findById(record.getId())).isPresent();
 		assertThat(tracks.findById(trackId)).isPresent();
+	}
+
+	@Test
+	void replacesSetlistInOrderWithDefaultsAndClearsIt() throws Exception {
+		UserEntity owner = user("concert-setlist");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		reviews.save(ConcertReviewEntity.create(record, 5, "후기", NOW));
+		saveSetlist(owner, record, """
+				{"tracks":[{"order":2,"title":"입춘","artistName":"커버 아티스트","encore":true,"memo":"앙코르"},
+				           {"order":1,"title":"입춘"}]}
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.length()").value(2))
+				.andExpect(jsonPath("$.data[0].order").value(1))
+				.andExpect(jsonPath("$.data[0].artistName").value("한로로"))
+				.andExpect(jsonPath("$.data[0].encore").value(false))
+				.andExpect(jsonPath("$.data[0].memo").doesNotExist())
+				.andExpect(jsonPath("$.data[1].encore").value(true))
+				.andExpect(jsonPath("$.data[1].artistName").value("커버 아티스트"));
+		saveSetlist(owner, record, "{\"tracks\":[{\"order\":1,\"title\":\"새 곡\"}]}").andExpect(status().isOk());
+		entityManager.flush();
+		entityManager.clear();
+		mvc.perform(get(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.setlist.length()").value(1))
+				.andExpect(jsonPath("$.data.setlist[0].title").value("새 곡"))
+				.andExpect(jsonPath("$.data.review.content").value("후기"));
+		mvc.perform(get(BASE).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].setlistTrackCount").value(1));
+		saveSetlist(owner, record, "{\"tracks\":[]}").andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+		saveSetlist(owner, record, "{\"tracks\":[]}").andExpect(status().isOk());
+		entityManager.flush();
+		assertThat(tracks.findByConcertRecordIdAndConcertRecordUserIdOrderByTrackOrderAsc(record.getId(), owner.getId())).isEmpty();
+		assertThat(records.findById(record.getId())).isPresent();
+		assertThat(reviews.findByConcertRecordIdAndConcertRecordUserId(record.getId(), owner.getId())).isPresent();
+	}
+
+	@Test
+	void acceptsHundredTracksAndLongArtistSnapshot() throws Exception {
+		UserEntity owner = user("concert-setlist-max");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		ArtistEntity artist = artists.save(ArtistEntity.create("setlist-artist", "가".repeat(150), "ㄱ"));
+		record.changeArtist(artist, null, NOW);
+		String entries = IntStream.rangeClosed(1, 100)
+				.mapToObj(order -> "{\"order\":%d,\"title\":\"%s\"}".formatted(order, "가".repeat(200)))
+				.collect(Collectors.joining(","));
+		saveSetlist(owner, record, "{\"tracks\":[" + entries + "]}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.length()").value(100))
+				.andExpect(jsonPath("$.data[99].order").value(100))
+				.andExpect(jsonPath("$.data[0].artistName").value("가".repeat(150)));
+		entityManager.flush();
+		assertThat(tracks.findByConcertRecordIdAndConcertRecordUserIdOrderByTrackOrderAsc(record.getId(), owner.getId())).hasSize(100);
+	}
+
+	@Test
+	// H2 counts UTF-16 units in VARCHAR limits, while MySQL counts characters.
+	@Sql(statements = {
+			"ALTER TABLE concert_setlist_tracks ALTER COLUMN title SET DATA TYPE VARCHAR(400)",
+			"ALTER TABLE concert_setlist_tracks ALTER COLUMN artist_name SET DATA TYPE VARCHAR(300)",
+			"ALTER TABLE concert_setlist_tracks ALTER COLUMN memo SET DATA TYPE VARCHAR(1000)"
+	})
+	void acceptsUnicodeSetlistLimitsAndRejectsOverflow() throws Exception {
+		UserEntity owner = user("concert-setlist-unicode");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		String title = "😀".repeat(200);
+		String artist = "😀".repeat(100);
+		String memo = "😀".repeat(500);
+		saveSetlist(owner, record, """
+				{"tracks":[{"order":1,"title":"%s","artistName":"%s","memo":"%s"}]}
+				""".formatted(title, artist, memo))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data[0].title").value(title))
+				.andExpect(jsonPath("$.data[0].artistName").value(artist))
+				.andExpect(jsonPath("$.data[0].memo").value(memo));
+		entityManager.flush();
+		entityManager.clear();
+		mvc.perform(get(BASE + "/{id}", record.getId()).with(jwt().jwt(j -> j.subject(owner.getId().toString()))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.setlist[0].title").value(title))
+				.andExpect(jsonPath("$.data.setlist[0].artistName").value(artist))
+				.andExpect(jsonPath("$.data.setlist[0].memo").value(memo));
+		for (String entry : List.of("{\"order\":1,\"title\":\"" + title + "😀\"}",
+				"{\"order\":1,\"title\":\"곡\",\"artistName\":\"" + artist + "😀\"}",
+				"{\"order\":1,\"title\":\"곡\",\"memo\":\"" + memo + "😀\"}")) {
+			saveSetlist(owner, record, "{\"tracks\":[" + entry + "]}").andExpect(status().isBadRequest());
+		}
+		assertThat(tracks.findByConcertRecordIdAndConcertRecordUserIdOrderByTrackOrderAsc(record.getId(), owner.getId()))
+				.extracting(ConcertSetlistTrackEntity::getTitle).containsExactly(title);
+	}
+
+	@Test
+	void rejectsInvalidSetlistsAndKeepsExistingTracks() throws Exception {
+		UserEntity owner = user("concert-setlist-invalid");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		tracks.save(ConcertSetlistTrackEntity.create(record, 1, "보존할 곡", null, false, null));
+		for (String entry : List.of("null", "{}", "{\"order\":1}", "{\"order\":0,\"title\":\"곡\"}",
+				"{\"order\":1.5,\"title\":\"곡\"}", "{\"order\":\"1\",\"title\":\"곡\"}",
+				"{\"order\":2147483648,\"title\":\"곡\"}", "{\"order\":1,\"title\":123}",
+				"{\"order\":1,\"title\":\" \"}", "{\"order\":1,\"title\":\"" + "가".repeat(201) + "\"}",
+				"{\"order\":1,\"title\":\"곡\",\"artistName\":\"" + "가".repeat(101) + "\"}",
+				"{\"order\":1,\"title\":\"곡\",\"memo\":\"" + "가".repeat(501) + "\"}",
+				"{\"order\":1,\"title\":\"곡\",\"artistName\":123}",
+				"{\"order\":1,\"title\":\"곡\",\"memo\":123}", "{\"order\":1,\"title\":\"곡\",\"encore\":\"false\"}")) {
+			saveSetlist(owner, record, "{\"tracks\":[" + entry + "]}").andExpect(status().isBadRequest());
+		}
+		String first = "{\"order\":1,\"title\":\"곡\"}";
+		for (String body : List.of("{}", "{\"tracks\":null}", "{\"tracks\":{}}",
+				"{\"tracks\":[{\"order\":2,\"title\":\"곡\"}]}", "{\"tracks\":[" + first + "," + first + "]}",
+				"{\"tracks\":[" + String.join(",", java.util.Collections.nCopies(101, first)) + "]}")) {
+			saveSetlist(owner, record, body).andExpect(status().isBadRequest());
+		}
+		assertThat(tracks.findByConcertRecordIdAndConcertRecordUserIdOrderByTrackOrderAsc(record.getId(), owner.getId()))
+				.extracting(ConcertSetlistTrackEntity::getTitle).containsExactly("보존할 곡");
+	}
+
+	@Test
+	void enforcesSetlistOwnerAttendanceAndRecordExistence() throws Exception {
+		UserEntity owner = user("concert-setlist-owner");
+		UserEntity other = user("concert-setlist-other");
+		ConcertRecordEntity record = record(owner, "공연", LocalDate.of(2026, 9, 1), AttendanceStatus.ATTENDED);
+		tracks.save(ConcertSetlistTrackEntity.create(record, 1, "보존할 곡", null, false, null));
+		saveSetlist(other, record, "{\"tracks\":[]}")
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.data.errorCode").value("RESOURCE_ACCESS_DENIED"));
+		update(owner, record, "{\"attendanceStatus\":\"PLANNED\"}").andExpect(status().isOk());
+		saveSetlist(owner, record, "{\"tracks\":[]}")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_ATTENDED"));
+		update(owner, record, "{\"attendanceStatus\":\"ATTENDED\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.setlist[0].title").value("보존할 곡"));
+		mvc.perform(put(BASE + "/999999/setlist").with(jwt().jwt(j -> j.subject(owner.getId().toString())))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"tracks\":[]}"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.data.errorCode").value("CONCERT_RECORD_NOT_FOUND"));
+	}
+
+	private ResultActions saveSetlist(UserEntity user, ConcertRecordEntity record, String body) throws Exception {
+		return mvc.perform(put(BASE + "/{id}/setlist", record.getId()).with(jwt().jwt(j -> j.subject(user.getId().toString())))
+				.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	private ResultActions saveReview(UserEntity user, ConcertRecordEntity record, String body) throws Exception {
