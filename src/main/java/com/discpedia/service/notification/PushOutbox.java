@@ -13,10 +13,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PushOutbox {
@@ -58,8 +60,19 @@ public class PushOutbox {
 		var delivery = deliveries.findById(id).orElseThrow();
 		var device = delivery.getDevice();
 		var notification = delivery.getNotification();
-		if (delivery.getAttemptCount() > MAX_ATTEMPTS || !notification.getPublishedAt().plus(MAX_AGE).isAfter(now)
-				|| !canDeliver(notification, device)) {
+		String skipReason = null;
+		if (delivery.getAttemptCount() > MAX_ATTEMPTS) {
+			skipReason = "attempt_limit";
+		}
+		else if (!notification.getPublishedAt().plus(MAX_AGE).isAfter(now)) {
+			skipReason = "expired";
+		}
+		else if (!canDeliver(notification, device)) {
+			skipReason = "device_or_settings_ineligible";
+		}
+		if (skipReason != null) {
+			log.info("fcm_delivery_skipped deliveryId={} notificationId={} deviceId={} attempt={} reason={}",
+					id, notification.getId(), device.getId(), delivery.getAttemptCount(), skipReason);
 			delivery.complete(now);
 			return Optional.empty();
 		}

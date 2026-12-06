@@ -9,14 +9,19 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withTooManyRequests;
 
 import com.discpedia.exception.V1ApiException;
+import java.net.http.HttpTimeoutException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
+@ExtendWith(OutputCaptureExtension.class)
 class RestAiModelClientTests {
 
 	private final RestClient.Builder builder = RestClient.builder().baseUrl("https://example.com/v1");
@@ -54,7 +59,7 @@ class RestAiModelClientTests {
 	}
 
 	@Test
-	void returnsSanitizedErrorWhenProviderFails() {
+	void returnsSanitizedErrorWhenProviderFails(CapturedOutput output) {
 		server.expect(requestTo("https://example.com/v1/chat/completions"))
 				.andRespond(withTooManyRequests().body("unexpected provider details"));
 
@@ -63,6 +68,21 @@ class RestAiModelClientTests {
 					assertThat(error.getErrorCode()).isEqualTo("AI_MODEL_UNAVAILABLE");
 					assertThat(error.getMessage()).doesNotContain("unexpected provider details", "test-token");
 				});
+		assertThat(output).contains("external_api_failed service=ai operation=chat_completion",
+				"reason=http_error", "upstreamStatus=429", "durationMs=")
+				.doesNotContain("unexpected provider details", "test-token", "Return JSON");
 		server.verify();
+	}
+
+	@Test
+	void logsTimeoutWithoutLeakingExceptionMessageOrPrompt(CapturedOutput output) {
+		server.expect(requestTo("https://example.com/v1/chat/completions")).andRespond(request -> {
+			throw new HttpTimeoutException("sensitive exception detail");
+		});
+		assertThatThrownBy(() -> client.generate("private instruction", Map.of("input", "private content")))
+				.isInstanceOfSatisfying(V1ApiException.class,
+						error -> assertThat(error.getErrorCode()).isEqualTo("AI_MODEL_UNAVAILABLE"));
+		assertThat(output).contains("reason=timeout", "exception=HttpTimeoutException", "durationMs=")
+				.doesNotContain("sensitive exception detail", "private instruction", "private content", "test-token");
 	}
 }

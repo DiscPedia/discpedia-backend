@@ -116,6 +116,20 @@ docker compose -f docker-compose.yml logs --tail=100 mysql
 
 GHCR 이미지는 GitHub 저장소의 Packages 탭에서 확인할 수 있습니다.
 
+## 운영 장애 로그 조회
+
+콘솔 로그는 UTC 시각, 레벨, 로거, 요청 ID를 출력합니다. API 응답 헤더 `X-Request-Id`를 사용하면 같은 요청의 모델 호출, API 오류, HTTP 완료 이벤트를 함께 찾을 수 있습니다. 스케줄러처럼 HTTP 요청 밖에서 실행한 작업에는 `requestId=-`가 표시됩니다.
+
+```bash
+docker logs --since 2h discpedia-app 2>&1 | grep -F 'requestId=req-9e2b44 '
+docker logs --since 2h discpedia-app 2>&1 | grep -F 'external_api_failed service=ai '
+docker logs --since 2h discpedia-app 2>&1 | grep -F 'deliveryId=1 '
+```
+
+AI 호출에서 `reason=timeout`은 연결 또는 응답 시간 초과, `connection_error`는 전송 중 I/O 오류입니다. 공급자가 HTTP 오류를 반환하면 `reason=http_error`와 `upstreamStatus`를 기록합니다. 401·403은 인증·권한, 429는 사용량 제한, 5xx는 공급자 측 오류를 확인합니다. `response_error`는 그 밖의 HTTP 클라이언트 처리 오류, `invalid_output`은 모델 출력 형식 오류입니다. 모델 호출의 `durationMs`와 `http_request_completed`의 전체 소요 시간을 구분해 확인합니다.
+
+FCM은 `fcm_delivery_accepted`로 공급자 수락을, `fcm_delivery_failed`로 전송 실패를, `fcm_delivery_skipped`로 전송 전 제외 사유를 기록합니다. 기기의 실제 수신·표시는 별도로 확인합니다.
+
 ## 다음 스텝
 
 - GitHub Actions의 package write 권한을 허용합니다.

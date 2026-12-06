@@ -33,7 +33,11 @@ public class FcmPushDispatcher {
 		catch (RuntimeException ex) {
 			result = PushGateway.Result.RETRY;
 		}
-		if (result != PushGateway.Result.ACCEPTED) {
+		if (result == PushGateway.Result.ACCEPTED) {
+			log.info("fcm_delivery_accepted deliveryId={} notificationId={} deviceId={} attempt={}",
+					claim.deliveryId(), claim.message().notificationId(), claim.deviceId(), claim.attempt());
+		}
+		else {
 			log.warn("fcm_delivery_failed deliveryId={} attempt={} result={}", claim.deliveryId(), claim.attempt(), result);
 		}
 		outbox.finish(claim, result, clock.instant());

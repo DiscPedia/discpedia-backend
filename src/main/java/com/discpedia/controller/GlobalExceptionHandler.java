@@ -54,21 +54,9 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(V1ApiException.class)
 	ResponseEntity<?> v1ApiException(V1ApiException ex, HttpServletRequest request) {
-		if (ex.getStatus().is5xxServerError()) {
-			log.error(
-					"v1_api_exception path={} status={} errorCode={}",
-					request.getRequestURI(),
-					ex.getStatus().value(),
-					ex.getErrorCode(),
-					ex);
-		}
-		else {
-			log.warn(
-					"v1_api_exception path={} status={} errorCode={}",
-					request.getRequestURI(),
-					ex.getStatus().value(),
-					ex.getErrorCode());
-		}
+		var event = ex.getStatus().is5xxServerError() ? log.atError() : log.atWarn();
+		event.log("v1_api_exception path={} status={} errorCode={}",
+				request.getRequestURI(), ex.getStatus().value(), ex.getErrorCode());
 		if (isV1Api(request)) {
 			return v1Error(
 					ex.getStatus(),

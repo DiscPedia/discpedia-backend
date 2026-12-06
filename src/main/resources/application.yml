@@ -120,4 +120,4 @@ logging:
     org.springframework.security: ${LOG_LEVEL_SECURITY:WARN}
     org.hibernate.SQL: ${LOG_LEVEL_HIBERNATE_SQL:WARN}
   pattern:
-    console: "%level %msg%n"
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %level %logger{36} requestId=%X{requestId:--} %msg%n"

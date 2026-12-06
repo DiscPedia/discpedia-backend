@@ -26,11 +26,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:fcm-push;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 class FcmPushIntegrationTests {
 
@@ -116,7 +120,7 @@ class FcmPushIntegrationTests {
 	}
 
 	@Test
-	void checksPushConsentAgainBeforeSending() {
+	void checksPushConsentAgainBeforeSending(CapturedOutput output) {
 		var user = user("push-revoked");
 		when(clock.instant()).thenReturn(NINE_KST);
 		register(user, "fixture-revoked-device");
@@ -125,12 +129,13 @@ class FcmPushIntegrationTests {
 		notifications.publishDue(clock.instant());
 		pushEnabled(user, false);
 		dispatcher.dispatch();
+		assertThat(output).contains("fcm_delivery_skipped", "reason=device_or_settings_ineligible");
 		verifyNoInteractions(gateway);
 		assertThat(settings.unreadCount(user.getId()).unreadCount()).isEqualTo(1);
 	}
 
 	@Test
-	void sendsOnePushWithTheLikedReviewLink() {
+	void sendsOnePushWithTheLikedReviewLink(CapturedOutput output) {
 		when(clock.instant()).thenReturn(NINE_KST);
 		var owner = user("review-push-owner");
 		var actor = user("review-push-fan");
@@ -147,6 +152,7 @@ class FcmPushIntegrationTests {
 		verify(gateway).send(eq("review-device"), message.capture());
 		assertThat(message.getValue().deepLink()).isEqualTo("discpedia://albums/" + ALBUM_ID + "?reviewId=" + review.getId());
 		assertThat(message.getValue().type()).isEqualTo("REVIEW_LIKE");
+		assertThat(output).contains("fcm_delivery_accepted", "notificationId=" + message.getValue().notificationId());
 		verifyNoMoreInteractions(gateway);
 	}
 

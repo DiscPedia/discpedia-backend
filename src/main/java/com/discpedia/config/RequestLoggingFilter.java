@@ -57,8 +57,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 		finally {
 			long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
 			log.info(
-					"[{}] user={}: {} {} -> {} [{}ms]",
-					requestId,
+					"http_request_completed user={} method={} path={} status={} durationMs={}",
 					user(),
 					request.getMethod(),
 					request.getRequestURI(),

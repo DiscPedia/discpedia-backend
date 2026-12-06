@@ -244,7 +244,7 @@ class SecurityConfigTests {
 						.with(jwt().jwt(jwt -> jwt.subject(user.getId().toString()))))
 				.andExpect(status().isOk());
 
-		assertThat(output).contains("[req-user] user=" + user.getId() + ": GET /api/v1/me -> 200 [");
+		assertThat(output).contains("http_request_completed user=" + user.getId() + " method=GET path=/api/v1/me status=200 durationMs=");
 	}
 
 	@Test
