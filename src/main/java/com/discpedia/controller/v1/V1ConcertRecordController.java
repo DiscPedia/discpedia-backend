@@ -12,11 +12,10 @@ import com.discpedia.dto.v1.V1ConcertRecordDtos.SetlistTrack;
 import com.discpedia.dto.v1.V1ConcertRecordDtos.UpdateConcertRecordRequest;
 import com.discpedia.service.v1.V1ConcertRecordService;
 import com.discpedia.service.v1.V1ConcertReviewService;
+import com.discpedia.service.v1.V1ConcertSetlistService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -48,6 +47,7 @@ public class V1ConcertRecordController {
 
 	private final V1ConcertRecordService concertRecordService;
 	private final V1ConcertReviewService concertReviewService;
+	private final V1ConcertSetlistService concertSetlistService;
 
 	@GetMapping
 	@Operation(summary = "내 관람 타임라인", description = "본인 기록을 공연 날짜 내림차순으로 조회합니다.")
@@ -113,15 +113,12 @@ public class V1ConcertRecordController {
 	}
 
 	@PutMapping("/{concertRecordId}/setlist")
-	@Operation(summary = P2ApiContract.STATUS + " 셋리스트 저장/전체 교체", description = P2ApiContract.DESCRIPTION + " 빈 배열은 전체 삭제 예정.")
-	@ApiResponses(@io.swagger.v3.oas.annotations.responses.ApiResponse(
-			responseCode = "501", description = P2ApiContract.DESCRIPTION,
-			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiResponse.class),
-					examples = @ExampleObject(value = P2ApiContract.ERROR_EXAMPLE))))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "구현 예정 응답", useReturnTypeSchema = true)
+	@Operation(summary = "셋리스트 저장/전체 교체", description = "관람 완료 기록의 셋리스트를 전체 교체하며 빈 배열은 전체 삭제합니다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
 	public ApiResponse<List<SetlistTrack>> saveSetlist(
-			@PathVariable Long concertRecordId, @RequestBody SaveSetlistRequest request) {
-		throw P2ApiContract.notImplemented();
+			@AuthenticationPrincipal Jwt jwt, @PathVariable long concertRecordId,
+			@Valid @RequestBody SaveSetlistRequest request) {
+		return ApiResponse.ok("Concert setlist saved", concertSetlistService.save(userId(jwt), concertRecordId, request));
 	}
 
 	private static long userId(Jwt jwt) {
