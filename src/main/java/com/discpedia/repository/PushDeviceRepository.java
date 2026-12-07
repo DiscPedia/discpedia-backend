@@ -36,4 +36,8 @@ public interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Lo
 			where d.id = :deviceId and d.tokenHash = :tokenHash
 			""")
 	int deactivateToken(@Param("deviceId") long deviceId, @Param("tokenHash") String tokenHash, @Param("now") Instant now);
+
+	@Modifying
+	@Query("delete from PushDeviceEntity d where d.user.id = :userId")
+	int deleteAllForUser(@Param("userId") long userId);
 }

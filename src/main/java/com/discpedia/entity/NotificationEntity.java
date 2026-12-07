@@ -113,6 +113,10 @@ public class NotificationEntity {
 		return notification;
 	}
 
+	public static String reviewLikeEventKeyPatternByActor(long actorId) {
+		return "like:%:" + actorId;
+	}
+
 	public void publish(Instant now) {
 		publishedAt = now;
 	}

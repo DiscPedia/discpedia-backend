@@ -59,4 +59,12 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
 			where n.user.id = :userId and n.publishedAt is not null and n.readAt is null
 			""")
 	int markAllRead(@Param("userId") long userId, @Param("now") Instant now);
+
+	@Modifying
+	@Query("""
+			delete from NotificationEntity n
+			where n.user.id = :userId or (n.type = :likeType and n.eventKey like :likeEventKeyPattern)
+			""")
+	int deleteAllForUser(@Param("userId") long userId, @Param("likeType") NotificationType likeType,
+			@Param("likeEventKeyPattern") String likeEventKeyPattern);
 }

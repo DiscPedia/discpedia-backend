@@ -1,5 +1,6 @@
 package com.discpedia.repository;
 
+import com.discpedia.dto.v1.P2ApiEnums.NotificationType;
 import com.discpedia.entity.PushDeliveryEntity;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -30,4 +31,14 @@ public interface PushDeliveryRepository extends JpaRepository<PushDeliveryEntity
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from PushDeliveryEntity p where p.id = :id")
 	Optional<PushDeliveryEntity> findLockedById(@Param("id") long id);
+
+	@Modifying
+	@Query("""
+			delete from PushDeliveryEntity p
+			where p.device.id in (select d.id from PushDeviceEntity d where d.user.id = :userId)
+				or p.notification.id in (select n.id from NotificationEntity n where n.user.id = :userId
+					or (n.type = :likeType and n.eventKey like :likeEventKeyPattern))
+			""")
+	int deleteAllForUser(@Param("userId") long userId, @Param("likeType") NotificationType likeType,
+			@Param("likeEventKeyPattern") String likeEventKeyPattern);
 }
