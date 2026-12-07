@@ -103,6 +103,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Auth | GET | `/auth/oauth/{provider}/authorize` | OAuth 로그인 URL 발급 | N |
 | Auth | POST | `/auth/oauth/{provider}/login` | OAuth 인가 코드 로그인 | N |
 | User | GET | `/me` | 내 프로필 조회 | Y |
+| User | DELETE | `/me` | 회원 탈퇴 (계정과 모든 사용자 데이터 영구 삭제) | Y |
 | New Releases | GET | `/catalog/new-releases` | 예스24 등록일순 음반 신상품 목록 | Y |
 | Artists | GET | `/artists` | 아티스트 검색/목록 | Y |
 | Artists | GET | `/me/favorite-artists` | 관심 아티스트 조회 | Y |
@@ -256,6 +257,54 @@ Response `200`:
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
+```
+
+### DELETE `/me`
+
+회원 탈퇴. 로그인한 사용자 계정과 그 사용자에게 속한 모든 데이터를 하나의 트랜잭션에서 영구 삭제한다. 복구할 수 없다.
+
+- 인증: `Authorization: Bearer {accessToken}` 필수. 없거나 유효하지 않으면 기존과 같은 `401 UNAUTHORIZED` 응답.
+- Request body 없음.
+- 응답과 함께 `refresh_token` cookie를 로그아웃과 같은 방식(`Max-Age=0`)으로 삭제한다. 서버에 저장된 이 사용자의 refresh token도 모두 삭제되므로 이후 `POST /auth/refresh`는 `401 INVALID_REFRESH_TOKEN`을 반환한다.
+- 이미 발급된 access token은 만료(기본 1시간) 전까지 서명상 유효하지만 사용자 행이 없으므로 `GET /me`는 `404 USER_NOT_FOUND`를 반환한다. 클라이언트는 성공 응답을 받으면 보관 중인 access token을 즉시 폐기한다.
+- 이미 탈퇴한 사용자의 access token으로 다시 호출해도 아무 것도 하지 않고 같은 `200` 응답을 반환한다(재시도 안전).
+- 같은 카카오/구글 계정으로 다시 로그인하면 기존 데이터와 무관한 새 사용자로 생성되며 `onboardingCompleted=false`다.
+- 카카오/구글 연결 끊기(unlink)는 호출하지 않는다.
+
+삭제 대상:
+
+| 데이터 | 테이블 |
+| --- | --- |
+| 사용자 | `users` |
+| refresh token | `refresh_tokens` |
+| 내가 쓴 리뷰, 내 리뷰에 달린 좋아요, 내가 누른 리뷰 좋아요 | `reviews`, `review_likes` (다른 사용자 리뷰의 `likeCount`는 내 활성 좋아요만큼 감소) |
+| 컬렉션(보유·위시리스트) | `collection_items` |
+| 관심 아티스트 | `user_favorite_artists` (`artists` 자체는 유지) |
+| 공연 관람 기록, 관람 후기, 셋리스트 | `concert_records`, `concert_reviews`, `concert_setlist_tracks` |
+| AI 대화방·메시지 | `ai_conversations`, `ai_conversation_turns` |
+| AI 주간 추천·추천 항목·추천 피드백 | `ai_weekly_recommendation_sets`, `ai_weekly_recommendation_items`, `ai_recommendation_feedback` |
+| 알림, 알림 설정, 가격 알림 | `album_notifications`, `notification_settings`, `price_alerts` |
+| 내가 누른 좋아요로 다른 사용자에게 발행된 `REVIEW_LIKE` 알림 | `album_notifications` (내 닉네임이 포함되어 함께 삭제) |
+| 푸시 기기와 발송 대기열 | `push_devices`, `push_deliveries` |
+| 포트폴리오 일별 가치 이력 | `portfolio_snapshots` |
+
+온보딩 상태(`onboardingCompleted`)는 `users` 행의 컬럼이라 사용자 행과 함께 삭제된다.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Account deleted",
+  "data": null,
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+Response header 예시 (cookie 속성은 `JWT_REFRESH_COOKIE_*` 설정을 따르며 운영에서는 `Secure`가 붙는다):
+
+```text
+Set-Cookie: refresh_token=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict
 ```
 
 ## 신보 API
@@ -1049,7 +1098,7 @@ Response `200`:
 | 내 포트폴리오 | `GET /portfolio/report?months=6` |
 | 컬렉션 등록 | `GET /catalog/new-releases`, `GET /catalog/{albumId}`, `POST /collections` |
 | 컬렉션 상세 | `GET /collections/{collectionItemId}`, `PATCH /collections/{collectionItemId}`, `DELETE /collections/{collectionItemId}` |
-| 마이 페이지 | `GET /me`, `POST /auth/logout` |
+| 마이 페이지 | `GET /me`, `POST /auth/logout`, `DELETE /me` |
 | 내 리뷰 모아보기 | `GET /me/reviews` |
 | 중고 거래 음반 상세 | `GET /catalog/{albumId}` |
 | 관심 아티스트 관리 | `GET /artists`, `GET /me/favorite-artists`, `PUT /me/favorite-artists` |
