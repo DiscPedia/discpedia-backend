@@ -105,4 +105,12 @@ public final class ApiEnums {
 		RATING_DESC,
 		RATING_ASC
 	}
+
+	public enum ReviewReportReason {
+		SPAM,
+		ABUSE,
+		SEXUAL,
+		PERSONAL_INFO,
+		OTHER
+	}
 }

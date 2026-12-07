@@ -4,9 +4,12 @@ import com.discpedia.dto.v1.ApiEnums.ReviewSort;
 import com.discpedia.dto.v1.ApiResponse;
 import com.discpedia.dto.v1.PageResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.CreateReviewRequest;
+import com.discpedia.dto.v1.V1ReviewDtos.ReportReviewRequest;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewLikeResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewMutationResponse;
+import com.discpedia.dto.v1.V1ReviewDtos.ReviewReportResponse;
 import com.discpedia.dto.v1.V1ReviewDtos.ReviewResponse;
+import com.discpedia.service.v1.V1ReviewReportService;
 import com.discpedia.service.v1.V1ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class V1ReviewController {
 
 	private final V1ReviewService reviewService;
+	private final V1ReviewReportService reviewReportService;
 
 	@GetMapping("/albums/{aladinItemId}/reviews")
 	@Operation(summary = "음반 리뷰 목록")
@@ -92,6 +96,18 @@ public class V1ReviewController {
 			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable long reviewId) {
 		return ApiResponse.ok("Review unliked", reviewService.unlike(userId(jwt), reviewId));
+	}
+
+	@PostMapping("/reviews/{reviewId}/reports")
+	@Operation(
+			summary = "리뷰 신고",
+			description = "신고한 리뷰는 신고자의 리뷰 목록에서 즉시 제외되고, 서로 다른 사용자 3명 이상이 신고하면 모든 사용자의 공개 리뷰 목록에서 숨겨진다. 같은 리뷰를 다시 신고하면 기존 신고를 반환한다.")
+	@SecurityRequirement(name = "bearerAuth")
+	public ApiResponse<ReviewReportResponse> reportReview(
+			@AuthenticationPrincipal Jwt jwt,
+			@PathVariable long reviewId,
+			@Valid @RequestBody ReportReviewRequest request) {
+		return ApiResponse.ok("Review reported", reviewReportService.report(userId(jwt), reviewId, request));
 	}
 
 	private static Long userId(Jwt jwt) {

@@ -11,9 +11,11 @@ import com.discpedia.dto.v1.V1ReviewDtos.ReviewWriterResponse;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.ReviewLikeEntity;
 import com.discpedia.entity.ReviewLikeId;
+import com.discpedia.entity.ReviewReportEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ReviewLikeRepository;
+import com.discpedia.repository.ReviewReportRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
 import com.discpedia.service.notification.NotificationQueue;
@@ -37,6 +39,7 @@ public class V1ReviewService {
 
 	private final ReviewRepository reviewRepository;
 	private final ReviewLikeRepository reviewLikeRepository;
+	private final ReviewReportRepository reviewReportRepository;
 	private final V1AlbumService albumService;
 	private final UserRepository userRepository;
 	private final NotificationQueue notifications;
@@ -48,8 +51,10 @@ public class V1ReviewService {
 			case RATING_ASC -> Sort.by(Sort.Direction.ASC, "rating");
 			case LATEST -> Sort.by(Sort.Direction.DESC, "createdAt");
 		};
-		var reviews = reviewRepository.findByAladinItemIdWithUser(
+		var reviews = reviewRepository.findVisibleByAladinItemIdWithUser(
 				aladinItemId,
+				userId,
+				ReviewReportEntity.HIDE_THRESHOLD,
 				PageRequest.of(Math.max(page, 0), Math.max(size, 1), resolvedSort));
 		Set<Long> likedReviewIds = likedReviewIds(userId, reviews.getContent().stream()
 				.map(ReviewEntity::getId)
@@ -90,6 +95,7 @@ public class V1ReviewService {
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
 		requireOwner(review, userId);
 		reviewLikeRepository.deleteForReview(reviewId);
+		reviewReportRepository.deleteForReview(reviewId);
 		reviewRepository.delete(review);
 	}
 

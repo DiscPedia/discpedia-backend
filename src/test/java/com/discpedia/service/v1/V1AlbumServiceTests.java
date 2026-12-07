@@ -9,6 +9,7 @@ import com.discpedia.dto.aladin.AladinMusicReleaseResponse;
 import com.discpedia.dto.aladin.AladinUsedMusicItem;
 import com.discpedia.dto.aladin.AladinUsedMusicResponse;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
+import com.discpedia.entity.ReviewReportEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
 import com.discpedia.repository.ReviewRepository;
@@ -46,7 +47,7 @@ class V1AlbumServiceTests {
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
 				.thenReturn(new AladinUsedMusicResponse(1, 1, 1, List.of(usedItem(111222333L))));
-		when(reviewRepository.findByAladinItemId(111222333L)).thenReturn(List.of());
+		when(reviewRepository.findVisibleByAladinItemId(111222333L, 1L, ReviewReportEntity.HIDE_THRESHOLD)).thenReturn(List.of());
 
 		var response = service.album(1L, 111222333L);
 
@@ -72,7 +73,7 @@ class V1AlbumServiceTests {
 				.thenReturn(new AladinMusicReleaseResponse(List.of(albumItem(111222333L))));
 		when(aladinUsedMusicClient.fetchUsedMusicDetail(111222333L))
 				.thenReturn(new AladinUsedMusicResponse(0, 0, 0, List.of()));
-		when(reviewRepository.findByAladinItemId(111222333L)).thenReturn(List.of());
+		when(reviewRepository.findVisibleByAladinItemId(111222333L, 1L, ReviewReportEntity.HIDE_THRESHOLD)).thenReturn(List.of());
 
 		var response = service.album(1L, 111222333L);
 

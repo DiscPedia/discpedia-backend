@@ -14,8 +14,32 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
-	@Query("select r from ReviewEntity r join fetch r.user where r.aladinItemId = :aladinItemId")
-	Page<ReviewEntity> findByAladinItemIdWithUser(@Param("aladinItemId") Long aladinItemId, Pageable pageable);
+	String VISIBLE_TO_VIEWER = """
+			 and not exists (
+				select 1 from ReviewReportEntity mine where mine.review = r and mine.reporter.id = :viewerId)
+			 and (select count(report) from ReviewReportEntity report where report.review = r) < :hideThreshold
+			""";
+
+	/**
+	 * 공개 리뷰 목록. 조회자가 신고한 리뷰와 신고 수가 {@code hideThreshold} 이상인(블라인드) 리뷰를 제외한다.
+	 */
+	@Query(value = "select r from ReviewEntity r join fetch r.user where r.aladinItemId = :aladinItemId"
+			+ VISIBLE_TO_VIEWER,
+			countQuery = "select count(r) from ReviewEntity r where r.aladinItemId = :aladinItemId" + VISIBLE_TO_VIEWER)
+	Page<ReviewEntity> findVisibleByAladinItemIdWithUser(
+			@Param("aladinItemId") Long aladinItemId,
+			@Param("viewerId") Long viewerId,
+			@Param("hideThreshold") long hideThreshold,
+			Pageable pageable);
+
+	/**
+	 * 음반 상세 리뷰 요약용. 공개 리뷰 목록과 같은 기준으로 신고·블라인드 리뷰를 제외한다.
+	 */
+	@Query("select r from ReviewEntity r where r.aladinItemId = :aladinItemId" + VISIBLE_TO_VIEWER)
+	List<ReviewEntity> findVisibleByAladinItemId(
+			@Param("aladinItemId") Long aladinItemId,
+			@Param("viewerId") Long viewerId,
+			@Param("hideThreshold") long hideThreshold);
 
 	@Query("select r from ReviewEntity r where r.user.id = :userId")
 	Page<ReviewEntity> findByUserId(@Param("userId") Long userId, Pageable pageable);
@@ -38,8 +62,6 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 	Double averageRatingByAladinItemId(@Param("aladinItemId") Long aladinItemId);
 
 	long countByAladinItemId(Long aladinItemId);
-
-	List<ReviewEntity> findByAladinItemId(Long aladinItemId);
 
 	@Query("select r from ReviewEntity r join fetch r.user order by r.likeCount desc, r.createdAt desc")
 	List<ReviewEntity> findTrending(Pageable pageable);
