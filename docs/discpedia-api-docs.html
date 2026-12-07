@@ -662,7 +662,8 @@
 							albumId: { type: "integer", example: 393132321 },
 							rating: { type: "number", example: 4.5 },
 							content: { type: "string", example: "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다." },
-							createdAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" }
+							createdAt: { type: "string", format: "date-time", example: "2026-05-03T12:00:00" },
+							hidden: { type: "boolean", description: "신고 3명 이상으로 공개 목록에서 숨겨졌는지 여부. 작성 직후는 항상 false", example: false }
 						}
 					},
 					ReviewLike: {
@@ -695,7 +696,8 @@
 							album: ref("AlbumBrief"),
 							rating: { type: "number", example: 5.0 },
 							content: { type: "string", example: "좋음, 좋음, 좋음!" },
-							createdAt: { type: "string", format: "date-time", example: "2026-04-05T12:00:00" }
+							createdAt: { type: "string", format: "date-time", example: "2026-04-05T12:00:00" },
+							hidden: { type: "boolean", description: "신고 3명 이상으로 공개 목록에서 숨겨졌으면 true. 클라이언트는 '신고된 리뷰'로 표시하고, 작성자는 삭제 후 같은 음반에 다시 작성할 수 있음", example: false }
 						}
 					},
 					AlbumBrief: {

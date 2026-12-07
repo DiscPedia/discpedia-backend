@@ -68,7 +68,7 @@
 | Reviews | `PUT /reviews/{reviewId}/like` | 완료 | `review_likes` 관계 테이블과 `reviews.like_count` 캐시 기반 멱등 좋아요 API 구현 | 리뷰별·사용자별 최초 좋아요 알림과 FCM 연동 완료 |
 | Reviews | `DELETE /reviews/{reviewId}/like` | 완료 | 사용자별 좋아요 관계를 비활성화하고 count 감소를 멱등 처리 | 좋아요 목록 조회는 별도 작업 |
 | Reviews | `POST /reviews/{reviewId}/reports` | 완료 | `review_reports` 테이블(리뷰·신고자 유니크), 사유 5종·상세 500자, 같은 사용자 재신고 멱등, 내 리뷰 신고 400. 신고자에게 즉시 숨김, 서로 다른 사용자 3명 이상(`ReviewReportEntity.HIDE_THRESHOLD`) 신고 시 공개 목록 블라인드. 회원 탈퇴·리뷰 삭제 시 신고 삭제 | 운영자 신고 검토·블라인드 해제 도구, 신고 알림은 별도 작업 |
-| Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현. 블라인드된 내 리뷰도 표시 | 필터/검색 확장은 별도 작업 |
+| Reviews | `GET /me/reviews` | 완료 | 내 리뷰 목록 API 구현. 블라인드된 내 리뷰도 `hidden=true`로 표시 | 필터/검색 확장은 별도 작업 |
 | Collections | `GET /collections/summary` | 완료 | OWNED만 최신 유효 저장 시세로 평가하고 시세가 없으면 기존 추정가 사용. 합계 int64 | 목록·상세의 직전 유효 시세 대비 변화 제공 |
 | Portfolio | `GET /portfolio/report` | 완료 | 총 가치·전월 대비 변화·월별 이력·보유 개수 기준 장르 분포, JWT 본인 조회 | 클라이언트 화면 연결, 개별 음반 시세 차트는 P2 |
 | Collections | `GET /collections` | 완료 | DiscPedia 음반 ID 기반 컬렉션 목록, 필터, 페이지네이션 | 정렬 필드 whitelist 확장은 별도 작업 |
@@ -342,3 +342,4 @@
 | 2026-12-06 | KOPIS 공연 상세 | GET /performances/{kopisId}, 출연진·공연시간 안내 원문과 공연 기본 정보 반환. HTTP·XML 공통 처리 재사용, ID 형식·단일 결과·응답 ID 일치 검증과 404 처리 | 전체 Gradle 테스트 279개 통과. 상세 정상·선택값 누락·404·ID 불일치·복수 결과·XXE·인증·오류 응답 검증. 최종 Swagger ID 패턴을 포함한 공연 API 통합 테스트 9개 재검증 통과. 캐시·프런트 연결은 후속 |
 | 2026-12-07 | 회원 탈퇴 | DELETE /me 추가. 리뷰·좋아요(타인 리뷰 likeCount 보정), 컬렉션·위시리스트, 관심 아티스트, 관람 기록·후기·셋리스트, AI 대화·추천·피드백, 알림·알림 설정·가격 알림, 내 좋아요로 타인에게 발행된 REVIEW_LIKE 알림, 푸시 기기·발송 대기열, 포트폴리오 이력, refresh token, 사용자 행 삭제. 스키마 변경 없음 | 전체 Gradle 테스트 284개 통과(H2 MySQL 모드). 서비스 테스트로 모든 테이블 삭제·타인 데이터 보존·likeCount 보정·재호출 무동작, 통합 테스트로 응답·cookie 삭제·refresh 거부·401·동일 OAuth 계정 재가입 시 새 사용자 확인. 실제 MySQL 검증과 unlink는 후속 |
 | 2026-12-07 | 리뷰 신고 | POST /reviews/{reviewId}/reports 추가(Google Play UGC 정책의 앱 내 신고). 신규 테이블 `review_reports`(ddl-auto). 신고자 본인 목록·음반 상세 리뷰 요약에서 즉시 제외, 서로 다른 사용자 3명 이상 신고 시 공개 목록 블라인드(작성자의 `/me/reviews`에는 표시). 재신고 멱등, 내 리뷰 신고 400, 리뷰 삭제·회원 탈퇴 시 신고 삭제 | 전체 Gradle 테스트 299개 통과(H2 MySQL 모드). 서비스 테스트로 저장·상세 정규화·멱등·본인 리뷰·404·임계값 블라인드, MockMvc로 성공·멱등·400·404·검증 오류·401·신고자 목록 제외·3명 블라인드·리뷰 삭제·회원 탈퇴 확인. 실제 MySQL 스키마 생성 검증은 후속 |
+| 2026-12-07 | 내 리뷰 블라인드 표시 | `GET /me/reviews` 항목과 리뷰 작성·수정 응답에 `hidden` 추가(신고 3명 이상 블라인드 여부). 기존 필드 유지. 작성자는 블라인드 리뷰를 삭제한 뒤 같은 음반에 새 리뷰 작성 가능(삭제 시 신고도 삭제) | 전체 Gradle 테스트 300개 통과(H2 MySQL 모드). MockMvc로 평소 false, 3명 신고 후 true, 수정 응답 true 유지, 작성자 삭제, 같은 음반 재작성 201·새 리뷰 false·공개 목록 재노출 확인 |

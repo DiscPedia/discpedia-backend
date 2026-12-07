@@ -619,11 +619,14 @@ Response `201`:
     "albumId": 393132321,
     "rating": 4.5,
     "content": "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.",
-    "createdAt": "2026-05-03T12:00:00"
+    "createdAt": "2026-05-03T12:00:00",
+    "hidden": false
   },
   "timestamp": "2026-05-03T12:00:00Z"
 }
 ```
+
+`hidden`은 `GET /me/reviews`와 같은 의미다. 새로 작성한 리뷰는 항상 `false`다.
 
 ### PATCH `/reviews/{reviewId}`
 
@@ -638,7 +641,7 @@ Request:
 }
 ```
 
-Response `200`: 수정된 `Review` 반환
+Response `200`: 리뷰 작성 응답과 같은 형식으로 수정된 리뷰를 반환한다. 블라인드된 리뷰를 수정해도 신고는 유지되므로 `hidden`은 그대로 `true`다.
 
 ### DELETE `/reviews/{reviewId}`
 
@@ -698,7 +701,7 @@ Response `200`:
 다른 사용자의 리뷰를 신고한다(Google Play UGC 정책의 앱 내 신고 기능).
 
 - 신고 직후 해당 리뷰는 신고자의 `GET /albums/{albumId}/reviews` 목록과 음반 상세 `reviewSummary`에서 제외된다.
-- 서로 다른 사용자 3명 이상이 신고하면(서버 상수 `ReviewReportEntity.HIDE_THRESHOLD`) 모든 사용자의 공개 리뷰 목록에서 숨겨진다(블라인드). 작성자의 `GET /me/reviews`에는 계속 표시된다.
+- 서로 다른 사용자 3명 이상이 신고하면(서버 상수 `ReviewReportEntity.HIDE_THRESHOLD`) 모든 사용자의 공개 리뷰 목록에서 숨겨진다(블라인드). 작성자의 `GET /me/reviews`에는 `hidden=true`로 계속 표시된다.
 - 같은 사용자가 같은 리뷰를 다시 신고하면 새 신고를 만들지 않고 기존 `reportId`로 `200`을 반환한다. 사유·상세 내용은 갱신하지 않고, 신고 수도 늘지 않는다.
 - 리뷰를 삭제하거나 신고자·작성자가 탈퇴하면 관련 신고도 함께 삭제된다.
 
@@ -744,7 +747,10 @@ Response `200`:
 
 ### GET `/me/reviews`
 
-마이 페이지의 `내 리뷰 모아보기` 화면에 사용한다. 내가 쓴 리뷰는 신고 수와 관계없이(블라인드 포함) 모두 반환한다.
+마이 페이지의 `내 리뷰 모아보기` 화면에 사용한다. 내가 쓴 리뷰는 신고 수와 관계없이(블라인드 포함) 모두 반환한다. 웹 클라이언트는 이 목록에서 앨범별 내 리뷰도 찾는다.
+
+- `hidden`: 서로 다른 사용자 3명 이상의 신고로 모든 사용자의 공개 리뷰 목록에서 숨겨진 리뷰면 `true`. 클라이언트는 `true`인 항목에 `신고된 리뷰` 표시를 한다.
+- 작성자는 숨겨진 리뷰도 `DELETE /reviews/{reviewId}`로 삭제할 수 있다. 삭제하면 그 리뷰의 신고도 함께 삭제되므로, 같은 음반에 `POST /albums/{albumId}/reviews`로 새 리뷰를 쓸 수 있고 새 리뷰는 `hidden=false`로 시작한다.
 
 Query parameters:
 
@@ -768,7 +774,8 @@ Response `200`:
         },
         "rating": 5.0,
         "content": "좋음, 좋음, 좋음!",
-        "createdAt": "2026-04-05T12:00:00"
+        "createdAt": "2026-04-05T12:00:00",
+        "hidden": false
       }
     ],
     "page": 0,

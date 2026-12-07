@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 
 public final class V1ReviewDtos {
 
+	private static final String HIDDEN_DESCRIPTION =
+			"서로 다른 사용자 3명 이상의 신고로 모든 사용자의 공개 리뷰 목록에서 숨겨졌는지 여부. 작성자 화면의 '신고된 리뷰' 표시에 사용";
+
 	private V1ReviewDtos() {
 	}
 
@@ -41,7 +44,8 @@ public final class V1ReviewDtos {
 			@Schema(example = "393132321") Long albumId,
 			@Schema(example = "4.5") double rating,
 			@Schema(example = "처음 입문하기 좋은 앨범인 것 같아요. 추천합니다.") String content,
-			@Schema(example = "2026-05-03T12:00:00") LocalDateTime createdAt) {
+			@Schema(example = "2026-05-03T12:00:00") LocalDateTime createdAt,
+			@Schema(description = HIDDEN_DESCRIPTION, example = "false") boolean hidden) {
 	}
 
 	public record ReviewLikeResponse(
@@ -55,7 +59,8 @@ public final class V1ReviewDtos {
 			V1AlbumDtos.AlbumBriefResponse album,
 			@Schema(example = "5.0") double rating,
 			@Schema(example = "좋음, 좋음, 좋음!") String content,
-			@Schema(example = "2026-04-05T12:00:00") LocalDateTime createdAt) {
+			@Schema(example = "2026-04-05T12:00:00") LocalDateTime createdAt,
+			@Schema(description = HIDDEN_DESCRIPTION, example = "false") boolean hidden) {
 	}
 
 	/**
