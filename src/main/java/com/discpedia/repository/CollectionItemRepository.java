@@ -10,6 +10,7 @@ import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -68,6 +69,10 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItemEn
 	long countByUserId(Long userId);
 
 	long countByUserIdAndStatus(Long userId, CollectionStatus status);
+
+	@Modifying
+	@Query("delete from CollectionItemEntity c where c.user.id = :userId")
+	int deleteAllForUser(@Param("userId") long userId);
 
 	interface AlbumSubscription {
 		Long getUserId();

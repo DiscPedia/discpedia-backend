@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,4 +30,11 @@ public interface AiConversationTurnRepository extends JpaRepository<AiConversati
 			""")
 	List<AiConversationTurnEntity> searchRecommendationTurns(@Param("id") UUID id, @Param("lastTurn") int lastTurn,
 			@Param("term") String term, Pageable page);
+
+	@Modifying
+	@Query("""
+			delete from AiConversationTurnEntity t
+			where t.conversation.id in (select c.id from AiConversationEntity c where c.user.id = :userId)
+			""")
+	int deleteAllForUser(@Param("userId") long userId);
 }

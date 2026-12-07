@@ -21,4 +21,12 @@ public interface ReviewLikeRepository extends JpaRepository<ReviewLikeEntity, Re
 	@Modifying
 	@Query("delete from ReviewLikeEntity l where l.review.id = :reviewId")
 	void deleteForReview(@Param("reviewId") Long reviewId);
+
+	@Modifying
+	@Query("""
+			delete from ReviewLikeEntity l
+			where l.id.userId = :userId
+				or l.id.reviewId in (select r.id from ReviewEntity r where r.user.id = :userId)
+			""")
+	int deleteAllForUser(@Param("userId") long userId);
 }

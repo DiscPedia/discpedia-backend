@@ -4,6 +4,7 @@ import com.discpedia.entity.UserFavoriteArtistEntity;
 import com.discpedia.entity.UserFavoriteArtistId;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,6 +22,10 @@ public interface UserFavoriteArtistRepository extends JpaRepository<UserFavorite
 	void deleteByUserId(Long userId);
 
 	boolean existsByUserIdAndArtistId(Long userId, Long artistId);
+
+	@Modifying
+	@Query("delete from UserFavoriteArtistEntity f where f.id.userId = :userId")
+	int deleteAllForUser(@Param("userId") long userId);
 
 	interface ArtistSubscription {
 		Long getUserId();

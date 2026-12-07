@@ -54,6 +54,7 @@
 | Auth | `GET /auth/oauth/{provider}/authorize` | 완료 | `ClientRegistrationRepository` 기반 인가 URL과 HMAC signed state 발급 | provider 추가 시 registration 설정과 테스트 확장 |
 | Auth | `POST /auth/oauth/{provider}/login` | 완료 | code/state 검증 후 provider token/userinfo를 조회하고 기존 OAuth 저장/JWT 발급 흐름 재사용 | 실제 provider 연동은 운영 client 설정으로 검증 |
 | User | `GET /me` | 완료 | JWT subject의 DB user id로 실제 사용자 프로필과 컬렉션/위시리스트/리뷰 stats 반환 | 통계 항목 확장 시 계산 로직 보강 |
+| User | `DELETE /me` | 완료 | `AccountDeletionService`가 사용자 행 잠금 후 자식 테이블부터 사용자 소유 데이터를 bulk 삭제하고 사용자 행을 삭제(단일 트랜잭션). refresh token 전부 삭제와 refresh cookie 삭제, `200 ApiResponse(null)` 반환, 재호출 시 동일 성공 | 카카오/구글 연결 끊기(unlink) 호출, 레거시 `notifications` 테이블이 운영 DB에 남아 행이 있으면 FK로 실패할 수 있어 운영 MySQL 확인 필요 |
 | New Releases | `GET /catalog/new-releases` | 완료 | 예스24 등록일순 신상품 조회와 최신 200건 범위의 매체·장르 필터 | 관심 아티스트 신보 인앱 알림 연동 완료 |
 | Artists | `GET /artists` | 완료 | 내부 `artists` 테이블 기반 아티스트 검색 구현, 검색어 없을 때 이름순 기본 목록 반환 | 관심 아티스트 추천 고도화는 별도 작업 |
 | Artists | `GET /me/favorite-artists` | 완료 | `UserFavoriteArtistEntity` 관계 모델과 조회 API 구현 | 관심 아티스트 추천 고도화는 별도 작업 |
@@ -337,3 +338,4 @@
 | 2026-12-06 | 리뷰 좋아요 알림 | 최초 좋아요 이력, 작성자 알림 설정·알림함·FCM 연동. 앱은 딥링크의 `reviewId`로 리뷰 위치를 표시해야 함 | 전체 Gradle 테스트 262개와 bootJar 통과. 격리 MySQL에서 기존 알림 ENUM에 REVIEW_LIKE 추가 확인 |
 | 2026-12-06 | KOPIS 클라이언트·공연 목록 검색 | GET /performances, 대중음악 장르, 최대 31일 기간·공연명 검색·페이지 처리, XML 파싱·누락값·외부 오류 응답 구현. 인증키·타임아웃 설정 추가 | 최신 main 통합 후 전체 Gradle 테스트 272개 통과. XML·HTTP 오류·타임아웃·인증키 누락·검색 인코딩·페이지·인증·OpenAPI 검증. 기존 연결 점검 명령으로 목록 5건·상세 1건 실호출 확인. 상세 API·캐시·프런트 연결은 후속 |
 | 2026-12-06 | KOPIS 공연 상세 | GET /performances/{kopisId}, 출연진·공연시간 안내 원문과 공연 기본 정보 반환. HTTP·XML 공통 처리 재사용, ID 형식·단일 결과·응답 ID 일치 검증과 404 처리 | 전체 Gradle 테스트 279개 통과. 상세 정상·선택값 누락·404·ID 불일치·복수 결과·XXE·인증·오류 응답 검증. 최종 Swagger ID 패턴을 포함한 공연 API 통합 테스트 9개 재검증 통과. 캐시·프런트 연결은 후속 |
+| 2026-12-07 | 회원 탈퇴 | DELETE /me 추가. 리뷰·좋아요(타인 리뷰 likeCount 보정), 컬렉션·위시리스트, 관심 아티스트, 관람 기록·후기·셋리스트, AI 대화·추천·피드백, 알림·알림 설정·가격 알림, 내 좋아요로 타인에게 발행된 REVIEW_LIKE 알림, 푸시 기기·발송 대기열, 포트폴리오 이력, refresh token, 사용자 행 삭제. 스키마 변경 없음 | 전체 Gradle 테스트 284개 통과(H2 MySQL 모드). 서비스 테스트로 모든 테이블 삭제·타인 데이터 보존·likeCount 보정·재호출 무동작, 통합 테스트로 응답·cookie 삭제·refresh 거부·401·동일 OAuth 계정 재가입 시 새 사용자 확인. 실제 MySQL 검증과 unlink는 후속 |

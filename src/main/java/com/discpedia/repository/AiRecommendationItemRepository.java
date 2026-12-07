@@ -16,4 +16,11 @@ public interface AiRecommendationItemRepository extends JpaRepository<AiRecommen
 	@Modifying
 	@Query("delete from AiRecommendationItemEntity i where i.recommendationSet.id = :setId")
 	void deleteForSet(@Param("setId") long setId);
+
+	@Modifying
+	@Query("""
+			delete from AiRecommendationItemEntity i
+			where i.recommendationSet.id in (select s.id from AiRecommendationSetEntity s where s.user.id = :userId)
+			""")
+	int deleteAllForUser(@Param("userId") long userId);
 }

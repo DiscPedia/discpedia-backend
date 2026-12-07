@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,4 +43,16 @@ public interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
 	@Query("select r from ReviewEntity r join fetch r.user order by r.likeCount desc, r.createdAt desc")
 	List<ReviewEntity> findTrending(Pageable pageable);
+
+	@Modifying
+	@Query("""
+			update ReviewEntity r set r.likeCount = r.likeCount - 1
+			where r.likeCount > 0 and r.user.id <> :userId
+				and r.id in (select l.id.reviewId from ReviewLikeEntity l where l.id.userId = :userId and l.active = true)
+			""")
+	int decrementLikeCountsLikedBy(@Param("userId") long userId);
+
+	@Modifying
+	@Query("delete from ReviewEntity r where r.user.id = :userId")
+	int deleteAllForUser(@Param("userId") long userId);
 }

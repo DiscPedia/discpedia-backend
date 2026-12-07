@@ -24,6 +24,10 @@ OAuth 로그인이 성공하면 서버는 access token과 refresh token을 발�
 
 현재 `refresh_token` cookie가 있으면 해당 token을 폐기하고 cookie를 삭제합니다.
 
+### DELETE /api/v1/me
+
+회원 탈퇴입니다. Bearer access token으로 인증하며, 사용자 행과 함께 `refresh_tokens`의 해당 사용자 token을 모두 삭제하고 `refresh_token` cookie를 로그아웃과 같은 방식으로 삭제합니다. 이미 발급된 access token은 만료 전까지 서명상 유효하지만 사용자 행이 없으므로 `GET /api/v1/me`는 `404 USER_NOT_FOUND`를 반환합니다. 삭제 범위는 `docs/discpedia-client-api-spec.md`의 `DELETE /me`를 참고합니다.
+
 ## 설정
 
 ```text

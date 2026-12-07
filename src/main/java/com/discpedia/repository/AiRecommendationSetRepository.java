@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,4 +24,8 @@ public interface AiRecommendationSetRepository extends JpaRepository<AiRecommend
 			""")
 	List<Long> findUserIdsForWeek(@Param("weekStart") LocalDate weekStart, @Param("afterUserId") long afterUserId,
 			Pageable page);
+
+	@Modifying
+	@Query("delete from AiRecommendationSetEntity s where s.user.id = :userId")
+	int deleteAllForUser(@Param("userId") long userId);
 }
