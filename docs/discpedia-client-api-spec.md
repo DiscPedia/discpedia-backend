@@ -117,6 +117,7 @@ ReviewSort: LATEST, RATING_DESC, RATING_ASC
 | Reviews | DELETE | `/reviews/{reviewId}` | 리뷰 삭제 | Y |
 | Reviews | PUT | `/reviews/{reviewId}/like` | 리뷰 좋아요 | Y |
 | Reviews | DELETE | `/reviews/{reviewId}/like` | 리뷰 좋아요 취소 | Y |
+| Reviews | POST | `/reviews/{reviewId}/reports` | 리뷰 신고 | Y |
 | Reviews | GET | `/me/reviews` | 내 리뷰 모아보기 | Y |
 | Collections | GET | `/collections` | 내 컬렉션 목록 | Y |
 | Collections | POST | `/collections` | 컬렉션 등록 | Y |
@@ -278,6 +279,7 @@ Response `200`:
 | 사용자 | `users` |
 | refresh token | `refresh_tokens` |
 | 내가 쓴 리뷰, 내 리뷰에 달린 좋아요, 내가 누른 리뷰 좋아요 | `reviews`, `review_likes` (다른 사용자 리뷰의 `likeCount`는 내 활성 좋아요만큼 감소) |
+| 내가 한 리뷰 신고, 내 리뷰에 달린 신고 | `review_reports` (내 신고가 지워지면 다른 사용자 리뷰의 누적 신고 수도 줄어든다) |
 | 컬렉션(보유·위시리스트) | `collection_items` |
 | 관심 아티스트 | `user_favorite_artists` (`artists` 자체는 유지) |
 | 공연 관람 기록, 관람 후기, 셋리스트 | `concert_records`, `concert_reviews`, `concert_setlist_tracks` |
@@ -491,7 +493,7 @@ Response `200`:
 
 기본 예스24 모드의 `used`에는 마지막 저장 관측의 `usedPrice`, `listingCount`, 한국시간 기준 `observedDate`가 포함된다. 관측값이 없으면 가격은 0, 매물 수와 관측일은 `null`이다. 매물 0건을 확인한 날에는 매물 수 0과 관측일을 반환한다.
 
-DiscPedia 음반 ID로 상품 기본 정보와 리뷰 요약을 조회한다. 예스24 모드에서 `used` 객체는 호환용으로 유지된다. `usedType`과 `subInfo`가 비어 있으면 현재 중고 정보를 제공하지 않는 상태를 뜻한다.
+DiscPedia 음반 ID로 상품 기본 정보와 리뷰 요약을 조회한다. `reviewSummary`는 `GET /albums/{albumId}/reviews`와 같은 기준으로 조회자가 신고한 리뷰와 블라인드된 리뷰를 제외하고 계산한다. 예스24 모드에서 `used` 객체는 호환용으로 유지된다. `usedType`과 `subInfo`가 비어 있으면 현재 중고 정보를 제공하지 않는 상태를 뜻한다.
 
 Response `200`:
 
@@ -549,6 +551,11 @@ Response `200`:
 ### GET `/albums/{albumId}/reviews`
 
 DiscPedia 음반 ID를 기준으로 리뷰 목록을 조회한다.
+
+신고 필터링:
+
+- 조회자 본인이 신고한 리뷰는 목록과 `totalItems`에서 제외된다.
+- 서로 다른 사용자 3명 이상이 신고한 리뷰(블라인드)는 작성자를 포함한 모든 사용자의 목록에서 제외된다. 작성자는 `GET /me/reviews`에서 계속 볼 수 있다.
 
 Query parameters:
 
@@ -686,9 +693,58 @@ Response `200`:
 }
 ```
 
+### POST `/reviews/{reviewId}/reports`
+
+다른 사용자의 리뷰를 신고한다(Google Play UGC 정책의 앱 내 신고 기능).
+
+- 신고 직후 해당 리뷰는 신고자의 `GET /albums/{albumId}/reviews` 목록과 음반 상세 `reviewSummary`에서 제외된다.
+- 서로 다른 사용자 3명 이상이 신고하면(서버 상수 `ReviewReportEntity.HIDE_THRESHOLD`) 모든 사용자의 공개 리뷰 목록에서 숨겨진다(블라인드). 작성자의 `GET /me/reviews`에는 계속 표시된다.
+- 같은 사용자가 같은 리뷰를 다시 신고하면 새 신고를 만들지 않고 기존 `reportId`로 `200`을 반환한다. 사유·상세 내용은 갱신하지 않고, 신고 수도 늘지 않는다.
+- 리뷰를 삭제하거나 신고자·작성자가 탈퇴하면 관련 신고도 함께 삭제된다.
+
+Request:
+
+```json
+{
+  "reason": "SPAM",
+  "detail": "광고 링크가 반복해서 올라옵니다."
+}
+```
+
+| 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `reason` | string | Y | `SPAM`, `ABUSE`, `SEXUAL`, `PERSONAL_INFO`, `OTHER` |
+| `detail` | string \| null | N | 최대 500자. 앞뒤 공백을 제거하고 빈 문자열은 `null`로 저장 |
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "message": "Review reported",
+  "data": {
+    "reportId": 1,
+    "hidden": false
+  },
+  "timestamp": "2026-05-03T12:00:00Z"
+}
+```
+
+`hidden`은 이번 신고 이후 이 리뷰가 모든 사용자의 공개 리뷰 목록에서 숨겨진 상태인지 나타낸다.
+
+오류:
+
+| 상황 | HTTP | `errorCode` | `message` |
+| --- | --- | --- | --- |
+| 리뷰가 없음 | 404 | `REVIEW_NOT_FOUND` | `Review not found` |
+| 내 리뷰를 신고 | 400 | `CANNOT_REPORT_OWN_REVIEW` | `Cannot report own review` |
+| `reason` 누락·허용되지 않은 값, `detail` 500자 초과 | 400 | `VALIDATION_ERROR` (`fieldErrors.reason` 또는 `fieldErrors.detail`) | `Validation failed` |
+| JSON 형식 오류 | 400 | `BAD_REQUEST` | `Bad request` |
+| 인증 없음·유효하지 않은 토큰 | 401 | `UNAUTHORIZED` | 기존 인증 오류와 동일 |
+
 ### GET `/me/reviews`
 
-마이 페이지의 `내 리뷰 모아보기` 화면에 사용한다.
+마이 페이지의 `내 리뷰 모아보기` 화면에 사용한다. 내가 쓴 리뷰는 신고 수와 관계없이(블라인드 포함) 모두 반환한다.
 
 Query parameters:
 

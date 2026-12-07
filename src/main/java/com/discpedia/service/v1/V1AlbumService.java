@@ -5,6 +5,7 @@ import com.discpedia.dto.v1.V1AlbumDtos.AlbumDetailResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumSearchResponse;
 import com.discpedia.dto.v1.V1AlbumDtos.AlbumUsedInfoResponse;
+import com.discpedia.entity.ReviewReportEntity;
 import com.discpedia.exception.V1ApiException;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.MarketPriceSnapshotRepository;
@@ -39,7 +40,7 @@ public class V1AlbumService {
 	@Transactional(readOnly = true)
 	public AlbumDetailResponse album(Long userId, Long albumId) {
 		CatalogAlbum album = requireAlbum(albumId);
-		var reviews = reviewRepository.findByAladinItemId(albumId);
+		var reviews = reviewRepository.findVisibleByAladinItemId(albumId, userId, ReviewReportEntity.HIDE_THRESHOLD);
 		return new AlbumDetailResponse(
 				album.id(), album.title(), album.artist(), album.mediaType(), album.releaseDate(),
 				album.coverUrl(), album.productUrl(), album.publisher(), album.categoryName(),

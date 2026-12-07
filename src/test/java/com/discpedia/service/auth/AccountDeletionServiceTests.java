@@ -6,6 +6,7 @@ import com.discpedia.dto.v1.ApiEnums.AlbumCondition;
 import com.discpedia.dto.v1.ApiEnums.CollectionStatus;
 import com.discpedia.dto.v1.ApiEnums.MediaType;
 import com.discpedia.dto.v1.ApiEnums.MusicGenre;
+import com.discpedia.dto.v1.ApiEnums.ReviewReportReason;
 import com.discpedia.dto.v1.P2ApiEnums.AttendanceStatus;
 import com.discpedia.dto.v1.P2ApiEnums.NotificationType;
 import com.discpedia.dto.v1.P2ApiEnums.PriceAlertCondition;
@@ -29,6 +30,7 @@ import com.discpedia.entity.PushDeviceEntity;
 import com.discpedia.entity.RefreshTokenEntity;
 import com.discpedia.entity.ReviewEntity;
 import com.discpedia.entity.ReviewLikeEntity;
+import com.discpedia.entity.ReviewReportEntity;
 import com.discpedia.entity.UserEntity;
 import com.discpedia.entity.UserFavoriteArtistEntity;
 import com.discpedia.repository.AiConversationRepository;
@@ -49,6 +51,7 @@ import com.discpedia.repository.PushDeliveryRepository;
 import com.discpedia.repository.PushDeviceRepository;
 import com.discpedia.repository.RefreshTokenRepository;
 import com.discpedia.repository.ReviewLikeRepository;
+import com.discpedia.repository.ReviewReportRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserFavoriteArtistRepository;
 import com.discpedia.repository.UserRepository;
@@ -80,6 +83,8 @@ class AccountDeletionServiceTests {
 	private ReviewRepository reviews;
 	@Autowired
 	private ReviewLikeRepository reviewLikes;
+	@Autowired
+	private ReviewReportRepository reviewReports;
 	@Autowired
 	private CollectionItemRepository collectionItems;
 	@Autowired
@@ -127,6 +132,10 @@ class AccountDeletionServiceTests {
 		like(other, ownerReview);
 		like(owner, otherReview);
 		like(third, otherReview);
+		reviewReports.save(ReviewReportEntity.create(ownerReview, other, ReviewReportReason.SPAM, null));
+		reviewReports.save(ReviewReportEntity.create(otherReview, owner, ReviewReportReason.ABUSE, "욕설"));
+		ReviewReportEntity reportByThird = reviewReports.save(
+				ReviewReportEntity.create(otherReview, third, ReviewReportReason.OTHER, null));
 		NotificationEntity ownerInbox = notifications.save(NotificationEntity.forReviewLike(ownerReview, other, NOW));
 		NotificationEntity likeByOwner = notifications.save(NotificationEntity.forReviewLike(otherReview, owner, NOW));
 		NotificationEntity likeByThird = notifications.save(NotificationEntity.forReviewLike(otherReview, third, NOW));
@@ -186,6 +195,7 @@ class AccountDeletionServiceTests {
 		assertThat(reviews.findAll()).extracting(ReviewEntity::getId).containsExactly(otherReview.getId());
 		assertThat(reviews.findById(otherReview.getId()).orElseThrow().getLikeCount()).isEqualTo(1);
 		assertThat(reviewLikes.findAll()).extracting(like -> like.getUser().getId()).containsExactly(third.getId());
+		assertThat(reviewReports.findAll()).extracting(ReviewReportEntity::getId).containsExactly(reportByThird.getId());
 		assertThat(notifications.findAll()).extracting(NotificationEntity::getId).containsExactly(likeByThird.getId());
 		assertThat(pushDevices.findAll()).extracting(PushDeviceEntity::getId).containsExactly(otherDevice.getId());
 		assertThat(pushDeliveries.findAll()).extracting(delivery -> delivery.getNotification().getId())

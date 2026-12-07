@@ -19,6 +19,7 @@ import com.discpedia.repository.PushDeliveryRepository;
 import com.discpedia.repository.PushDeviceRepository;
 import com.discpedia.repository.RefreshTokenRepository;
 import com.discpedia.repository.ReviewLikeRepository;
+import com.discpedia.repository.ReviewReportRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserFavoriteArtistRepository;
 import com.discpedia.repository.UserRepository;
@@ -47,6 +48,7 @@ public class AccountDeletionService {
 	private final PriceAlertRepository priceAlertRepository;
 	private final ReviewRepository reviewRepository;
 	private final ReviewLikeRepository reviewLikeRepository;
+	private final ReviewReportRepository reviewReportRepository;
 	private final CollectionItemRepository collectionItemRepository;
 	private final UserFavoriteArtistRepository userFavoriteArtistRepository;
 	private final ConcertSetlistTrackRepository concertSetlistTrackRepository;
@@ -82,6 +84,8 @@ public class AccountDeletionService {
 		// 다른 사용자 리뷰에 남아 있던 내 활성 좋아요만큼 likeCount를 되돌린 뒤 좋아요를 지운다.
 		reviewRepository.decrementLikeCountsLikedBy(userId);
 		reviewLikeRepository.deleteAllForUser(userId);
+		// 내가 한 신고와 내 리뷰에 달린 신고를 리뷰보다 먼저 지운다.
+		reviewReportRepository.deleteAllForUser(userId);
 		int reviews = reviewRepository.deleteAllForUser(userId);
 
 		int collectionItems = collectionItemRepository.deleteAllForUser(userId);
