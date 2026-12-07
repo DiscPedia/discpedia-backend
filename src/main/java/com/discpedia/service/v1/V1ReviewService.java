@@ -77,7 +77,7 @@ public class V1ReviewService {
 				album.artist(),
 				album.coverUrl(),
 				request.rating(),
-				request.content())));
+				request.content())), false);
 	}
 
 	@Transactional
@@ -86,7 +86,7 @@ public class V1ReviewService {
 				.orElseThrow(() -> notFound("REVIEW_NOT_FOUND", "Review not found"));
 		requireOwner(review, userId);
 		review.update(request.rating(), request.content());
-		return toMutationResponse(review);
+		return toMutationResponse(review, !hiddenReviewIds(List.of(reviewId)).isEmpty());
 	}
 
 	@Transactional
@@ -130,16 +130,26 @@ public class V1ReviewService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<MyReviewResponse> myReviews(Long userId, int page, int size) {
+		var reviews = reviewRepository.findByUserId(
+				userId,
+				PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "createdAt")));
+		Set<Long> hiddenReviewIds = hiddenReviewIds(reviews.getContent().stream().map(ReviewEntity::getId).toList());
 		return V1PageSupport.toResponse(
-				reviewRepository.findByUserId(
-						userId,
-						PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "createdAt"))),
+				reviews,
 				review -> new MyReviewResponse(
 						review.getId(),
 						V1AlbumMapper.toBrief(review),
 						review.getRating(),
 						review.getContent(),
-						toLocalDateTime(review.getCreatedAt())));
+						toLocalDateTime(review.getCreatedAt()),
+						hiddenReviewIds.contains(review.getId())));
+	}
+
+	private Set<Long> hiddenReviewIds(List<Long> reviewIds) {
+		if (reviewIds.isEmpty()) {
+			return Set.of();
+		}
+		return Set.copyOf(reviewReportRepository.findHiddenReviewIds(reviewIds, ReviewReportEntity.HIDE_THRESHOLD));
 	}
 
 	private Set<Long> likedReviewIds(Long userId, List<Long> reviewIds) {
@@ -165,13 +175,14 @@ public class V1ReviewService {
 				toLocalDateTime(review.getCreatedAt()));
 	}
 
-	private static ReviewMutationResponse toMutationResponse(ReviewEntity review) {
+	private static ReviewMutationResponse toMutationResponse(ReviewEntity review, boolean hidden) {
 		return new ReviewMutationResponse(
 				review.getId(),
 				review.getAladinItemId(),
 				review.getRating(),
 				review.getContent(),
-				toLocalDateTime(review.getCreatedAt()));
+				toLocalDateTime(review.getCreatedAt()),
+				hidden);
 	}
 
 	private static void requireOwner(ReviewEntity review, Long userId) {

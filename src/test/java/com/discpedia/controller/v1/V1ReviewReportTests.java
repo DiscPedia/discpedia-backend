@@ -1,9 +1,11 @@
 package com.discpedia.controller.v1;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,12 +15,16 @@ import com.discpedia.entity.UserEntity;
 import com.discpedia.repository.ReviewReportRepository;
 import com.discpedia.repository.ReviewRepository;
 import com.discpedia.repository.UserRepository;
+import com.discpedia.service.catalog.CatalogAlbum;
+import com.discpedia.service.catalog.CatalogClient;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
@@ -37,6 +43,8 @@ class V1ReviewReportTests {
 	private ReviewRepository reviews;
 	@Autowired
 	private ReviewReportRepository reports;
+	@MockitoBean
+	private CatalogClient catalog;
 
 	@Test
 	void reportsReviewAndHidesItFromReporterOnly() throws Exception {
@@ -178,6 +186,69 @@ class V1ReviewReportTests {
 	}
 
 	@Test
+	void authorSeesHiddenFlagAndCanDeleteAndRewriteHiddenReview() throws Exception {
+		long albumId = 810_000_009L;
+		when(catalog.findAlbum(albumId)).thenReturn(Optional.of(album(albumId)));
+		UserEntity author = user("rewrite-author");
+		UserEntity bystander = user("rewrite-bystander");
+
+		long reviewId = readLong(mvc.perform(post("/api/v1/albums/{albumId}/reviews", albumId)
+						.with(jwtFor(author))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"rating\": 4.0, \"content\": \"처음 쓴 리뷰\"}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.hidden").value(false)), "/data/reviewId");
+		mvc.perform(get("/api/v1/me/reviews").with(jwtFor(author)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(reviewId))
+				.andExpect(jsonPath("$.data.items[0].hidden").value(false));
+
+		report(user("rewrite-1"), reviewId, "{\"reason\": \"SPAM\"}").andExpect(status().isOk());
+		report(user("rewrite-2"), reviewId, "{\"reason\": \"ABUSE\"}").andExpect(status().isOk());
+		mvc.perform(get("/api/v1/me/reviews").with(jwtFor(author)))
+				.andExpect(jsonPath("$.data.items[0].hidden").value(false));
+		report(user("rewrite-3"), reviewId, "{\"reason\": \"OTHER\"}")
+				.andExpect(jsonPath("$.data.hidden").value(true));
+
+		mvc.perform(get("/api/v1/me/reviews").with(jwtFor(author)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(reviewId))
+				.andExpect(jsonPath("$.data.items[0].album.albumId").value(albumId))
+				.andExpect(jsonPath("$.data.items[0].rating").value(4.0))
+				.andExpect(jsonPath("$.data.items[0].content").value("처음 쓴 리뷰"))
+				.andExpect(jsonPath("$.data.items[0].createdAt").exists())
+				.andExpect(jsonPath("$.data.items[0].hidden").value(true));
+		mvc.perform(patch("/api/v1/reviews/{reviewId}", reviewId)
+						.with(jwtFor(author))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"rating\": 3.5, \"content\": \"수정한 리뷰\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.hidden").value(true));
+		mvc.perform(get("/api/v1/albums/{albumId}/reviews", albumId).with(jwtFor(bystander)))
+				.andExpect(jsonPath("$.data.totalItems").value(0));
+
+		mvc.perform(delete("/api/v1/reviews/{reviewId}", reviewId).with(jwtFor(author)))
+				.andExpect(status().isOk());
+		assertThat(reports.countByReviewId(reviewId)).isZero();
+
+		long newReviewId = readLong(mvc.perform(post("/api/v1/albums/{albumId}/reviews", albumId)
+						.with(jwtFor(author))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"rating\": 5.0, \"content\": \"다시 쓴 리뷰\"}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.hidden").value(false)), "/data/reviewId");
+		assertThat(newReviewId).isNotEqualTo(reviewId);
+		assertThat(reports.countByReviewId(newReviewId)).isZero();
+		mvc.perform(get("/api/v1/me/reviews").with(jwtFor(author)))
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(newReviewId))
+				.andExpect(jsonPath("$.data.items[0].hidden").value(false));
+		mvc.perform(get("/api/v1/albums/{albumId}/reviews", albumId).with(jwtFor(bystander)))
+				.andExpect(jsonPath("$.data.totalItems").value(1))
+				.andExpect(jsonPath("$.data.items[0].reviewId").value(newReviewId));
+	}
+
+	@Test
 	void deletingReviewAlsoDeletesItsReports() throws Exception {
 		UserEntity author = user("delete-author");
 		UserEntity reporter = user("delete-reporter");
@@ -232,6 +303,12 @@ class V1ReviewReportTests {
 
 	private static ReviewEntity review(UserEntity user, long albumId) {
 		return ReviewEntity.create(user, albumId, "Album " + albumId, "Artist", null, 4.0, "리뷰 내용");
+	}
+
+	private static CatalogAlbum album(long albumId) {
+		return new CatalogAlbum(albumId, "Album " + albumId, "Artist", com.discpedia.dto.v1.ApiEnums.MediaType.CD,
+				"2026-01-01", null, null, null, null, null, 20_000, 22_000, null, null, null, null, null, 0, 0, false,
+				true, 0, null);
 	}
 
 	private static JwtRequestPostProcessor jwtFor(UserEntity user) {

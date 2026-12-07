@@ -1,6 +1,8 @@
 package com.discpedia.repository;
 
 import com.discpedia.entity.ReviewReportEntity;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -16,6 +18,19 @@ public interface ReviewReportRepository extends JpaRepository<ReviewReportEntity
 
 	@Query("select count(r) from ReviewReportEntity r where r.review.id = :reviewId")
 	long countByReviewId(@Param("reviewId") Long reviewId);
+
+	/**
+	 * 주어진 리뷰 중 신고 수가 {@code hideThreshold} 이상이라 공개 목록에서 숨겨진 리뷰 ID.
+	 */
+	@Query("""
+			select r.review.id from ReviewReportEntity r
+			where r.review.id in :reviewIds
+			group by r.review.id
+			having count(r) >= :hideThreshold
+			""")
+	List<Long> findHiddenReviewIds(
+			@Param("reviewIds") Collection<Long> reviewIds,
+			@Param("hideThreshold") long hideThreshold);
 
 	@Modifying
 	@Query("delete from ReviewReportEntity r where r.review.id = :reviewId")
